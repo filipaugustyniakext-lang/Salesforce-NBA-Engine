@@ -77,10 +77,10 @@
             <targetReference>Send_to_EXIT_DE</targetReference>
         </connector>
         <object>DLO_UC4_AbandonedCreditApplication_EXIT__dlm</object>
-        <recordTriggerType>Create</recordTriggerType>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
         <triggerType>DataCloudDataChange</triggerType>
     </start>
-    <status>Active</status>
+    <status>Draft</status>
     <variables>
         <name>varErrorMessage</name>
         <dataType>String</dataType>

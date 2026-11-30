@@ -11,15 +11,7 @@ import saveAttributeRulesBulk from '@salesforce/apex/MarketingDictionaryManagerC
 import getCalculations from '@salesforce/apex/OfferCalculationController.getCalculations';
 import getRuleCalculations from '@salesforce/apex/OfferCalculationController.getRuleCalculations';
 import checkFamilyCalculations from '@salesforce/apex/OfferCalculationController.checkFamilyCalculations';
-import saveFamilyValueRows from '@salesforce/apex/OfferCalculationController.saveFamilyValueRows';
 import { calculationProblems, isScorableType, NUMERIC_TYPES } from 'c/offerAttributeCalculationEditor';
-
-function valueRowsFromBands(raw) {
-    const bands = Array.isArray(raw) ? raw : (raw && raw.records) || [];
-    return bands
-        .filter(b => b.Value_Key__c)
-        .map(b => ({ _key: Math.random().toString(36).slice(2), key: b.Value_Key__c, score: b.Score__c ?? '' }));
-}
 
 function parseInputsJson(json) {
     if (!json) return {};
@@ -31,10 +23,22 @@ function parseInputsJson(json) {
     }
 }
 
+const VALUE_MAP_TYPES = ['Picklist', 'Checkbox'];
+
+// Calculation_Inputs__c holds placeholder bindings, plus "valueScores" for a scored picklist.
+function placeholderInputs(json) {
+    const out = { ...parseInputsJson(json) };
+    delete out.valueScores;
+    return out;
+}
+
+const NEW_OPTION = (label = '', score = '') => ({ _key: Math.random().toString(36).slice(2), label, score });
+
 function apiNameFor(name) {
     return `${String(name || '').replace(/[^a-zA-Z0-9]/g, '_')}__c`;
 }
 import deleteAttributeRule from '@salesforce/apex/MarketingDictionaryManagerController.deleteAttributeRule';
+import removeFromFamily from '@salesforce/apex/OfferAttributeController.removeFromFamily';
 import getReferenceValues from '@salesforce/apex/MarketingDictionaryManagerController.getReferenceValues';
 import saveReferenceValue from '@salesforce/apex/MarketingDictionaryManagerController.saveReferenceValue';
 import saveReferenceValuesForFamilies from '@salesforce/apex/MarketingDictionaryManagerController.saveReferenceValuesForFamilies';
@@ -82,7 +86,7 @@ const EMPTY_PENDING = () => ({
     _key: Math.random().toString(36).slice(2),   // client-side identity for list rendering
     _attrId: null,                               // set when editing an existing attribute record
     _ruleId: null,                               // set when editing an existing rule record
-    creationMethod: 'reference',                  // 'reference' | 'new'
+    creationMethod: 'new',                        // new attributes are always custom; 'reference' only on older rows
     // reference method
     refValueId: null,
     refAttrName: '',
@@ -94,8 +98,6 @@ const EMPTY_PENDING = () => ({
     Name: '',
     Parameter_Type__c: '',
     picklistValues: '',
-    valueMode: 'predefined',                      // 'predefined' | 'per_offer'
-    predefinedValue: '',
     // shared
     displayName: '',
     Attribute_Description__c: '',
@@ -104,7 +106,7 @@ const EMPTY_PENDING = () => ({
     Is_Required__c: false,
     calculationId: null,
     calcInputs: {},
-    valueRows: [],
+    optionScores: [],    // [{_key, label, score}] for a scored Picklist or Checkbox attribute
     weight: '',          // stored as integer 0-100 (percent)
     Display_Order__c: null,
     // error flag
@@ -286,10 +288,34 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                 rowClass: r.Is_Active__c ? '' : 'rv-row-inactive'
             });
         });
-        return Object.keys(byName).sort().map(name => ({
-            name, rows: byName[name], count: byName[name].length,
-            pluralSuffix: byName[name].length === 1 ? 'y' : 'ies'
-        }));
+        return Object.keys(byName).sort().map(name => {
+            const rows = byName[name];
+            const families = new Set(rows.map(r => r.Product_Family__c)).size;
+            return {
+                name, rows, count: families,
+                pluralSuffix: families === 1 ? 'y' : 'ies',
+                // older data can hold two values for one family, which makes a lookup ambiguous
+                hasDuplicates: families < rows.length
+            };
+        });
+    }
+
+    // Product families that already hold a reference attribute with this name
+    _refClash(name, familyIds, ignoreIds = []) {
+        const wanted = String(name || '').trim().toLowerCase();
+        const skip = new Set(ignoreIds.filter(Boolean));
+        const found = new Set();
+        this._rawRefRecords.forEach(r => {
+            if (skip.has(r.Id) || !familyIds.includes(r.Product_Family__c)) return;
+            if (String(r.Name || '').trim().toLowerCase() === wanted) found.add(r.Product_Family__r?.Name || 'this product family');
+        });
+        return [...found];
+    }
+
+    _warnRefClash(name, families) {
+        this._showToast('Already exists',
+            `"${String(name).trim()}" already exists for ${families.join(', ')}. Edit that reference attribute instead of creating another.`,
+            'warning');
     }
 
     _formatRefValue(r) {
@@ -371,6 +397,27 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
         return `${n} families selected`;
     }
     get familyTriggerHasSelection() { return this.selectedFamilyIds.length > 0; }
+
+    get selectedFamilyPills() {
+        if (this.isAllFamiliesSelected) {
+            return [{ value: ALL_FAMILIES, label: `All families (${this.selectedFamilyIds.length})` }];
+        }
+        return this.selectedFamilyIds.map(id => ({
+            value: id,
+            label: this._productFamilyOptions.find(o => o.value === id)?.label || id
+        }));
+    }
+    get hasSelectedFamilyPills() { return this.selectedFamilyIds.length > 1; }
+
+    handleFamilyPillRemove(e) {
+        const val = e.currentTarget.dataset.value;
+        this.selectedFamilyIds = val === ALL_FAMILIES ? [] : this.selectedFamilyIds.filter(id => id !== val);
+    }
+
+    get refValueLabel() {
+        const unit = { Percent: '%', Currency: 'amount', Days: 'days', Months: 'months' }[this.editRefValue.Value_Type__c];
+        return unit ? `Reference Value (${unit})` : 'Reference Value';
+    }
     get familyComboboxClass() {
         return `slds-combobox slds-dropdown-trigger slds-dropdown-trigger_click${this.isFamilyDropdownOpen ? ' slds-is-open' : ''}`;
     }
@@ -437,7 +484,7 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
     handleCloseMasterEditModal() { this.isMasterEditModalOpen = false; }
 
     async handleSaveMasterAttr() {
-        if (!this.masterEdit.Name?.trim()) { this._showToast('Validation', 'Attribute Name is required.', 'warning'); return; }
+        if (!this.masterEdit.Name?.trim()) { this._showToast('Validation', 'Reference Value Name is required.', 'warning'); return; }
         this.isSaving = true;
         try {
             await updateReferenceAttributeMaster({
@@ -569,6 +616,8 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                     if (!this.selectedFamilyIds.length) { this._showToast('Validation', 'Select at least one product family.', 'warning'); this.isSaving = false; return; }
                     familyIds = this.selectedFamilyIds;
                 }
+                const rangeClash = this._refClash(base.Name, familyIds);
+                if (rangeClash.length) { this._warnRefClash(base.Name, rangeClash); this.isSaving = false; return; }
                 await saveRangeReferenceValues({ record: base, minValue: lo, maxValue: hi, familyIds });
             }
             this._showToast('Success', 'Range reference value saved.', 'success');
@@ -579,7 +628,7 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
     }
 
     async handleSaveRefValue() {
-        if (!this.editRefValue.Name?.trim()) { this._showToast('Validation', 'Attribute Name is required.', 'warning'); return; }
+        if (!this.editRefValue.Name?.trim()) { this._showToast('Validation', 'Reference Value Name is required.', 'warning'); return; }
 
         if (this.editRefValue.Value_Type__c === 'Range') { await this._saveRangeRefValue(); return; }
 
@@ -603,6 +652,15 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
             Reference_Value_Pairs__c: pairsJson,
             Reference_Value__c: isPicklist ? null : this.editRefValue.Reference_Value__c
         };
+
+        const original = record.Id ? this._rawRefRecords.find(r => r.Id === record.Id) : null;
+        const unchanged = original && original.Product_Family__c === record.Product_Family__c
+            && String(original.Name || '').trim().toLowerCase() === String(record.Name || '').trim().toLowerCase();
+        const targetFamilies = this._refModalLocked ? [record.Product_Family__c] : this.selectedFamilyIds;
+        if (!unchanged && targetFamilies.every(Boolean)) {
+            const clash = this._refClash(record.Name, targetFamilies, [record.Id]);
+            if (clash.length) { this._warnRefClash(record.Name, clash); return; }
+        }
 
         this.isSaving = true;
         try {
@@ -715,10 +773,11 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                     sourceBadgeLabel: this._sourceBadgeLabel(a),
                     sourceBadgeClass: this._sourceBadgeClass(a),
                     weightBadgeLabel: a.rule.Impacts_Attractiveness__c && a.rule.Attractiveness_Weight__c != null
-                        ? `★ ${Math.round(Number(a.rule.Attractiveness_Weight__c) * 100)}%` : null,
+                        ? `${Math.round(Number(a.rule.Attractiveness_Weight__c) * 100)}%` : null,
                     requiredLabel: a.rule.Is_Required__c ? 'Required' : null,
                     typeBadgeLabel: a.Parameter_Type__c || null,
                     calcLabel: this._calculationName(this._ruleCalcs[a.rule.Id]?.calculationId)
+                        || (parseInputsJson(this._ruleCalcs[a.rule.Id]?.inputs).valueScores ? 'Option scores' : null)
                 }));
                 const uncalculated = enriched.filter(a => a.rule.Impacts_Attractiveness__c && !a.calcLabel);
                 return {
@@ -761,14 +820,12 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
 
     _sourceBadgeLabel(attr) {
         if (attr.Value_Source__c === 'Autopopulate') return '↗ Autopopulate';
-        if (attr.Value_Source__c === 'Apriori') return 'Pre-defined';
-        if (attr.Value_Source__c === 'Operator Defined') return 'Operator';
+        if (attr.Value_Source__c === 'Apriori' || attr.Value_Source__c === 'Operator Defined') return 'Operator';
         return null;
     }
     _sourceBadgeClass(attr) {
         if (attr.Value_Source__c === 'Autopopulate') return 'slds-badge oa-badge-autopopulate';
-        if (attr.Value_Source__c === 'Apriori') return 'slds-badge oa-badge-apriori';
-        if (attr.Value_Source__c === 'Operator Defined') return 'slds-badge oa-badge-operator';
+        if (attr.Value_Source__c === 'Apriori' || attr.Value_Source__c === 'Operator Defined') return 'slds-badge oa-badge-operator';
         return 'slds-badge slds-badge_lightest';
     }
 
@@ -808,13 +865,18 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
             this.fmPendingList = this.fmPendingList.filter(r => r._key !== key);
             return;
         }
-        // saved row — confirm before deleting from org
-        this._deleteType = 'attrFromModal';
-        this._deleteId   = attrId;
+        // saved row — confirm, then remove it from this family only (the attribute itself stays)
+        const row = this.fmPendingList.find(r => r._key === key);
+        this._deleteType = row?._ruleId ? 'ruleFromModal' : 'attrFromModal';
+        this._deleteId   = row?._ruleId || attrId;
         this._deleteKey  = key;
         this.deleteTargetName = name;
         this.isDeleteModalOpen = true;
     }
+
+    get isRemoveFromFamilyDelete() { return this._deleteType === 'ruleFromModal'; }
+    get deleteModalTitle() { return this.isRemoveFromFamilyDelete ? 'Remove from product family' : 'Confirm Delete'; }
+    get deleteConfirmLabel() { return this.isRemoveFromFamilyDelete ? 'Remove' : 'Delete'; }
 
     // Delete entire family configuration from summary card
     handleDeleteFamilyConfig(e) {
@@ -914,8 +976,6 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                 // MERGE 2026-09-14: read options from dedicated Picklist_Values__c (was hardcoded '').
                 // To revert: change back to `picklistValues: ''`.
                 picklistValues: attr.Picklist_Values__c || '',
-                valueMode: attr.Value_Source__c === 'Apriori' ? 'predefined' : 'per_offer',
-                predefinedValue: attr.Value_Source__c === 'Apriori' ? (attr.Default_Value__c || '') : '',
                 displayName: attr.Name,
                 Attribute_Description__c: attr.Attribute_Description__c || '',
                 Parameter_Help_Text__c: attr.Parameter_Help_Text__c || '',
@@ -924,14 +984,17 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                 weight: rule.Attractiveness_Weight__c != null
                     ? String(Math.round(Number(rule.Attractiveness_Weight__c) * 100)) : '',
                 calculationId: ruleCalc.calculationId || null,
-                calcInputs: parseInputsJson(ruleCalc.inputs),
-                valueRows: valueRowsFromBands(rule.Score_Bands__r),
+                calcInputs: placeholderInputs(ruleCalc.inputs),
+                _savedValueScores: parseInputsJson(ruleCalc.inputs).valueScores || null,
                 Display_Order__c: rule.Display_Order__c ?? null,
                 _label: attr.Name,
                 _fmActive: attr.Is_Active__c,
                 hasError: false,
                 errorMsg: ''
             });
+        });
+        pendingList.forEach(p => {
+            if (this._usesOptionEditor(p)) p.optionScores = this._buildOptionScores(p, p._savedValueScores);
         });
         this.fmPendingList = pendingList;
         this._fmLastFamilyId = familyId;
@@ -976,23 +1039,14 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
         { label: 'Reference Attribute', value: 'reference' },
         { label: 'Custom Attribute',    value: 'new' }
     ];
-    valueModeOptions = [
-        { label: 'Pre-defined Value',  value: 'predefined' },
-        { label: 'Defined per Offer',  value: 'per_offer'  }
-    ];
 
     get fmPendingFormCreationMethod() { return this.fmPendingForm?.creationMethod ?? 'reference'; }
-    get fmPendingFormValueMode()      { return this.fmPendingForm?.valueMode      ?? 'predefined'; }
 
     // New-form radio handlers
     handleFmCreationMethodRadio(e) {
         const method = e.detail.value;
         this.fmPendingForm = { ...this.fmPendingForm, creationMethod: method, refValueId: null, refAttrName: '', inheritedType: '', inheritedValue: null, inheritedValueType: '', Name: '', Parameter_Type__c: '' };
     }
-    handleFmValueModeRadio(e) {
-        this.fmPendingForm = { ...this.fmPendingForm, valueMode: e.detail.value };
-    }
-
     // Per-row radio handlers
     handleFmRowMethodRadio(e) {
         const key    = e.currentTarget.dataset.key;
@@ -1005,14 +1059,6 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
             }
         );
     }
-    handleFmRowValueModeRadio(e) {
-        const key  = e.currentTarget.dataset.key;
-        const mode = e.detail.value;
-        this.fmPendingList = this.fmPendingList.map(r =>
-            r._key !== key ? r : { ...r, valueMode: mode }
-        );
-    }
-
     // ── Step-2 form ───────────────────────────────────────────────────────────
     get fmRefAttrOptions() {
         // Reference values for the selected family (range pairs collapsed to one)
@@ -1026,17 +1072,6 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
     get fmIsReference() { return this.fmPendingForm?.creationMethod === 'reference'; }
     get fmIsNew() { return this.fmPendingForm?.creationMethod === 'new'; }
     get fmIsPicklist() { return this.fmPendingForm?.Parameter_Type__c === 'Picklist'; }
-    get fmShowPredefinedValue() {
-        return this.fmIsNew
-            && this.fmPendingForm?.Parameter_Type__c
-            && this.fmPendingForm?.Parameter_Type__c !== 'Checkbox'
-            && this.fmPendingForm?.Parameter_Type__c !== 'Picklist';
-    }
-    get fmShowValueMode() { return this.fmShowPredefinedValue; }
-    get fmValueModeIsPredefined() { return this.fmPendingForm?.valueMode === 'predefined'; }
-    get fmPredefinedInputType() { return this._predefinedInputType(this.fmPendingForm?.Parameter_Type__c); }
-    get fmPredefinedPlaceholder() { return this._predefinedPlaceholder(this.fmPendingForm?.Parameter_Type__c); }
-
     handleFmShowForm() {
         this.fmPendingForm = EMPTY_PENDING();
         this.fmFormVisible = true;
@@ -1096,16 +1131,6 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
         if (p.creationMethod === 'new') {
             if (!p.Name?.trim()) { this._showToast('Validation', 'Attribute Name is required.', 'warning'); return; }
             if (!p.Parameter_Type__c) { this._showToast('Validation', 'Attribute Type is required.', 'warning'); return; }
-            // Pre-defined value must be filled and valid before the attribute can be added
-            if (this.fmShowValueMode && p.valueMode === 'predefined') {
-                const raw = p.predefinedValue;
-                if (raw == null || String(raw).trim() === '') {
-                    this._showToast('Validation', 'Enter a pre-defined value.', 'warning'); return;
-                }
-                if (['Number', 'Decimal', 'Currency', 'Percent'].includes(p.Parameter_Type__c) && isNaN(Number(raw))) {
-                    this._showToast('Validation', 'Pre-defined value must be a valid number.', 'warning'); return;
-                }
-            }
         }
         const label = p.creationMethod === 'reference'
             ? (p.displayName?.trim() || p.refAttrName)
@@ -1115,8 +1140,11 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
             this._showToast('Validation', `"${label}" is already in the list.`, 'warning'); return;
         }
         const newRow = { ...p, _label: label, weight: '', hasError: false, errorMsg: '' };
+        if (this._usesOptionEditor(newRow)) {
+            newRow.optionScores = this._buildOptionScores(newRow, null);
+        }
         this.fmPendingList = [...this.fmPendingList, newRow];
-        if (newRow.impactsAttractiveness) {
+        if (newRow.impactsAttractiveness || this._usesOptionEditor(newRow)) {
             this._fmExpandedKeys = new Set([...this._fmExpandedKeys, newRow._key]);
         }
         this.fmPendingForm = EMPTY_PENDING();
@@ -1185,10 +1213,129 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
             .map(r => ({ field: this._rowApiName(r), name: r._label || r.Name }));
     }
 
+    // ── Picklist options, and scored checkbox: option rows typed on the attribute ──
+    // A custom picklist always uses the row editor. A checkbox uses it only while it scores.
+    _usesOptionEditor(r) {
+        return r.creationMethod === 'new' && (r.Parameter_Type__c === 'Picklist' || (r.impactsAttractiveness && r.Parameter_Type__c === 'Checkbox'));
+    }
+
+    _usesOptionScores(r) {
+        return r.creationMethod === 'new' && VALUE_MAP_TYPES.includes(r.Parameter_Type__c);
+    }
+
+    // Option rows for a scored attribute. Scores come from what is typed, else from the rule's saved
+    // scores, else from the Value Map template the attribute used before.
+    _buildOptionScores(r, saved) {
+        const lookup = {};
+        const has = saved && Object.keys(saved).length > 0;
+        if (has) {
+            Object.keys(saved).forEach(k => { lookup[String(k).trim().toLowerCase()] = saved[k]; });
+        } else {
+            const calc = this.calculations.find(c => c.id === r.calculationId);
+            if (calc && calc.calculationType === 'Value Map') {
+                (calc.bands || []).forEach(b => { if (b.key) lookup[String(b.key).trim().toLowerCase()] = b.score; });
+            }
+        }
+        const labels = r.Parameter_Type__c === 'Checkbox' ? ['true', 'false'] : this._rowValueLabels(r);
+        if (!labels.length && r.Parameter_Type__c === 'Picklist') return [NEW_OPTION()];
+        const aliases = { true: ['true', 'yes', 'checked'], false: ['false', 'no', 'unchecked'] };
+        return labels.map(label => {
+            const names = r.Parameter_Type__c === 'Checkbox' ? aliases[label] : [label.toLowerCase()];
+            const hit = names.find(n => lookup[n] !== undefined && lookup[n] !== null);
+            return NEW_OPTION(label, hit === undefined ? '' : String(lookup[hit]));
+        });
+    }
+
+    _savedScoresFromRows(r) {
+        const out = { ...(r._savedValueScores || {}) };
+        (r.optionScores || []).forEach(o => {
+            const name = (o.label || '').trim();
+            if (name && o.score !== '' && o.score != null) out[name] = o.score;
+        });
+        return out;
+    }
+
+    _optionNameProblems(label, rows) {
+        const names = (rows || []).map(o => (o.label || '').trim()).filter(Boolean);
+        if (!names.length) return [`${label}: add at least one option.`];
+        const problems = [];
+        const seen = new Set();
+        names.forEach(name => {
+            if (seen.has(name.toLowerCase())) problems.push(`${label}: "${name}" is listed twice.`);
+            seen.add(name.toLowerCase());
+        });
+        return problems;
+    }
+
+    _optionProblems(label, rows) {
+        const filled = (rows || []).filter(o => (o.label || '').trim() || (o.score !== '' && o.score != null));
+        if (!filled.length) return [`${label}: add at least one option with its score.`];
+        const problems = [];
+        const seen = new Set();
+        filled.forEach(o => {
+            const name = (o.label || '').trim();
+            if (!name) { problems.push(`${label}: an option has a score but no name.`); return; }
+            if (seen.has(name.toLowerCase())) problems.push(`${label}: "${name}" is listed twice.`);
+            seen.add(name.toLowerCase());
+            const n = o.score === '' || o.score == null ? NaN : Number(o.score);
+            if (isNaN(n) || n < 0 || n > 1) problems.push(`${label}: give "${name}" a score between 0 and 1.`);
+        });
+        return problems;
+    }
+
+    // option -> score for a scored picklist or checkbox, null for every other attribute
+    _valueScores(p) {
+        if (!p.impactsAttractiveness || !this._usesOptionScores(p)) return null;
+        const out = {};
+        (p.optionScores || []).forEach(o => {
+            const name = (o.label || '').trim();
+            if (name && o.score !== '' && o.score != null) out[name] = Number(o.score);
+        });
+        return out;
+    }
+
+    _updateOptions(key, change) {
+        this.fmPendingList = this.fmPendingList.map(r => {
+            if (r._key !== key) return r;
+            const rows = change(r.optionScores || []);
+            const next = { ...r, optionScores: rows };
+            if (r.Parameter_Type__c === 'Picklist') {
+                next.picklistValues = rows.map(o => (o.label || '').trim()).filter(Boolean).join('\n');
+            }
+            return next;
+        });
+    }
+
+    handleFmOptionLabel(e) {
+        const { key, opt } = e.currentTarget.dataset;
+        const value = e.detail.value;
+        this._updateOptions(key, rows => rows.map(o => (o._key === opt ? { ...o, label: value } : o)));
+    }
+
+    handleFmOptionScore(e) {
+        const { key, opt } = e.currentTarget.dataset;
+        const value = e.detail.value;
+        this._updateOptions(key, rows => rows.map(o => (o._key === opt ? { ...o, score: value } : o)));
+    }
+
+    handleFmAddOption(e) {
+        this._updateOptions(e.currentTarget.dataset.key, rows => [...rows, NEW_OPTION()]);
+    }
+
+    handleFmOptionRemove(e) {
+        const { key, opt } = e.currentTarget.dataset;
+        this._updateOptions(key, rows => rows.filter(o => o._key !== opt));
+    }
+
     _rowProblems(r) {
+        const label = r._label || r.Name || 'An attribute';
+        if (r.creationMethod === 'new' && r.Parameter_Type__c === 'Picklist' && !r.impactsAttractiveness) {
+            return this._optionNameProblems(label, r.optionScores);
+        }
         if (!r.impactsAttractiveness) return [];
+        if (this._usesOptionScores(r)) return this._optionProblems(label, r.optionScores);
         const calc = this.calculations.find(c => c.id === r.calculationId) || null;
-        return calculationProblems(r._label || r.Name || 'An attribute', this._rowType(r), calc, r.calcInputs, r.valueRows);
+        return calculationProblems(r._label || r.Name || 'An attribute', this._rowType(r), calc, r.calcInputs);
     }
 
     get fmProblems() {
@@ -1201,9 +1348,9 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
 
     handleFmCalcChange(e) {
         const key = e.currentTarget.dataset.key;
-        const { calculationId, inputs, valueRows } = e.detail;
+        const { calculationId, inputs } = e.detail;
         this.fmPendingList = this.fmPendingList.map(r =>
-            r._key === key ? { ...r, calculationId, calcInputs: inputs, valueRows } : r
+            r._key === key ? { ...r, calculationId, calcInputs: inputs } : r
         );
     }
 
@@ -1215,9 +1362,15 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
             e.target.checked = false;
             return;
         }
-        this.fmPendingList = this.fmPendingList.map(r =>
-            r._key === key ? { ...r, impactsAttractiveness: checked, Is_Required__c: checked ? true : r.Is_Required__c, weight: checked ? r.weight : '' } : r
-        );
+        this.fmPendingList = this.fmPendingList.map(r => {
+            // Weighted means required. Switching the weight off returns the attribute to the
+            // Required/Optional choice it had before (Optional unless it was set to Required).
+            if (r._key !== key) return r;
+            if (!checked) return { ...r, impactsAttractiveness: false, Is_Required__c: !!r._requiredBeforeWeight, weight: '' };
+            const on = { ...r, impactsAttractiveness: true, _requiredBeforeWeight: !!r.Is_Required__c, Is_Required__c: true };
+            if (this._usesOptionEditor(on)) on.optionScores = this._buildOptionScores(on, this._savedScoresFromRows(r));
+            return on;
+        });
         if (checked) this._fmExpandedKeys = new Set([...this._fmExpandedKeys, key]);
     }
 
@@ -1236,30 +1389,38 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
             const isNew  = r.creationMethod === 'new';
             const type   = isRef ? r.inheritedType : r.Parameter_Type__c;
             const isPicklist = isNew && r.Parameter_Type__c === 'Picklist';
-            const showValueMode = isNew && r.Parameter_Type__c && r.Parameter_Type__c !== 'Checkbox' && r.Parameter_Type__c !== 'Picklist';
-            const showPredefined = showValueMode && r.valueMode === 'predefined';
             const isActive = r._fmActive !== false;
             const weightInt = r.weight !== '' && r.weight != null ? parseInt(r.weight, 10) : null;
             const scorable = isScorableType(type);
             const calcMissing = this._rowProblems(r).length > 0;
+            const showOptionScores = !!r.impactsAttractiveness && this._usesOptionScores(r);
+            const showOptionEditor = isPicklist || showOptionScores;
             return {
                 ...r,
+                showOptionEditor,
+                showOptionScores,
+                optionEditorTitle: showOptionScores ? 'Options and scores' : 'Options',
+                optionEditorHint: showOptionScores
+                    ? 'Every option the operator can pick, with how strongly it counts toward attractiveness: 0 is weakest, 1 is strongest.'
+                    : 'Every option the operator can pick.',
+                showCalcEditor: !!r.impactsAttractiveness && !showOptionScores,
+                optionsEditable: r.Parameter_Type__c === 'Picklist',
+                optionRows: (r.optionScores || []).map(o => ({
+                    ...o,
+                    fixed: r.Parameter_Type__c === 'Checkbox',
+                    display: o.label === 'true' ? 'Checked (Yes)' : 'Unchecked (No)'
+                })),
                 isReference: isRef,
                 isCustom: isNew,
                 isPicklist,
-                showValueMode,
-                showPredefinedValue: showPredefined,
                 weightMissing: missing,
                 weightInputClass: missing ? 'fm-hdr-weight fm-hdr-weight_warn' : 'fm-hdr-weight',
                 weightInt: weightInt ?? 0,
                 weightDisplay: weightInt != null ? `${weightInt}%` : '—',
-                predefinedValueDisplay: this._formatPredefinedValue(r.predefinedValue, type),
-                predefinedInputType: this._predefinedInputType(type),
-                predefinedPlaceholder: this._predefinedPlaceholder(type),
                 _isNew: !r._attrId,
                 isExpanded: this._fmExpandedKeys.has(r._key),
                 chevronIcon: this._fmExpandedKeys.has(r._key) ? 'utility:chevrondown' : 'utility:chevronright',
-                fmRowCardClass: missing || calcMissing ? 'fm-row-card fm-row-card_warn' : 'fm-row-card',
+                fmRowCardClass: ['fm-row-card', missing || calcMissing ? 'fm-row-card_warn' : '', r.impactsAttractiveness ? 'fm-row-card_weighted' : ''].filter(Boolean).join(' '),
                 calcType: type,
                 calcValueLabels: this._rowValueLabels(r),
                 calcAttributeOptions: this._calcAttributeOptions(r),
@@ -1268,52 +1429,18 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                     ? 'Impacts Attractiveness Score'
                     : `A ${type || 'typeless'} attribute cannot impact attractiveness`,
                 activeSelectValue: isActive ? 'active' : 'inactive',
+                activeIsActive: isActive,
+                activeIsInactive: !isActive,
+                requiredIsRequired: !!(r.impactsAttractiveness || r.Is_Required__c),
+                requiredIsOptional: !(r.impactsAttractiveness || r.Is_Required__c),
                 activeSelectClass: isActive ? 'fm-hdr-select fm-hdr-select_active' : 'fm-hdr-select fm-hdr-select_inactive',
                 requiredSelectValue: (r.impactsAttractiveness || r.Is_Required__c) ? 'required' : 'optional',
                 requiredSelectClass: (r.impactsAttractiveness || r.Is_Required__c) ? 'fm-hdr-select fm-hdr-select_required' : 'fm-hdr-select fm-hdr-select_optional',
                 showRequiredSelect: !r.impactsAttractiveness,
                 isRequiredLocked: r.impactsAttractiveness,
-                creationMethod: r.creationMethod,
-                valueMode: r.valueMode
+                creationMethod: r.creationMethod
             };
         });
-    }
-
-    _formatPredefinedValue(val, type) {
-        if (val == null || val === '') return null;
-        const n = Number(val);
-        if (isNaN(n)) return String(val);
-        switch (type) {
-            case 'Percent':  return `${n}%`;
-            case 'Currency': return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            case 'Number':
-            case 'Decimal':  return String(n);
-            default:         return String(val);
-        }
-    }
-
-    _predefinedInputType(type) {
-        switch (type) {
-            case 'Number':
-            case 'Decimal':
-            case 'Currency':
-            case 'Percent':  return 'number';
-            case 'Date':     return 'date';
-            case 'URL':      return 'url';
-            default:         return 'text';
-        }
-    }
-
-    _predefinedPlaceholder(type) {
-        switch (type) {
-            case 'Number':   return 'e.g. 100';
-            case 'Decimal':  return 'e.g. 3.75';
-            case 'Currency': return 'e.g. 5000.00';
-            case 'Percent':  return 'e.g. 12';
-            case 'Date':     return '';
-            case 'URL':      return 'https://...';
-            default:         return 'e.g. value';
-        }
     }
 
     // ── Per-row edit handlers ─────────────────────────────────────────────────
@@ -1344,6 +1471,9 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
             if (r._key !== key) return r;
             const next = { ...r, [field]: val, _label: field === 'Name' ? val : (field === 'displayName' ? val || r.refAttrName : r._label) };
             if (field === 'Parameter_Type__c' && !isScorableType(val)) next.impactsAttractiveness = false;
+            if (field === 'Parameter_Type__c') {
+                next.optionScores = this._usesOptionEditor(next) ? this._buildOptionScores(next, null) : [];
+            }
             return next;
         });
     }
@@ -1531,15 +1661,15 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
         return !this.fmHasProblems;
     }
 
-    _familyItems(attrIds) {
-        return this.fmPendingList.map((p, i) => ({
+    _familyItems() {
+        return this.fmPendingList.map(p => ({
             label: p._label || p.Name,
             attributeType: this._rowType(p),
             impacts: !!p.impactsAttractiveness,
-            calculationId: p.impactsAttractiveness ? (p.calculationId || null) : null,
+            calculationId: p.impactsAttractiveness && !this._valueScores(p) ? (p.calculationId || null) : null,
             inputs: p.calcInputs || {},
-            valueRows: (p.valueRows || []).map(v => ({ key: v.key, score: v.score === '' ? null : v.score })),
-            attributeId: attrIds ? attrIds[i] : (p._attrId || null)
+            valueScores: this._valueScores(p),
+            attributeId: p._attrId || null
         }));
     }
 
@@ -1555,16 +1685,14 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                 return;
             }
             const rules = [];
-            const attrIds = [];
             for (const p of this.fmPendingList) {
-                const isPredefined = p.creationMethod !== 'reference' && p.valueMode === 'predefined';
                 const attrRecord = {
                     Name: p._label,
                     Parameter_Type__c: p.creationMethod === 'reference' ? (p.inheritedType || 'Text') : p.Parameter_Type__c,
-                    Value_Source__c: p.creationMethod === 'reference' ? 'Autopopulate' : (p.valueMode === 'predefined' ? 'Apriori' : 'Operator Defined'),
+                    Value_Source__c: p.creationMethod === 'reference' ? 'Autopopulate' : 'Operator Defined',
                     Attribute_Description__c: p.Attribute_Description__c || '',
                     Parameter_Help_Text__c: p.Parameter_Help_Text__c || '',
-                    Default_Value__c: isPredefined ? (p.predefinedValue ?? null) : null,
+                    Default_Value__c: null,
                     Is_Active__c: p._fmActive !== false,
                     Is_Globally_Required__c: false
                 };
@@ -1577,9 +1705,8 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                     attrRecord.Picklist_Values__c = p.picklistValues || '';
                 }
                 const attrId = await saveOfferRecord({ record: attrRecord });
-                attrIds.push(attrId);
-
-                const scored = p.impactsAttractiveness && p.calculationId;
+                const optionScores = this._valueScores(p);
+                const scored = p.impactsAttractiveness && p.calculationId && !optionScores;
                 const ruleRecord = {
                     Offer_Attribute__c: attrId,
                     Product_Family__c: this.fmFamilyId,
@@ -1590,15 +1717,15 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                     Attractiveness_Weight__c: p.impactsAttractiveness
                         ? parseFloat((parseInt(p.weight, 10) / 100).toFixed(4)) : null,
                     Calculation__c: scored ? p.calculationId : null,
-                    Calculation_Inputs__c: scored && Object.keys(p.calcInputs || {}).length
-                        ? JSON.stringify(p.calcInputs) : null,
+                    Calculation_Inputs__c: optionScores
+                        ? JSON.stringify({ valueScores: optionScores })
+                        : (scored && Object.keys(p.calcInputs || {}).length ? JSON.stringify(p.calcInputs) : null),
                     Display_Order__c: p.Display_Order__c ?? null
                 };
                 if (p._ruleId) ruleRecord.Id = p._ruleId;
                 rules.push(ruleRecord);
             }
             if (rules.length > 0) await saveAttributeRulesBulk({ rules });
-            await saveFamilyValueRows({ familyId: this.fmFamilyId, itemsJson: JSON.stringify(this._familyItems(attrIds)) });
             const newCount = this.fmPendingList.filter(p => !p._attrId).length;
             const updCount = this.fmPendingList.filter(p => p._attrId).length;
             const parts = [];
@@ -1630,6 +1757,21 @@ export default class MarketingDictionaryOfferTab extends LightningElement {
                     return;
                 }
                 this._showToast('Success', 'Attribute deleted.', 'success');
+                await refreshApex(this._wiredResult);
+            } else if (deleteType === 'ruleFromModal') {
+                try {
+                    await removeFromFamily({ ruleId: deleteId });
+                } catch (err) {
+                    this.dispatchEvent(new ShowToastEvent({
+                        title: 'Cannot remove',
+                        message: err?.body?.message || 'Could not remove the attribute from this product family.',
+                        variant: 'error',
+                        mode: 'sticky'
+                    }));
+                    return;
+                }
+                this.fmPendingList = this.fmPendingList.filter(r => r._key !== this._deleteKey);
+                this._showToast('Success', `Removed from ${this.fmFamilyName}.`, 'success');
                 await refreshApex(this._wiredResult);
             } else if (deleteType === 'attrFromModal') {
                 const deleted = await runDictionaryDeleteWithDependencyCheck({

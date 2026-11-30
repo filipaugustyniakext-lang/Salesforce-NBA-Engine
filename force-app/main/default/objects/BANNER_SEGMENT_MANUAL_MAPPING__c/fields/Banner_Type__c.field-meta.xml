@@ -29,6 +29,11 @@
                 <default>false</default>
                 <label>smallBanner</label>
             </value>
+            <value>
+                <fullName>storyCard</fullName>
+                <default>false</default>
+                <label>storyCard</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

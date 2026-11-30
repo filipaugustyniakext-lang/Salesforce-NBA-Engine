@@ -57,6 +57,41 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>Offer_Attractiveness_Score_Band__c.Is_Active__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Offer_Attractiveness_Score_Band__c.Lower_Bound__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Offer_Attractiveness_Score_Band__c.Lower_Inclusive__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Offer_Attractiveness_Score_Band__c.Sort_Order__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Offer_Attractiveness_Score_Band__c.Upper_Bound__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Offer_Attractiveness_Score_Band__c.Upper_Inclusive__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Offer_Attractiveness_Score_Band__c.Value_Key__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>Offer_Attribute_Calculation__c.Description__c</field>
         <readable>true</readable>
@@ -149,6 +184,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Offer_Calculation_Band__c.Upper_Inclusive__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Offer_Calculation_Band__c.Value_Key__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

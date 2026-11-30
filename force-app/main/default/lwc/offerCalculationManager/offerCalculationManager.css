@@ -77,16 +77,90 @@
     color: #a96404;
 }
 
-.ocm-active {
+/* ── Edit modal ─────────────────────────────────────────────────────────── */
+.ocm-modal-body {
+    padding: 1rem 1.25rem;
+}
+
+.ocm-form {
     display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.ocm-form__top {
+    display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
+    gap: 0.75rem 1.5rem;
+}
+
+.ocm-form__name {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.ocm-form__type {
+    flex: 0 0 auto;
+}
+
+.ocm-form__top + .ocm-help {
+    margin-top: -0.5rem;
+}
+
+.ocm-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.ocm-section.ocm-preview {
+    margin-top: 0.25rem;
+}
+
+.ocm-field__label {
+    font-size: 0.8125rem;
+    color: #444444;
+}
+
+.ocm-chips_top {
+    margin-top: 0.125rem;
+}
+
+.ocm-note_block {
+    margin-bottom: 0.75rem;
+}
+
+.ocm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+}
+
+.ocm-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: left;
+}
+
+.ocm-footer__hint {
+    font-size: 0.75rem;
+    color: #706e6b;
+}
+
+.ocm-footer__buttons {
+    display: flex;
+    gap: 0.5rem;
+    margin-left: auto;
 }
 
 .ocm-band-head,
 .ocm-band-row {
     display: grid;
-    grid-template-columns: 1fr 3rem 1fr 3rem 6rem 2rem;
-    gap: 0.5rem;
+    grid-template-columns: 2rem minmax(0, 1fr) 2rem minmax(0, 1fr) 4.5rem 1.5rem;
+    gap: 0.25rem;
     align-items: center;
 }
 
@@ -102,6 +176,7 @@
 
 .ocm-band-input {
     width: 100%;
+    min-width: 0;
     border: 1px solid #c9c9c9;
     border-radius: 4px;
     padding: 0.25rem 0.5rem;
@@ -112,9 +187,40 @@
     border-color: #ea001e;
 }
 
+.ocm-op {
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    background: #f3f3f3;
+    padding: 0.25rem 0;
+    min-width: 0;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    cursor: pointer;
+}
+
+.ocm-op:hover {
+    background: #e5e5e5;
+}
+
+.ocm-band-row_hit {
+    background: #e3f3e3;
+    border-radius: 4px;
+    outline: 2px solid #2e844a;
+    outline-offset: 2px;
+}
+
+.ocm-band-warn {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-left: 3px solid #fe9339;
+    background: #fff4e5;
+    font-size: 0.75rem;
+    color: #5c3500;
+}
+
 .ocm-preview {
     border-top: 1px solid #e5e5e5;
-    padding-top: 0.5rem;
+    padding-top: 0.75rem;
 }
 
 .ocm-preview__fields {
@@ -126,4 +232,111 @@
 .ocm-preview__result {
     margin-top: 0.375rem;
     font-weight: 600;
+}
+
+.ocm-value-head,
+.ocm-value-row {
+    display: grid;
+    grid-template-columns: 1fr 8rem 2rem;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.ocm-value-head {
+    font-size: 0.75rem;
+    color: #706e6b;
+    margin-top: 0.25rem;
+}
+
+.ocm-value-row {
+    margin-top: 0.25rem;
+}
+
+.ocm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 72rem;
+}
+
+.ocm-group__label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #706e6b;
+    margin-bottom: 0.375rem;
+}
+
+.ocm-group__count {
+    font-weight: 400;
+    margin-left: 0.25rem;
+}
+
+.ocm-group__rows {
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.ocm-row {
+    display: grid;
+    grid-template-columns: minmax(12rem, 18rem) 1fr 7rem 5.5rem;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.625rem 0.875rem;
+}
+
+.ocm-row + .ocm-row {
+    border-top: 1px solid #f0f0f0;
+}
+
+.ocm-row:hover {
+    background: #fafaf9;
+}
+
+.ocm-row__title {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.ocm-row__name {
+    font-weight: 600;
+}
+
+.ocm-row__desc,
+.ocm-row__meta {
+    font-size: 0.75rem;
+    color: #706e6b;
+    margin-top: 0.125rem;
+}
+
+.ocm-row__detail {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ocm-row__detail .ocm-formula {
+    display: inline-block;
+}
+
+.ocm-row__usage {
+    font-size: 0.75rem;
+    color: #2e844a;
+    text-align: right;
+}
+
+.ocm-row__usage_none {
+    color: #706e6b;
+}
+
+.ocm-row__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.25rem;
 }

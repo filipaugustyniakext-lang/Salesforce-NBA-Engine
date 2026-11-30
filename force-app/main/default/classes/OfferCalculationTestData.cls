@@ -9,6 +9,7 @@ public class OfferCalculationTestData {
     public Offer_Attribute_Calculation__c minMax;
     public Offer_Attribute_Calculation__c loanGap;
     public Offer_Attribute_Calculation__c valueMap;
+    public Map<String, Offer_Attribute_Calculation__c> valueMapByApi = new Map<String, Offer_Attribute_Calculation__c>();
     public Map<String, Offer_Reference_Value__c> refByName = new Map<String, Offer_Reference_Value__c>();
 
     /** The Excel Cash Loan family, configured entirely through calculation templates. */
@@ -46,8 +47,19 @@ public class OfferCalculationTestData {
             Formula__c = '({Value} - {Floor}) / ({Ceiling} - {Floor})', Is_Active__c = true);
         d.loanGap = new Offer_Attribute_Calculation__c(Name = 'Loan Rate Gap', Calculation_Type__c = 'Formula with Bands',
             Formula__c = '{Reference Rate} - {Value}', Is_Active__c = true);
-        d.valueMap = new Offer_Attribute_Calculation__c(Name = 'Value Map', Calculation_Type__c = 'Value Map', Is_Active__c = true);
-        insert new List<Offer_Attribute_Calculation__c>{ d.minMax, d.loanGap, d.valueMap };
+        Map<String, Map<String, Decimal>> maps = new Map<String, Map<String, Decimal>>{
+            'Sales_Process__c' => new Map<String, Decimal>{ 'branch' => 0.5, 'omnichannel' => 0.75, 'online' => 1 },
+            'Interest_Type__c' => new Map<String, Decimal>{ 'variable' => 0.5, 'fixed' => 1 },
+            'Earlier_Repayment_Fee__c' => new Map<String, Decimal>{ 'YES' => 0, 'NO' => 1 }
+        };
+        for (String api : maps.keySet()) {
+            d.valueMapByApi.put(api, new Offer_Attribute_Calculation__c(Name = d.attrByApi.get(api).Name,
+                Calculation_Type__c = 'Value Map', Is_Active__c = true));
+        }
+        d.valueMap = d.valueMapByApi.get('Earlier_Repayment_Fee__c');
+        List<Offer_Attribute_Calculation__c> calcs = new List<Offer_Attribute_Calculation__c>{ d.minMax, d.loanGap };
+        calcs.addAll(d.valueMapByApi.values());
+        insert calcs;
 
         List<Offer_Calculation_Band__c> bands = new List<Offer_Calculation_Band__c>{
             new Offer_Calculation_Band__c(Calculation__c = d.loanGap.Id, Upper_Bound__c = 1, Upper_Inclusive__c = true, Score__c = 0.1, Sort_Order__c = 1)
@@ -57,6 +69,13 @@ public class OfferCalculationTestData {
                 Upper_Inclusive__c = true, Score__c = (i + 1) / 10.0, Sort_Order__c = i + 1));
         }
         bands.add(new Offer_Calculation_Band__c(Calculation__c = d.loanGap.Id, Lower_Bound__c = 9, Score__c = 1, Sort_Order__c = 10));
+        for (String api : maps.keySet()) {
+            Integer order = 1;
+            for (String key : maps.get(api).keySet()) {
+                bands.add(new Offer_Calculation_Band__c(Calculation__c = d.valueMapByApi.get(api).Id, Value_Key__c = key,
+                    Score__c = maps.get(api).get(key), Sort_Order__c = order++));
+            }
+        }
         insert bands;
 
         Map<String, Decimal> weights = new Map<String, Decimal>{
@@ -73,7 +92,7 @@ public class OfferCalculationTestData {
         };
         for (String api : weights.keySet()) {
             Boolean picklist = types.get(api) == 'Picklist';
-            Id calcId = picklist ? d.valueMap.Id : (api == 'Nominal_Interest_Rate__c' ? d.loanGap.Id : d.minMax.Id);
+            Id calcId = picklist ? d.valueMapByApi.get(api).Id : (api == 'Nominal_Interest_Rate__c' ? d.loanGap.Id : d.minMax.Id);
             d.ruleByApi.put(api, new Offer_Attribute_Rule__c(
                 Product_Family__c = d.family.Id, Offer_Attribute__c = d.attrByApi.get(api).Id,
                 Impacts_Attractiveness__c = true, Attractiveness_Weight__c = weights.get(api),
@@ -81,21 +100,6 @@ public class OfferCalculationTestData {
             ));
         }
         insert d.ruleByApi.values();
-
-        Map<String, Map<String, Decimal>> maps = new Map<String, Map<String, Decimal>>{
-            'Sales_Process__c' => new Map<String, Decimal>{ 'branch' => 0.5, 'omnichannel' => 0.75, 'online' => 1 },
-            'Interest_Type__c' => new Map<String, Decimal>{ 'variable' => 0.5, 'fixed' => 1 },
-            'Earlier_Repayment_Fee__c' => new Map<String, Decimal>{ 'YES' => 0, 'NO' => 1 }
-        };
-        List<Offer_Attractiveness_Score_Band__c> rows = new List<Offer_Attractiveness_Score_Band__c>();
-        for (String api : maps.keySet()) {
-            Integer order = 1;
-            for (String key : maps.get(api).keySet()) {
-                rows.add(new Offer_Attractiveness_Score_Band__c(Rule__c = d.ruleByApi.get(api).Id, Value_Key__c = key,
-                    Score__c = maps.get(api).get(key), Sort_Order__c = order++, Is_Active__c = true));
-            }
-        }
-        insert rows;
         return d;
     }
 

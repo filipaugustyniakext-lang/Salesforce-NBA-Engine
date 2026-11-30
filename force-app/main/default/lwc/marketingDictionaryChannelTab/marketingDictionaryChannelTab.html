@@ -51,6 +51,10 @@
             <div class="ch-detail">
                 <template lwc:if={activeChannel}>
 
+                    <div class="ch-detail__value-id">
+                        <span class="slds-text-body_small slds-text-color_weak">{activeChannel.displayName}</span>
+                        <c-marketing-dictionary-value-id record-id={activeChannel.Id}></c-marketing-dictionary-value-id>
+                    </div>
                     <div class="ch-detail__tab-bar">
                         <div class="ch-detail__tab-nav">
                             <template lwc:if={showTabScrollPrev}>
@@ -241,10 +245,10 @@
 
                             <template lwc:if={isChannelTabTemplates}>
                                 <div class="tab-content slds-p-around_small">
-                                    <c-master-template-studio
+                                    <c-cc-template-manager
                                         channel-id={activeChannel.Id}
                                         channel-name={activeChannel.displayName}>
-                                    </c-master-template-studio>
+                                    </c-cc-template-manager>
                                 </div>
                             </template>
 
@@ -260,6 +264,16 @@
                                                 onchange={handlePlacementSearch}
                                                 class="tab-toolbar__search">
                                             </lightning-input>
+                                            <lightning-combobox
+                                                variant="label-hidden"
+                                                label="Product family filter"
+                                                placeholder="All product families"
+                                                options={activeChannel.placementFamilyOptions}
+                                                value={activeChannel.placementFamily}
+                                                data-channelid={activeChannel.Id}
+                                                onchange={handlePlacementFamilyFilter}
+                                                class="tab-toolbar__filter">
+                                            </lightning-combobox>
                                             <div class="tab-toolbar__actions">
                                                 <lightning-button label="Edit All" icon-name="utility:edit" variant="neutral"
                                                     size="x-small" data-channelid={activeChannel.Id} onclick={handleEditAllPlacements}>
@@ -293,17 +307,38 @@
                                                                     <lightning-icon icon-name={activeChannel.sortIconType} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
                                                                 </div>
                                                             </th>
+                                                            <th class="sortable-col" data-channelid={activeChannel.Id} data-col="Product_Family_Dict__r.Name" onclick={handlePlacementSort}>
+                                                                <div class="slds-grid slds-grid_vertical-align-center">
+                                                                    <span class="slds-truncate">Product Family</span>
+                                                                    <lightning-icon icon-name={activeChannel.sortIconFamily} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
+                                                                </div>
+                                                            </th>
                                                             <th><div class="slds-truncate">Position</div></th>
+                                                            <th class="placement-col-flag">
+                                                                <div class="placement-th-inline">
+                                                                    <span class="slds-truncate" title="Is Main Channel">Is Main Channel</span>
+                                                                    <lightning-helptext class="slds-m-left_xx-small" content={impactScoreLogicHelp}>
+                                                                    </lightning-helptext>
+                                                                </div>
+                                                            </th>
                                                             <th class="action-col"></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
                                                         <template for:each={activeChannel.filteredPlacements} for:item="pl">
                                                             <tr key={pl.Id}>
-                                                                <td><div class="slds-truncate slds-text-body_small" title={pl.Name}>{pl.Name}</div></td>
+                                                                <td><div class="vid-row"><div class="slds-truncate slds-text-body_small" title={pl.Name}>{pl.Name}</div><c-marketing-dictionary-value-id record-id={pl.Id}></c-marketing-dictionary-value-id></div></td>
                                                                 <td><div class="slds-truncate slds-text-body_small" title={pl.App_Screen__c}>{pl.App_Screen__c}</div></td>
                                                                 <td><div class="slds-truncate slds-text-body_small">{pl.bannerTypeName}</div></td>
+                                                                <td><div class="slds-truncate slds-text-body_small" title={pl.productFamilyName}>{pl.productFamilyName}</div></td>
                                                                 <td><div class="placement-desc slds-text-body_small">{pl.Position_Description__c}</div></td>
+                                                                <td class="placement-col-flag">
+                                                                    <template lwc:if={pl.Impact_Campaign_Score_Logic__c}>
+                                                                        <lightning-icon icon-name="utility:check" size="xx-small"
+                                                                            alternative-text="Yes" title="Is Main Channel" class="placement-check-icon">
+                                                                        </lightning-icon>
+                                                                    </template>
+                                                                </td>
                                                                 <td class="action-col">
                                                                     <lightning-button-icon icon-name="utility:edit" variant="border-filled" size="x-small"
                                                                         alternative-text="Edit" title="Edit"
@@ -324,7 +359,7 @@
                                             <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">{activeChannel.placementCountLabel}</p>
                                         </template>
                                         <template lwc:else>
-                                            <p class="slds-text-body_small slds-text-color_weak">No placeholders defined yet.</p>
+                                            <p class="slds-text-body_small slds-text-color_weak">{activeChannel.placementEmptyLabel}</p>
                                         </template>
                                     </div>
                             </template>
@@ -360,7 +395,7 @@
                                                 <template for:each={activeChannel.Channel_Banner_Intent_Targets__r} for:item="it">
                                                     <div key={it.Id} class="slds-col slds-no-flex slds-m-bottom_xx-small">
                                                         <span class="slds-badge intent-target-badge">
-                                                            {it.Name}
+                                                            {it.Name}<c-marketing-dictionary-value-id record-id={it.Id}></c-marketing-dictionary-value-id>
                                                             <lightning-button-icon icon-name="utility:close" variant="bare-inverse"
                                                                 size="xx-small" alternative-text="Remove" title="Remove"
                                                                 data-itid={it.Id} data-name={it.Name}
@@ -397,7 +432,7 @@
                                                     <tbody>
                                                         <template for:each={activeChannel.filteredIntents} for:item="intent">
                                                             <tr key={intent.Id}>
-                                                                <td><div class="slds-truncate slds-text-body_small" title={intent.Name}>{intent.Name}</div></td>
+                                                                <td><div class="vid-row"><div class="slds-truncate slds-text-body_small" title={intent.Name}>{intent.Name}</div><c-marketing-dictionary-value-id record-id={intent.Id}></c-marketing-dictionary-value-id></div></td>
                                                                 <td><div class="slds-truncate slds-text-body_small">{intent.intentTargetName}</div></td>
                                                                 <td class="action-col">
                                                                     <lightning-button-icon icon-name="utility:edit" variant="border-filled" size="x-small"
@@ -655,11 +690,27 @@
                                     data-field="Banner_Type__c" onchange={handlePlacementFieldChange}>
                                 </lightning-combobox>
                             </div>
+                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                <lightning-combobox label="Product Family" value={editPlacement.Product_Family_Dict__c}
+                                    options={productFamilyPickerOptions} placeholder="None"
+                                    field-level-help="Optional. Leave empty when this placeholder does not belong to a product family."
+                                    data-field="Product_Family_Dict__c" onchange={handlePlacementFieldChange}>
+                                </lightning-combobox>
+                            </div>
                             <div class="slds-col slds-size_1-of-1 slds-m-top_small">
                                 <lightning-textarea label="Position Description" value={editPlacement.Position_Description__c}
                                     placeholder="Describe where on screen this placeholder appears..."
                                     data-field="Position_Description__c" onchange={handlePlacementFieldChange}>
                                 </lightning-textarea>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
+                                <div class="placement-flag-field">
+                                    <lightning-input type="checkbox" label="Is Main Channel"
+                                        checked={editPlacement.Impact_Campaign_Score_Logic__c}
+                                        onchange={handlePlacementImpactChange}>
+                                    </lightning-input>
+                                    <lightning-helptext content={impactScoreLogicHelp}></lightning-helptext>
+                                </div>
                             </div>
                         </div>
                     </template>
@@ -670,7 +721,7 @@
                         </p>
                         <template for:each={placementRows} for:item="row">
                             <div key={row.key} class="slds-grid slds-gutters_x-small slds-m-bottom_x-small slds-grid_vertical-align-end">
-                                <div class="slds-col slds-size_3-of-12">
+                                <div class="slds-col slds-size_2-of-12">
                                     <lightning-input label="Placeholder ID" value={row.placeholderId}
                                         placeholder="PH_HOME_MAIN"
                                         data-key={row.key} data-rowfield="placeholderId"
@@ -684,18 +735,31 @@
                                         onchange={handlePlacementRowChange}>
                                     </lightning-input>
                                 </div>
-                                <div class="slds-col slds-size_3-of-12">
+                                <div class="slds-col slds-size_2-of-12">
                                     <lightning-combobox label="Banner Type" value={row.bannerTypeId}
                                         options={activeBannerTypeOptions} placeholder="Select..."
                                         data-key={row.key} data-rowfield="bannerTypeId"
                                         onchange={handlePlacementRowChange}>
                                     </lightning-combobox>
                                 </div>
-                                <div class="slds-col slds-size_3-of-12">
+                                <div class="slds-col slds-size_2-of-12">
+                                    <lightning-combobox label="Product Family" value={row.productFamilyId}
+                                        options={productFamilyPickerOptions} placeholder="None"
+                                        data-key={row.key} data-rowfield="productFamilyId"
+                                        onchange={handlePlacementRowChange}>
+                                    </lightning-combobox>
+                                </div>
+                                <div class="slds-col slds-size_2-of-12">
                                     <lightning-input label="Position" value={row.description}
                                         placeholder="Where on screen..."
                                         data-key={row.key} data-rowfield="description"
                                         onchange={handlePlacementRowChange}>
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_2-of-12">
+                                    <lightning-input type="checkbox" label="Is Main Channel" checked={row.impact}
+                                        field-level-help={impactScoreLogicHelp}
+                                        data-key={row.key} onchange={handlePlacementRowImpactChange}>
                                     </lightning-input>
                                 </div>
                                 <div class="slds-col slds-no-flex slds-p-bottom_xx-small">

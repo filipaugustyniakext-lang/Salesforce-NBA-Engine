@@ -7,7 +7,7 @@
                 Reference Values
             </button>
             <button role="tab" class={attrVtabClass} onclick={handleVtabSelect} data-tab="attr" aria-selected={isAttrTab}>
-                <lightning-icon icon-name="utility:activations" size="x-small" class="vtab-icon" alternative-text=""></lightning-icon>
+                <lightning-icon icon-name="utility:rules" size="x-small" class="vtab-icon" alternative-text=""></lightning-icon>
                 Offer Attributes
             </button>
             <button role="tab" class={calcVtabClass} onclick={handleVtabSelect} data-tab="calc" aria-selected={isCalcTab}>
@@ -48,7 +48,7 @@
                             value={refFilterFamily} options={refFamilyFilterOptions}
                             onchange={handleRefFamilyFilterChange} class="oa-filter">
                         </lightning-combobox>
-                        <lightning-button label="+ Add Reference Attribute" variant="brand"
+                        <lightning-button label="+ Add Reference Value" variant="brand"
                             onclick={handleNewRefValue}>
                         </lightning-button>
                     </div>
@@ -65,6 +65,13 @@
                             <div class="rv-group__header">
                                 <span class="slds-text-title_caps rv-group__name">{group.name}</span>
                                 <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{group.count} famil{group.pluralSuffix}</span>
+                                <template lwc:if={group.hasDuplicates}>
+                                    <lightning-icon icon-name="utility:warning" variant="warning" size="xx-small"
+                                        alternative-text="Duplicate values"
+                                        title="This attribute holds more than one value for the same product family, so its value is ambiguous. Delete the extra rows."
+                                        class="slds-m-left_x-small">
+                                    </lightning-icon>
+                                </template>
                                 <lightning-button-icon icon-name="utility:edit" variant="bare" size="small"
                                     alternative-text="Edit attribute name and type"
                                     title="Edit attribute name &amp; type"
@@ -246,7 +253,12 @@
                                                 <span class="ofa-attr-row__name">{attr.Name}</span>
                                                 <span class={attr.statusBadgeClass}>{attr.statusLabel}</span>
                                                 <template lwc:if={attr.weightBadgeLabel}>
-                                                    <span class="slds-badge oa-badge-attract">{attr.weightBadgeLabel}</span>
+                                                    <span class="slds-badge oa-badge-attract fm-weighted-badge" title="Counts toward the attractiveness score">
+                                                        <svg class="fm-weighted-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+                                                            <path d="M12 3v17M8 20h8M4 6h16M4 6l-2.5 6h5zM20 6l-2.5 6h5zM1.5 12a2.5 2.5 0 0 0 5 0M17.5 12a2.5 2.5 0 0 0 5 0"></path>
+                                                        </svg>
+                                                        <span class="fm-weighted-text">{attr.weightBadgeLabel}</span>
+                                                    </span>
                                                 </template>
                                                 <template lwc:if={attr.calcLabel}>
                                                     <span class="slds-badge slds-badge_lightest ofa-attr-meta-badge">ƒ {attr.calcLabel}</span>
@@ -312,7 +324,7 @@
 
                 <template lwc:elseif={isEmpty}>
                     <div class="slds-illustration slds-illustration_small slds-m-top_medium slds-text-align_center">
-                        <lightning-icon icon-name="utility:activations" size="large" alternative-text="" class="slds-m-bottom_medium"></lightning-icon>
+                        <lightning-icon icon-name="utility:rules" size="large" alternative-text="" class="slds-m-bottom_medium"></lightning-icon>
                         <p class="slds-text-body_regular slds-text-color_weak slds-m-bottom_medium">No offer attributes configured yet.</p>
                         <lightning-button label="+ Add Attributes" variant="brand"
                             onclick={handleOpenFamilyModal}>
@@ -339,7 +351,7 @@
             class="slds-modal slds-fade-in-open">
             <div class="slds-modal__container">
                 <div class="slds-modal__header">
-                    <h2 id="master-modal-title" class="slds-modal__title">Edit Reference Attribute</h2>
+                    <h2 id="master-modal-title" class="slds-modal__title">Edit Reference Value</h2>
                     <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
                         onclick={handleCloseMasterEditModal} title="Close">
                         <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
@@ -347,13 +359,13 @@
                 </div>
                 <div class="slds-modal__content slds-p-around_medium">
                     <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
-                        Changes to the attribute name and type will be applied to all product family values in this group.
+                        The new name and type apply to this reference value in every product family.
                     </p>
                     <div class="slds-grid slds-gutters_small slds-wrap">
                         <div class="slds-col slds-size_1-of-1">
-                            <lightning-input label="Attribute Name" required
+                            <lightning-input label="Reference Value Name" required
                                 value={masterEdit.Name}
-                                placeholder="e.g. Nominal_Interest_Rate__c"
+                                placeholder="e.g. Nominal Interest Rate"
                                 data-field="Name" onchange={handleMasterEditFieldChange}>
                             </lightning-input>
                         </div>
@@ -381,7 +393,7 @@
     <!-- ── Reference Value Modal ──────────────────────────────────────────── -->
     <template lwc:if={isRefModalOpen}>
         <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="rv-modal-title"
-            class="slds-modal slds-fade-in-open">
+            class="slds-modal slds-fade-in-open slds-modal_medium rv-modal">
             <div class="slds-modal__container">
                 <div class="slds-modal__header">
                     <h2 id="rv-modal-title" class="slds-modal__title">{refModalTitle}</h2>
@@ -390,31 +402,32 @@
                         <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
                     </button>
                 </div>
-                <div class="slds-modal__content slds-p-around_medium">
-                    <div class="slds-grid slds-gutters_small slds-wrap">
-                        <!-- Attribute Name: editable when creating new, locked when adding for a family -->
-                        <div class="slds-col slds-size_1-of-1">
-                            <template lwc:if={refModalLocked}>
-                                <div class="rv-locked-field">
-                                    <span class="rv-locked-label">Attribute Name</span>
-                                    <span class="rv-locked-value">{editRefValue.Name}</span>
-                                    <span class="rv-locked-hint">Name is set at master attribute level</span>
-                                </div>
-                            </template>
-                            <template lwc:else>
-                                <lightning-input label="Attribute Name" required
-                                    value={editRefValue.Name}
-                                    placeholder="e.g. Nominal_Interest_Rate__c"
-                                    data-field="Name" onchange={handleRefFieldChange}>
-                                </lightning-input>
-                                <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
-                                    Use the same name as the corresponding offer attribute API name for easy mapping.
-                                </p>
-                            </template>
-                        </div>
-                        <!-- Product Family: multi-select picklist when creating new, locked combobox when adding for a family -->
-                        <template lwc:if={showFamilyMultiSelect}>
-                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                <div class="slds-modal__content rv-modal__content">
+
+                    <!-- Name -->
+                    <div class="rv-modal__row">
+                        <template lwc:if={refModalLocked}>
+                            <div class="rv-locked-field">
+                                <span class="rv-locked-label">Reference Value Name</span>
+                                <span class="rv-locked-value">{editRefValue.Name}</span>
+                                <span class="rv-locked-hint">Set on the reference value itself. Rename it with the pencil next to the name in the list.</span>
+                            </div>
+                        </template>
+                        <template lwc:else>
+                            <lightning-input label="Reference Value Name" required
+                                value={editRefValue.Name}
+                                placeholder="e.g. Nominal Interest Rate"
+                                field-level-help="Each name exists once per product family."
+                                data-field="Name" onchange={handleRefFieldChange}>
+                            </lightning-input>
+                            <p class="rv-modal__hint">Use the same name as the offer attribute it benchmarks, so it is easy to find when you set up a calculation.</p>
+                        </template>
+                    </div>
+
+                    <!-- Product family + Active -->
+                    <div class="rv-modal__row rv-modal__row_split">
+                        <div class="rv-modal__family">
+                            <template lwc:if={showFamilyMultiSelect}>
                                 <div class="slds-form-element">
                                     <label class="slds-form-element__label">
                                         <abbr class="slds-required" title="required">*</abbr>Product Family
@@ -434,7 +447,7 @@
                                                 </button>
                                             </div>
                                             <template lwc:if={isFamilyDropdownOpen}>
-                                                <div class="slds-dropdown slds-dropdown_length-5 slds-dropdown_fluid" role="listbox">
+                                                <div class="slds-dropdown slds-dropdown_fluid rv-family-dropdown" role="listbox">
                                                     <ul class="slds-listbox slds-listbox_vertical" role="presentation">
                                                         <template for:each={familyDropdownOptions} for:item="opt">
                                                             <li key={opt.value} role="presentation" class={opt.cssClass}>
@@ -460,38 +473,49 @@
                                         <div class="rv-family-backdrop" onclick={closeFamilyDropdown}></div>
                                     </template>
                                 </div>
-                            </div>
-                        </template>
-                        <template lwc:else>
-                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                <template lwc:if={hasSelectedFamilyPills}>
+                                    <div class="rv-family-pills">
+                                        <template for:each={selectedFamilyPills} for:item="pill">
+                                            <span key={pill.value} class="rv-family-pill">
+                                                {pill.label}
+                                                <button type="button" class="rv-family-pill__remove" title="Remove"
+                                                    data-value={pill.value} onclick={handleFamilyPillRemove}>
+                                                    <lightning-icon icon-name="utility:close" size="xx-small" alternative-text="Remove"></lightning-icon>
+                                                </button>
+                                            </span>
+                                        </template>
+                                    </div>
+                                    <p class="rv-modal__hint">One reference value is created for each selected family.</p>
+                                </template>
+                            </template>
+                            <template lwc:else>
                                 <lightning-combobox label="Product Family" required
                                     value={editRefValue.Product_Family__c}
                                     options={productFamilyOptions}
                                     placeholder="Select product family..."
                                     data-field="Product_Family__c" onchange={handleRefFieldChange}>
                                 </lightning-combobox>
-                            </div>
-                        </template>
-                        <!-- Reference Value: numeric input hidden for Picklist and Range -->
-                        <template lwc:if={showRefValueInput}>
-                            <div class="slds-col slds-size_1-of-4 slds-m-top_small">
-                                <lightning-input type="number" label="Reference Value"
-                                    value={editRefValue.Reference_Value__c}
-                                    step="0.0001" placeholder="e.g. 3.75"
-                                    data-field="Reference_Value__c" onchange={handleRefFieldChange}>
-                                </lightning-input>
-                            </div>
-                        </template>
-                        <template lwc:else>
-                            <div class="slds-col slds-size_1-of-2 slds-m-top_small"></div>
-                        </template>
-                        <!-- Value Type: editable when creating new, locked when adding for a family -->
-                        <div class="slds-col slds-size_1-of-4 slds-m-top_small">
+                            </template>
+                        </div>
+                        <div class="rv-modal__active">
+                            <span class="slds-form-element__label">Active</span>
+                            <lightning-input type="toggle" variant="label-hidden" label="Active"
+                                class="rv-modal__toggle"
+                                checked={editRefValue.Is_Active__c}
+                                message-toggle-active="On" message-toggle-inactive="Off"
+                                data-field="Is_Active__c" onchange={handleRefCheckboxChange}>
+                            </lightning-input>
+                        </div>
+                    </div>
+
+                    <!-- Type + value -->
+                    <div class="rv-modal__row rv-modal__row_split">
+                        <div class="rv-modal__half">
                             <template lwc:if={refModalLocked}>
                                 <div class="rv-locked-field">
                                     <span class="rv-locked-label">Value Type</span>
                                     <span class="rv-locked-value">{editRefValue.Value_Type__c}</span>
-                                    <span class="rv-locked-hint">Type is set at master attribute level</span>
+                                    <span class="rv-locked-hint">Set on the reference value itself</span>
                                 </div>
                             </template>
                             <template lwc:else>
@@ -503,60 +527,63 @@
                                 </lightning-combobox>
                             </template>
                         </div>
-                        <!-- Picklist labels: shown when Value Type = Picklist -->
-                        <template lwc:if={isRefPicklistType}>
-                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
-                                <span class="slds-form-element__label">Picklist Labels</span>
-                                <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_xx-small">
-                                    Each label becomes a picklist option for the mapped offer attribute.
-                                </p>
-                                <template for:each={refPairs} for:item="pair">
-                                    <div key={pair._key} class="rv-pair-row">
-                                        <lightning-input variant="label-hidden" label="Picklist Label"
-                                            value={pair.key} placeholder="Picklist Label (e.g. 12M)"
-                                            data-key={pair._key}
-                                            onchange={handlePairChange} class="rv-pair-input">
-                                        </lightning-input>
-                                        <lightning-button-icon icon-name="utility:delete"
-                                            variant="border-filled" alternative-text="Remove label"
-                                            title="Remove label" data-key={pair._key}
-                                            onclick={handleRemovePair} class="rv-pair-remove">
-                                        </lightning-button-icon>
-                                    </div>
-                                </template>
-                                <lightning-button variant="neutral" label="Add Label"
-                                    icon-name="utility:add" onclick={handleAddPair}
-                                    class="slds-m-top_xx-small">
-                                </lightning-button>
+                        <template lwc:if={showRefValueInput}>
+                            <div class="rv-modal__half">
+                                <lightning-input type="number" label={refValueLabel}
+                                    value={editRefValue.Reference_Value__c}
+                                    step="0.0001" placeholder="e.g. 3.75"
+                                    data-field="Reference_Value__c" onchange={handleRefFieldChange}>
+                                </lightning-input>
                             </div>
                         </template>
-                        <!-- Range: dual-handle slider defining the reference min/max -->
-                        <template lwc:if={isRefRangeType}>
-                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
-                                <span class="slds-form-element__label">Reference Range</span>
-                                <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_xx-small">
-                                    Set the minimum and maximum. Offers that use this reference cannot exceed this range.
-                                </p>
-                                <c-range-slider unbounded step="0.01"
-                                    value-min={rangeMin} value-max={rangeMax}
-                                    onchange={handleRangeChange}>
-                                </c-range-slider>
-                            </div>
-                        </template>
-                        <div class="slds-col slds-size_1-of-1 slds-m-top_small">
-                            <lightning-textarea label="Description (optional)"
-                                value={editRefValue.Description__c}
-                                placeholder="e.g. NBP base rate as of Q1 2026, regulatory minimum..."
-                                data-field="Description__c" onchange={handleRefFieldChange}
-                                max-length="2000">
-                            </lightning-textarea>
+                    </div>
+
+                    <!-- Picklist labels: shown when Value Type = Picklist -->
+                    <template lwc:if={isRefPicklistType}>
+                        <div class="rv-modal__row rv-modal__panel">
+                            <span class="slds-form-element__label">Picklist Labels</span>
+                            <p class="rv-modal__hint slds-m-top_none">Each label becomes a picklist option for the mapped offer attribute.</p>
+                            <template for:each={refPairs} for:item="pair">
+                                <div key={pair._key} class="rv-pair-row">
+                                    <lightning-input variant="label-hidden" label="Picklist Label"
+                                        value={pair.key} placeholder="Picklist Label (e.g. 12M)"
+                                        data-key={pair._key}
+                                        onchange={handlePairChange} class="rv-pair-input">
+                                    </lightning-input>
+                                    <lightning-button-icon icon-name="utility:delete"
+                                        variant="border-filled" alternative-text="Remove label"
+                                        title="Remove label" data-key={pair._key}
+                                        onclick={handleRemovePair} class="rv-pair-remove">
+                                    </lightning-button-icon>
+                                </div>
+                            </template>
+                            <lightning-button variant="neutral" label="Add Label"
+                                icon-name="utility:add" onclick={handleAddPair}
+                                class="slds-m-top_x-small">
+                            </lightning-button>
                         </div>
-                        <div class="slds-col slds-size_1-of-2 slds-m-top_small">
-                            <lightning-input type="checkbox" label="Active"
-                                checked={editRefValue.Is_Active__c}
-                                data-field="Is_Active__c" onchange={handleRefCheckboxChange}>
-                            </lightning-input>
+                    </template>
+
+                    <!-- Range: dual-handle slider defining the reference min/max -->
+                    <template lwc:if={isRefRangeType}>
+                        <div class="rv-modal__row rv-modal__panel">
+                            <span class="slds-form-element__label">Reference Range</span>
+                            <p class="rv-modal__hint slds-m-top_none">Set the minimum and maximum. Offers outside the range still save and score as the nearest edge.</p>
+                            <c-range-slider unbounded step="0.01"
+                                value-min={rangeMin} value-max={rangeMax}
+                                onchange={handleRangeChange}>
+                            </c-range-slider>
                         </div>
+                    </template>
+
+                    <!-- Description -->
+                    <div class="rv-modal__row">
+                        <lightning-textarea label="Description (optional)"
+                            value={editRefValue.Description__c}
+                            placeholder="e.g. NBP base rate as of Q1 2026, regulatory minimum..."
+                            data-field="Description__c" onchange={handleRefFieldChange}
+                            max-length="2000">
+                        </lightning-textarea>
                     </div>
                 </div>
                 <div class="slds-modal__footer">
@@ -682,15 +709,22 @@
                                         <template lwc:if={row._isNew}>
                                             <span class="slds-badge fm-badge-new">New</span>
                                         </template>
+                                        <template lwc:if={row.impactsAttractiveness}>
+                                            <span class="slds-badge oa-badge-attract fm-hdr-badge fm-weighted-badge" title="Counts toward the attractiveness score">
+                                                <svg class="fm-weighted-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+                                                    <path d="M12 3v17M8 20h8M4 6h16M4 6l-2.5 6h5zM20 6l-2.5 6h5zM1.5 12a2.5 2.5 0 0 0 5 0M17.5 12a2.5 2.5 0 0 0 5 0"></path>
+                                                </svg>
+                                                <span class="fm-weighted-text">{row.weightDisplay}</span>
+                                            </span>
+                                        </template>
 
                                         <!-- Active/Inactive select -->
                                         <div class="fm-hdr-select-wrap" onclick={handleFmActionClick}>
                                             <select class={row.activeSelectClass}
-                                                value={row.activeSelectValue}
                                                 data-key={row._key}
                                                 onchange={handleFmActiveSelect}>
-                                                <option value="active">Active</option>
-                                                <option value="inactive">Inactive</option>
+                                                <option value="active" selected={row.activeIsActive}>Active</option>
+                                                <option value="inactive" selected={row.activeIsInactive}>Inactive</option>
                                             </select>
                                         </div>
 
@@ -729,11 +763,10 @@
                                         <template lwc:if={row.showRequiredSelect}>
                                             <div class="fm-hdr-select-wrap" onclick={handleFmActionClick}>
                                                 <select class={row.requiredSelectClass}
-                                                    value={row.requiredSelectValue}
                                                     data-key={row._key}
                                                     onchange={handleFmRequiredSelect}>
-                                                    <option value="required">Required</option>
-                                                    <option value="optional">Optional</option>
+                                                    <option value="required" selected={row.requiredIsRequired}>Required</option>
+                                                    <option value="optional" selected={row.requiredIsOptional}>Optional</option>
                                                 </select>
                                             </div>
                                         </template>
@@ -752,7 +785,7 @@
                                         <!-- Delete -->
                                         <lightning-button-icon icon-name="utility:delete"
                                             variant="bare" size="small"
-                                            alternative-text="Remove" title="Remove attribute"
+                                            alternative-text="Remove" title="Remove from this product family"
                                             data-key={row._key}
                                             data-attrid={row._attrId}
                                             data-name={row._label}
@@ -768,14 +801,65 @@
                                         <div class="fm-config-band">
                                             <div class="slds-grid slds-gutters_xx-small slds-wrap">
 
-                                                <template lwc:if={row.impactsAttractiveness}>
+                                                <template lwc:if={row.showOptionEditor}>
+                                                    <div class="slds-col slds-size_1-of-1 slds-m-bottom_x-small fm-calc-box">
+                                                        <span class="slds-form-element__label">{row.optionEditorTitle}</span>
+                                                        <p class="slds-text-body_small slds-text-color_weak">{row.optionEditorHint}</p>
+                                                        <div class="fm-opt-head">
+                                                            <span class="fm-opt-head__option">Option</span>
+                                                            <template lwc:if={row.showOptionScores}>
+                                                                <span class="fm-opt-head__score">Score (0 to 1)</span>
+                                                            </template>
+                                                            <template lwc:if={row.optionsEditable}>
+                                                                <span class="fm-opt-head__spacer"></span>
+                                                            </template>
+                                                        </div>
+                                                        <template for:each={row.optionRows} for:item="opt">
+                                                            <div key={opt._key} class="rv-pair-row">
+                                                                <template lwc:if={opt.fixed}>
+                                                                    <span class="fm-opt-fixed">{opt.display}</span>
+                                                                </template>
+                                                                <template lwc:else>
+                                                                    <lightning-input variant="label-hidden" label="Option"
+                                                                        value={opt.label} placeholder="Option (e.g. omnichannel)"
+                                                                        data-key={row._key} data-opt={opt._key}
+                                                                        onchange={handleFmOptionLabel} class="rv-pair-input">
+                                                                    </lightning-input>
+                                                                </template>
+                                                                <template lwc:if={row.showOptionScores}>
+                                                                    <lightning-input type="number" step="0.01" min="0" max="1"
+                                                                        variant="label-hidden" label="Score"
+                                                                        value={opt.score} placeholder="e.g. 0.75"
+                                                                        data-key={row._key} data-opt={opt._key}
+                                                                        onchange={handleFmOptionScore} class="fm-opt-score">
+                                                                    </lightning-input>
+                                                                </template>
+                                                                <template lwc:if={row.optionsEditable}>
+                                                                    <lightning-button-icon icon-name="utility:delete"
+                                                                        variant="border-filled" alternative-text="Remove option"
+                                                                        title="Remove option"
+                                                                        data-key={row._key} data-opt={opt._key}
+                                                                        onclick={handleFmOptionRemove} class="rv-pair-remove">
+                                                                    </lightning-button-icon>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                        <template lwc:if={row.optionsEditable}>
+                                                            <lightning-button variant="neutral" label="Add Option"
+                                                                icon-name="utility:add" data-key={row._key}
+                                                                onclick={handleFmAddOption} class="slds-m-top_xx-small">
+                                                            </lightning-button>
+                                                        </template>
+                                                    </div>
+                                                </template>
+
+                                                <template lwc:if={row.showCalcEditor}>
                                                     <div class="slds-col slds-size_1-of-1 slds-m-bottom_x-small fm-calc-box">
                                                         <c-offer-attribute-calculation-editor
                                                             attribute-type={row.calcType}
                                                             calculations={calculations}
                                                             calculation-id={row.calculationId}
                                                             inputs={row.calcInputs}
-                                                            value-rows={row.valueRows}
                                                             value-labels={row.calcValueLabels}
                                                             references={fmCalcReferences}
                                                             attributes={row.calcAttributeOptions}
@@ -785,20 +869,6 @@
                                                     </div>
                                                 </template>
 
-                                                <!-- Creation method -->
-                                                <div class="slds-col slds-size_1-of-1 slds-m-bottom_xx-small">
-                                                    <lightning-radio-group
-                                                        name="creationMethod"
-                                                        label="Source"
-                                                        options={creationMethodOptions}
-                                                        value={row.creationMethod}
-                                                        type="button"
-                                                        variant="label-hidden"
-                                                        data-key={row._key}
-                                                        onchange={handleFmRowMethodRadio}
-                                                        class="fm-radio-group_sm">
-                                                    </lightning-radio-group>
-                                                </div>
 
                                                 <!-- Reference fields -->
                                                 <template lwc:if={row.isReference}>
@@ -838,44 +908,6 @@
                                                             onchange={handleFmRowField}>
                                                         </lightning-combobox>
                                                     </div>
-                                                    <template lwc:if={row.isPicklist}>
-                                                        <div class="slds-col slds-size_1-of-1 slds-m-top_xx-small">
-                                                            <lightning-textarea label="Picklist Values (one per line)"
-                                                                value={row.picklistValues}
-                                                                placeholder="Option A&#10;Option B&#10;Option C"
-                                                                class="fm-textarea-picklist"
-                                                                data-key={row._key} data-field="picklistValues"
-                                                                onchange={handleFmRowField}>
-                                                            </lightning-textarea>
-                                                        </div>
-                                                    </template>
-                                                    <template lwc:if={row.showValueMode}>
-                                                        <div class="slds-col slds-size_1-of-1 slds-m-top_xx-small">
-                                                            <lightning-radio-group
-                                                                name="valueMode"
-                                                                label="Value Mode"
-                                                                options={valueModeOptions}
-                                                                value={row.valueMode}
-                                                                type="button"
-                                                                variant="label-hidden"
-                                                                data-key={row._key}
-                                                                onchange={handleFmRowValueModeRadio}
-                                                                class="fm-radio-group_sm">
-                                                            </lightning-radio-group>
-                                                        </div>
-                                                    </template>
-                                                    <template lwc:if={row.showPredefinedValue}>
-                                                        <div class="slds-col slds-size_1-of-2 slds-m-top_xx-small">
-                                                            <lightning-input
-                                                                label="Pre-defined Value"
-                                                                type={row.predefinedInputType}
-                                                                value={row.predefinedValue}
-                                                                placeholder={row.predefinedPlaceholder}
-                                                                data-key={row._key} data-field="predefinedValue"
-                                                                onchange={handleFmRowField}>
-                                                            </lightning-input>
-                                                        </div>
-                                                    </template>
                                                 </template>
 
                                                 <!-- Description -->
@@ -904,57 +936,6 @@
                             <div class="fm-form-card slds-m-top_small">
                                 <p class="slds-text-title_caps slds-text-color_weak slds-m-bottom_x-small">New Attribute</p>
 
-                                <lightning-radio-group
-                                    name="creationMethodNew"
-                                    label="Source"
-                                    options={creationMethodOptions}
-                                    value={fmPendingFormCreationMethod}
-                                    type="button"
-                                    variant="label-hidden"
-                                    onchange={handleFmCreationMethodRadio}>
-                                </lightning-radio-group>
-
-                                <template lwc:if={fmIsReference}>
-                                    <div class="slds-grid slds-gutters_small slds-wrap">
-                                        <div class="slds-col slds-size_1-of-2">
-                                            <lightning-combobox label="Reference Attribute" required
-                                                value={fmPendingForm.refValueId}
-                                                options={fmRefAttrOptions}
-                                                placeholder="Select reference attribute..."
-                                                onchange={handleFmRefAttrChange}>
-                                            </lightning-combobox>
-                                        </div>
-                                        <div class="slds-col slds-size_1-of-2">
-                                            <lightning-input label="Display Name (optional)"
-                                                value={fmPendingForm.displayName}
-                                                placeholder="Leave blank to use reference name"
-                                                data-field="displayName" onchange={handleFmFormField}>
-                                            </lightning-input>
-                                        </div>
-                                        <div class="slds-col slds-size_1-of-1 slds-m-top_small">
-                                            <lightning-textarea label="Description (optional)"
-                                                value={fmPendingForm.Attribute_Description__c}
-                                                data-field="Attribute_Description__c" onchange={handleFmFormField}>
-                                            </lightning-textarea>
-                                        </div>
-                                        <template lwc:if={fmRefIsPicklist}>
-                                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
-                                                <span class="slds-form-element__label">Picklist Labels</span>
-                                                <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_xx-small">
-                                                    Inherited from the reference value. Strengths are set with the calculation after you add the attribute.
-                                                </p>
-                                                <template for:each={fmRefPowerRows} for:item="prow">
-                                                    <div key={prow._key} class="rv-pair-row">
-                                                        <lightning-input variant="label-hidden" label="Picklist Label"
-                                                            value={prow.label} disabled class="rv-pair-input">
-                                                        </lightning-input>
-                                                    </div>
-                                                </template>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </template>
-
                                 <template lwc:if={fmIsNew}>
                                     <div class="slds-grid slds-gutters_small slds-wrap">
                                         <div class="slds-col slds-size_1-of-2">
@@ -971,41 +952,6 @@
                                                 data-field="Parameter_Type__c" onchange={handleFmFormField}>
                                             </lightning-combobox>
                                         </div>
-                                        <template lwc:if={fmIsPicklist}>
-                                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
-                                                <lightning-textarea label="Picklist Values (one per line)"
-                                                    value={fmPendingForm.picklistValues}
-                                                    placeholder="Option A&#10;Option B&#10;Option C"
-                                                    class="fm-textarea-picklist"
-                                                    data-field="picklistValues" onchange={handleFmFormField}>
-                                                </lightning-textarea>
-                                            </div>
-                                        </template>
-                                        <template lwc:if={fmShowValueMode}>
-                                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
-                                                <lightning-radio-group
-                                                    name="valueModeNew"
-                                                    label="Value Mode"
-                                                    options={valueModeOptions}
-                                                    value={fmPendingFormValueMode}
-                                                    type="button"
-                                                    variant="label-hidden"
-                                                    onchange={handleFmValueModeRadio}>
-                                                </lightning-radio-group>
-                                            </div>
-                                        </template>
-                                        <template lwc:if={fmValueModeIsPredefined}>
-                                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
-                                                <lightning-input label="Pre-defined Value" required
-                                                    type={fmPredefinedInputType}
-                                                    value={fmPendingForm.predefinedValue}
-                                                    placeholder={fmPredefinedPlaceholder}
-                                                    class="fm-predefined-input"
-                                                    message-when-value-missing="Enter a pre-defined value."
-                                                    data-field="predefinedValue" onchange={handleFmFormField}>
-                                                </lightning-input>
-                                            </div>
-                                        </template>
                                         <div class="slds-col slds-size_1-of-1 slds-m-top_small">
                                             <lightning-textarea label="Description (optional)"
                                                 value={fmPendingForm.Attribute_Description__c}
@@ -1019,6 +965,9 @@
                                 <template lwc:if={fmPendingForm.creationMethod}>
                                     <div class="slds-m-top_small fm-toggle-row">
                                         <span class="fm-toggle-label">Impacts Attractiveness Score</span>
+                                        <template lwc:if={fmIsPicklist}>
+                                            <p class="slds-text-body_small slds-text-color_weak">Options are added on the attribute once you click Add.</p>
+                                        </template>
                                         <label class="slds-checkbox_toggle">
                                             <input type="checkbox"
                                                 checked={fmPendingForm.impactsAttractiveness}
@@ -1097,14 +1046,19 @@
             class="slds-modal slds-fade-in-open">
             <div class="slds-modal__container">
                 <div class="slds-modal__header slds-theme_warning slds-theme_alert-texture">
-                    <h2 id="oa-del-title" class="slds-modal__title">Confirm Delete</h2>
+                    <h2 id="oa-del-title" class="slds-modal__title">{deleteModalTitle}</h2>
                 </div>
                 <div class="slds-modal__content slds-p-around_medium">
-                    <p>Delete <strong>{deleteTargetName}</strong>? This cannot be undone.</p>
+                    <template lwc:if={isRemoveFromFamilyDelete}>
+                        <p>Remove <strong>{deleteTargetName}</strong> from <strong>{fmFamilyName}</strong>? The attribute stays in the dictionary and in other product families. Offers that are already live are not changed.</p>
+                    </template>
+                    <template lwc:else>
+                        <p>Delete <strong>{deleteTargetName}</strong>? This cannot be undone.</p>
+                    </template>
                 </div>
                 <div class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={closeDeleteModal}></lightning-button>
-                    <lightning-button label="Delete" variant="destructive" class="slds-m-left_x-small"
+                    <lightning-button label={deleteConfirmLabel} variant="destructive" class="slds-m-left_x-small"
                         onclick={handleConfirmDelete}>
                     </lightning-button>
                 </div>

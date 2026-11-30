@@ -26,7 +26,7 @@
                     <div class="slds-m-bottom_medium cd-badge-row">
                         <template for:each={scoringModelGroups} for:item="grp">
                             <span key={grp.Id} class="slds-badge cd-group-badge slds-m-right_xx-small slds-m-bottom_xx-small">
-                                {grp.Name}
+                                {grp.Name}<c-marketing-dictionary-value-id record-id={grp.Id}></c-marketing-dictionary-value-id>
                                 <lightning-button-icon icon-name="utility:edit" variant="bare" size="x-small"
                                     alternative-text="Edit" title="Edit" class="slds-m-left_xx-small"
                                     data-id={grp.Id} onclick={handleEditModelGroup}>
@@ -126,7 +126,7 @@
                                             onchange={handleScoringChildCheckbox} />
                                     </td>
                                     <td class="scoring-col-name">
-                                        <span class="slds-truncate slds-text-title_bold" title={row.Name}>{row.Name}</span>
+                                        <div class="vid-row"><span class="slds-truncate slds-text-title_bold" title={row.Name}>{row.Name}</span><c-marketing-dictionary-value-id record-id={row.Id}></c-marketing-dictionary-value-id></div>
                                     </td>
                                     <td class="scoring-col-modelid">
                                         <code class="slds-truncate scoring-model-id" title={row.Model_Id__c}>{row.Model_Id__c}</code>
@@ -193,6 +193,7 @@
                                     <tr class="slds-line-height_reset">
                                         <th scope="col">Model</th>
                                         <th scope="col">Model ID</th>
+                                        <th scope="col">Status</th>
                                         <th scope="col">Data360 DMO</th>
                                         <th scope="col">Source</th>
                                         <th scope="col">Source Model ID</th>
@@ -208,6 +209,7 @@
                                         <tr key={row.Id}>
                                             <td><span class="slds-truncate" title={row.modelName}>{row.modelName}</span></td>
                                             <td><code class="scoring-model-id" title={row.modelId}>{row.modelId}</code></td>
+                                            <td><span class={row.statusBadgeClass}>{row.statusLabel}</span></td>
                                             <td><span class="slds-truncate" title={row.Data360_DMO__c}>{row.Data360_DMO__c}</span></td>
                                             <td>{row.Model_Source__c}</td>
                                             <td><span class="slds-truncate" title={row.Source_Model_Id_Column__c}>{row.Source_Model_Id_Column__c}</span></td>
@@ -217,14 +219,30 @@
                                             <td>{row.toDisplay}</td>
                                             <td>
                                                 <div class="scoring-actions">
-                                                    <lightning-button-icon icon-name="utility:edit" variant="border-filled"
-                                                        size="x-small" alternative-text="Edit" title="Edit"
-                                                        data-id={row.Id} onclick={handleEditModelSetting}>
-                                                    </lightning-button-icon>
-                                                    <lightning-button-icon icon-name="utility:delete" variant="border-filled"
-                                                        size="x-small" alternative-text="Delete" title="Delete"
-                                                        data-id={row.Id} data-name={row.modelName} onclick={handleDeleteModelSetting}>
-                                                    </lightning-button-icon>
+                                                    <template lwc:if={row.canActivate}>
+                                                        <lightning-button-icon icon-name="utility:success" variant="border-filled"
+                                                            size="x-small" alternative-text="Activate" title="Activate"
+                                                            data-id={row.Id} onclick={handleActivateModelSetting}>
+                                                        </lightning-button-icon>
+                                                    </template>
+                                                    <template lwc:if={row.canDeactivate}>
+                                                        <lightning-button-icon icon-name="utility:ban" variant="border-filled"
+                                                            size="x-small" alternative-text="Deactivate" title="Deactivate"
+                                                            data-id={row.Id} onclick={handleDeactivateModelSetting}>
+                                                        </lightning-button-icon>
+                                                    </template>
+                                                    <template lwc:if={row.canEdit}>
+                                                        <lightning-button-icon icon-name="utility:edit" variant="border-filled"
+                                                            size="x-small" alternative-text="Edit" title="Edit"
+                                                            data-id={row.Id} onclick={handleEditModelSetting}>
+                                                        </lightning-button-icon>
+                                                    </template>
+                                                    <template lwc:if={row.canDelete}>
+                                                        <lightning-button-icon icon-name="utility:delete" variant="border-filled"
+                                                            size="x-small" alternative-text="Delete" title="Delete"
+                                                            data-id={row.Id} data-name={row.modelName} onclick={handleDeleteModelSetting}>
+                                                        </lightning-button-icon>
+                                                    </template>
                                                 </div>
                                             </td>
                                         </tr>
@@ -372,12 +390,13 @@
                             <div class="slds-form-element__control">
                                 <div class="slds-radio_button-group">
                                     <template for:each={offeringTypeOptions} for:item="offering">
-                                        <span key={offering.value} class="slds-button slds-radio_button">
+                                        <span key={offering.value} class={offering.buttonClass}>
                                             <input type="radio"
                                                    name="scoring-offering-type"
                                                    id={offering.uniqueId}
                                                    value={offering.value}
                                                    checked={offering.isChecked}
+                                                   disabled={offering.isDisabled}
                                                    onchange={handleScoringOfferingTypeChange} />
                                             <label class="slds-radio_button__label" for={offering.uniqueId}>
                                                 <span class="slds-radio_faux">{offering.label}</span>
@@ -390,39 +409,35 @@
 
                         <template lwc:if={isScoringOfferingProductFamily}>
                             <div class="slds-m-top_medium">
-                                <label class="slds-form-element__label">Select Target Product Families <abbr class="slds-required" title="required">*</abbr></label>
+                                <label class="slds-form-element__label">Select Target Product Family <abbr class="slds-required" title="required">*</abbr></label>
+                                <p class="slds-text-body_small slds-text-color_weak">A model definition covers exactly one product family. Choose one customer type and one record type, then one product family.</p>
                                 <div class="slds-box slds-theme_default slds-m-top_xx-small scoring-offering-box">
                                     <div class="pf-filter-bar slds-p-bottom_small">
                                         <div class="slds-grid slds-wrap slds-grid_vertical-align-end slds-gutters_x-small">
                                             <div class="slds-col slds-size_1-of-2">
                                                 <label class="pf-filter-label">Customer Type</label>
-                                                <div class="pf-filter-pills">
+                                                <div class="pf-filter-pills" role="radiogroup" aria-label="Customer Type">
                                                     <template for:each={customerTypeFilterOptions} for:item="ctf">
-                                                        <span key={ctf.value} class={ctf.className} data-value={ctf.value}
-                                                              onclick={handleCustomerTypeFilter}>{ctf.label}</span>
+                                                        <span key={ctf.value} class={ctf.className} data-value={ctf.value} role="radio" tabindex="0"
+                                                              aria-checked={ctf.isSelected} onclick={handleCustomerTypeFilter}>{ctf.label}</span>
                                                     </template>
                                                 </div>
                                             </div>
                                             <div class="slds-col slds-size_1-of-2">
                                                 <label class="pf-filter-label">Record Type</label>
-                                                <div class="pf-filter-pills">
+                                                <div class="pf-filter-pills" role="radiogroup" aria-label="Record Type">
                                                     <template for:each={recordTypeFilterBadgeOptions} for:item="rtf">
-                                                        <span key={rtf.value} class={rtf.className} data-value={rtf.value}
-                                                              onclick={handleRecordTypeFilterBadge}>{rtf.label}</span>
+                                                        <span key={rtf.value} class={rtf.className} data-value={rtf.value} role="radio" tabindex="0"
+                                                              aria-checked={rtf.isSelected} onclick={handleRecordTypeFilterBadge}>{rtf.label}</span>
                                                     </template>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div class="slds-p-vertical_small select-all-row-divider">
-                                        <lightning-input type="checkbox" label="Select All"
-                                            checked={selectAllProductFamilies}
-                                            onchange={handleSelectAllProductFamilies}
-                                            class="custom-master-checkbox">
-                                        </lightning-input>
-                                    </div>
-
+                                    <template lwc:if={showProductFamilyGuide}>
+                                        <p class="slds-text-body_small slds-text-color_weak slds-p-vertical_small">Select one customer type and one record type to see product families.</p>
+                                    </template>
                                     <template for:each={filteredGroupedProductFamilyOptions} for:item="group">
                                         <div key={group.recordType} class="slds-m-top_medium">
                                             <span class="pf-group-header">{group.recordType}</span>
@@ -431,14 +446,14 @@
                                                     <div key={pf.value} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
                                                         <div class="slds-form-element">
                                                             <div class="slds-form-element__control">
-                                                                <div class="slds-checkbox">
-                                                                    <input type="checkbox" id={pf.inputId}
+                                                                <div class="slds-radio">
+                                                                    <input type="radio" id={pf.inputId} name="scoring-target-product-family"
                                                                            checked={pf.checked}
                                                                            data-value={pf.value}
                                                                            onchange={handleScoringProductFamilyToggle}
                                                                            class="scoring-native-checkbox" />
-                                                                    <label class="slds-checkbox__label" for={pf.inputId}>
-                                                                        <span class="slds-checkbox_faux"></span>
+                                                                    <label class="slds-radio__label" for={pf.inputId}>
+                                                                        <span class="slds-radio_faux"></span>
                                                                         <span class="slds-form-element__label pf-checkbox-label-wrapper">
                                                                             <span class="pf-label-text">{pf.label}</span>
                                                                             <span class="pf-badge-group">
@@ -466,6 +481,7 @@
                         <template lwc:if={isScoringOfferingFamilyOfNeeds}>
                             <div class="slds-m-top_medium">
                                 <label class="slds-form-element__label">Select Target Family of Needs <abbr class="slds-required" title="required">*</abbr></label>
+                                <p class="slds-text-body_small slds-text-color_weak">Scores are currently published for Product Family models only.</p>
                                 <div class="slds-box slds-theme_default slds-m-top_xx-small scoring-offering-box">
                                     <template lwc:if={fonCustomerTypeFilterOptions.length}>
                                         <div class="pf-filter-bar slds-p-bottom_small">
@@ -731,8 +747,11 @@
                 </div>
                 <div class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={closeConfigureModal}></lightning-button>
-                    <lightning-button label="Save" variant="brand" class="slds-m-left_x-small"
+                    <lightning-button label="Save" class="slds-m-left_x-small"
                         onclick={handleSaveModelSetting} disabled={isConfigureSaveDisabled}>
+                    </lightning-button>
+                    <lightning-button label={saveAndActivateLabel} variant="brand" class="slds-m-left_x-small"
+                        onclick={handleSaveAndActivateModelSetting} disabled={isConfigureSaveDisabled}>
                     </lightning-button>
                 </div>
             </div>

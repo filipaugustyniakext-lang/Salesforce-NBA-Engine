@@ -17,6 +17,31 @@ private class MarketingDictionaryDeleteGuardTest {
     }
 
     @IsTest
+    static void productFamilyWithABannerPlaceholderIsReportedAsADependency() {
+        Marketing_Dictionary__c channel = new Marketing_Dictionary__c(
+            Name = 'Banner', RecordTypeId = channelDictRt()
+        );
+        Marketing_Dictionary__c family = new Marketing_Dictionary__c(
+            Name = 'Cash Loan', RecordTypeId = productDictRt(), Dictionary_Sub_Type__c = 'Product Family'
+        );
+        insert new List<Marketing_Dictionary__c>{ channel, family };
+        insert new Channel_Banner_Placement__c(Name = 'PH_LOANS_MAIN', Channel__c = channel.Id, Product_Family_Dict__c = family.Id);
+
+        MarketingDictionaryDeleteGuard.DependencyReport report =
+            MarketingDictionaryDeleteGuard.getDictionaryDeleteDependencies(family.Id);
+
+        System.assert(report.hasDependencies(), 'A mapped placeholder must block deleting its product family');
+        MarketingDictionaryDeleteGuard.DependencyGroup placeholders;
+        for (MarketingDictionaryDeleteGuard.DependencyGroup dependencyGroup : report.groups) {
+            if (dependencyGroup.category == 'Banner placeholder') {
+                placeholders = dependencyGroup;
+            }
+        }
+        System.assertNotEquals(null, placeholders);
+        System.assertEquals('PH_LOANS_MAIN', placeholders.references[0].label);
+    }
+
+    @IsTest
     static void campaignGroupBlockedWhenCampaignReferences() {
         Marketing_Dictionary__c groupRec = new Marketing_Dictionary__c(
             Name = 'Spring Group',
@@ -43,6 +68,36 @@ private class MarketingDictionaryDeleteGuardTest {
         System.assert(report.hasDependencies(), 'Campaign group should be blocked');
         System.assertEquals('Campaign', report.groups[0].category);
         System.assert(report.groups[0].recordNames.contains('Blocked Camp'), report.toString());
+    }
+
+    @IsTest
+    static void topicDependenciesLinkToTheReferencingRecords() {
+        Marketing_Dictionary__c topic = new Marketing_Dictionary__c(
+            Name = 'Retention',
+            RecordTypeId = campaignDictRt(),
+            Dictionary_Sub_Type__c = 'Topic',
+            Impact_Campaign_Score_Logic__c = true
+        );
+        insert topic;
+        Campaign camp = new Campaign(
+            Name = 'Retention Camp',
+            Status = 'Planned',
+            IsActive = false,
+            Topic_Dict__c = topic.Id
+        );
+        insert camp;
+
+        Test.startTest();
+        MarketingDictionaryDeleteGuard.DependencyReport report =
+            MarketingDictionaryDeleteGuard.getDictionaryDeleteDependencies(topic.Id);
+        Test.stopTest();
+
+        System.assert(report.hasDependencies(), 'Topic used by a campaign must be blocked');
+        MarketingDictionaryDeleteGuard.DependencyReference ref = report.groups[0].references[0];
+        System.assertEquals('Campaign (Topic)', report.groups[0].category);
+        System.assertEquals('Retention Camp', ref.label);
+        System.assertEquals(camp.Id, ref.recordId, 'Dependency must link to the campaign');
+        System.assertEquals('Campaign', ref.objectApiName);
     }
 
     @IsTest

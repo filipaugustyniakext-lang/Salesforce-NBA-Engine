@@ -178,7 +178,8 @@ export default class OfferVersionPanel extends LightningElement {
         const mapped = this._rawVersions.map(v => {
             const validTo     = parseLocalDate(v.Valid_To__c);
             const isExpired   = validTo != null && validTo < now;
-            const expiresSoon = !isExpired && validTo != null && validTo <= oneWeek;
+            // A deactivated version is already off, so it has nothing left to expire.
+            const expiresSoon = !isExpired && v.Version_Status__c !== 'Deactivated' && validTo != null && validTo <= oneWeek;
             const isScheduled     = v.Version_Status__c === 'Scheduled';
             const isScheduledDeact = v.Schedule_Status__c === 'Scheduled for Deactivation';
             // Build the label with date (e.g. "Scheduled for Activation · Sep 1st 2026")

@@ -59,28 +59,15 @@
             </template>
 
             <template lwc:if={isValueMap}>
-                <p class="oace-hint">Give each value a strength from 0 to 1. Values not listed score 0.</p>
-                <div class="oace-vm-head">
-                    <span>Value</span><span>Strength</span><span></span>
-                </div>
-                <template for:each={valueRowViews} for:item="row">
-                    <div key={row._key} class="oace-vm-row">
-                        <input class="oace-vm-key" type="text" value={row.key} placeholder="Value"
-                            aria-label="Value" data-index={row.index} onchange={handleValueKey} />
-                        <input class={row.inputClass} type="number" min="0" max="1" step="0.01" value={row.score}
-                            placeholder="0.00" aria-label="Strength" data-index={row.index} onchange={handleValueScore} />
-                        <lightning-button-icon icon-name="utility:delete" variant="bare" size="small"
-                            alternative-text="Remove value" title="Remove value"
-                            data-index={row.index} onclick={handleRemoveValue}>
-                        </lightning-button-icon>
-                    </div>
-                </template>
-                <div class="oace-vm-actions">
-                    <lightning-button label="Add value" icon-name="utility:add" variant="neutral" onclick={handleAddValue}></lightning-button>
-                    <template lwc:if={hasUnlistedLabels}>
-                        <lightning-button label="Add missing picklist values" variant="base" class="slds-m-left_x-small" onclick={handleFillLabels}></lightning-button>
+                <div class="oace-bands">
+                    <template for:each={valueChips} for:item="v">
+                        <span key={v.key} class="oace-band">{v.text}</span>
                     </template>
                 </div>
+                <p class="oace-hint">Strengths come from this map. Change them in the Calculations section.</p>
+                <template lwc:if={unlistedLabels}>
+                    <p class="oace-warn">Not in this map, so they score 0: {unlistedLabels}</p>
+                </template>
             </template>
         </template>
         <template lwc:else>

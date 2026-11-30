@@ -23,12 +23,20 @@ import getCampaignCopyVariants from '@salesforce/apex/MarketingDictionaryControl
 import saveCampaignCopyVariants from '@salesforce/apex/MarketingDictionaryController.saveCampaignCopyVariants';
 import getOfferSummaries from '@salesforce/apex/MarketingDictionaryController.getOfferSummaries';
 import getPublishedVariantsForWizard from '@salesforce/apex/CopyCockpitController.getPublishedVariantsForWizard';
-import getAprioriContext from '@salesforce/apex/CampaignScoringAprioriController.getAprioriContext';
-import publishAprioriScores from '@salesforce/apex/CampaignScoringAprioriController.publishAprioriScores';
+import getAprioriContext from '@salesforce/apex/CampaignScoringService.getAprioriContext';
+import checkAprioriBeforePublish from '@salesforce/apex/CampaignScoringService.checkAprioriBeforePublish';
+import { aprioriChangeAlertMessage, aprioriSharedStateHint, aprioriOverwriteMessage } from 'c/campaignAprioriCopy';
 import { parseFullName } from 'c/copyMessageNaming';
 import getCampaignTiers from '@salesforce/apex/MarketingDictionaryController.getCampaignTiers';
 import getCampaignTypes from '@salesforce/apex/MarketingDictionaryController.getCampaignTypes';
 import getActiveLocales from '@salesforce/apex/MarketingDictionaryController.getActiveLocales';
+import getSalesforceLocales from '@salesforce/apex/SalesforceLocaleController.getSalesforceLocales';
+import {
+    buildLocaleLabelMap,
+    isSalesforceLocaleCode,
+    legacyCampaignLocaleTokens,
+    localeDisplay
+} from 'c/salesforceLocaleUtils';
 import getCampaignRecords from '@salesforce/apex/MarketingDictionaryManagerController.getCampaignRecords';
 import getExclusionOptions from '@salesforce/apex/CampaignExclusionController.getExclusionOptions';
 import searchDataCloudExclusionObjects from '@salesforce/apex/CampaignExclusionController.searchDataCloudExclusionObjects';
@@ -42,6 +50,8 @@ import {
     buildTierTypeChips,
     isTierExclusionEnabled
 } from 'c/nbaTierConfig';
+import { campaignGroupGate, NO_CAMPAIGN_GROUPS_MESSAGE } from 'c/campaignGroupRules';
+import { cloneResetState, cloneBannerMessage, isActivationBlockedByClone, CLONE_ACTIVATION_NOTE } from 'c/campaignCloneRules';
 
 const COPY_STATUS_BADGE_CLASS = {
     draft: 'slds-badge slds-theme_lightest',
@@ -56,11 +66,6 @@ function copyStatusBadgeClass(status) {
 
 function normalizeDictionaryLookupKey(value) {
     return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-function campaignGroupsForType(typeRecord) {
-    const groups = typeRecord?.Campaign_Groups_by_Type__r;
-    return Array.isArray(groups) ? groups : (groups?.records || []);
 }
 
 const BATCH_EVENTS_GROUP_KEY = 'batchevents';
@@ -396,8 +401,26 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         }
     }
 
+    /** Source campaign to clone: opens the wizard with its settings copied, to be saved as a new draft campaign. */
+    @api
+    get cloneFromId() {
+        return this._cloneFromId;
+    }
+
+    set cloneFromId(value) {
+        this._cloneFromId = value;
+        if (value && !this._recordId && !this._campaignLoadStarted) {
+            this.isCloneMode = true;
+            this.loadExistingCampaign(value);
+        }
+    }
+
+    _cloneFromId;
+    cloneSourceName = '';
+
     @track isLoading = false;
     @track isEditMode = false;
+    @track isCloneMode = false;
     @track editRecordLoaded = false;
 
     // --- ACTIVATION TYPE + CAMPAIGN GROUP STATE ---
@@ -420,6 +443,16 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
     @track selectedLocaleName = '';
     @track _activeLocales = [];
     _localesLoaded = false;
+    _localeLabels = new Map();
+
+    @wire(getSalesforceLocales)
+    wiredSalesforceLocales({ data, error }) {
+        if (data) {
+            this._localeLabels = buildLocaleLabelMap(data);
+        } else if (error) {
+            console.error('Error loading Salesforce locales:', error);
+        }
+    }
     @track activeFrom = '';
     @track activeTo = '';
     @track campaignDurationDays = '';
@@ -466,6 +499,11 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
     @track aprioriHasMixedSharedScores = false;
     @track aprioriChangeConfirmed = false;
     @track showAprioriChangePopover = false;
+    @track aprioriSourceCampaignName = '';
+    @track aprioriLiveSince = null;
+    @track showAprioriOverwriteModal = false;
+    @track aprioriOverwriteCheck = null;
+    _ownAprioriPairKey = '';
     @track pendingAprioriScore = null;
     aprioriSliderResetKey = 0;
     _aprioriScoreCommitTimer = null;
@@ -560,6 +598,9 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         if (this.recordId && !this._campaignLoadStarted) {
             this.isEditMode = true;
             this.loadExistingCampaign();
+        } else if (this.cloneFromId && !this._campaignLoadStarted) {
+            this.isCloneMode = true;
+            this.loadExistingCampaign(this.cloneFromId);
         }
     }
 
@@ -604,7 +645,7 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
     /** Prefill the dictionary default locale when the campaign has none. */
     _applyDefaultLocale() {
         if (!this._localesLoaded) return;
-        if (this.isEditMode && !this.editRecordLoaded) return;
+        if ((this.isEditMode || this.isCloneMode) && !this.editRecordLoaded) return;
         if (this.selectedLocaleId) {
             const match = this._activeLocales.find(l => l.Id === this.selectedLocaleId);
             if (match) this.selectedLocaleName = match.Name;
@@ -618,13 +659,16 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
     }
 
     get localeOptions() {
-        const options = (this._activeLocales || []).map(l => ({
-            label: l.Is_Default__c ? `${l.Name} (default)` : l.Name,
-            value: l.Id
-        }));
+        const options = (this._activeLocales || []).map(l => {
+            const text = localeDisplay(l.Name, this._localeLabels);
+            return {
+                label: l.Is_Default__c ? `${text} (default)` : text,
+                value: l.Id
+            };
+        });
         if (this.selectedLocaleId && !options.some(o => o.value === this.selectedLocaleId)) {
             options.unshift({
-                label: `${this.selectedLocaleName || 'Current locale'} (inactive)`,
+                label: `${localeDisplay(this.selectedLocaleName, this._localeLabels) || 'Current locale'} (inactive)`,
                 value: this.selectedLocaleId
             });
         }
@@ -638,7 +682,11 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
     }
 
     get summaryLocale() {
-        return this.selectedLocaleName || '—';
+        return localeDisplay(this.selectedLocaleName, this._localeLabels) || '—';
+    }
+
+    get selectedLocaleHelp() {
+        return this.selectedLocaleName ? localeDisplay(this.selectedLocaleName, this._localeLabels) : '';
     }
 
     loadCampaignTypes() {
@@ -1176,8 +1224,8 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         }
     }
 
-    loadExistingCampaign() {
-        const campaignId = this.recordId;
+    loadExistingCampaign(sourceId) {
+        const campaignId = sourceId || this.recordId;
         if (!campaignId || this._campaignLoadStarted) {
             return;
         }
@@ -1203,6 +1251,9 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
                 }
                 try {
                     this.populateFromRecord(campaign);
+                    if (this.isCloneMode) {
+                        this.applyCloneReset(campaign);
+                    }
                     this.editRecordLoaded = true;
                     this._applyDefaultLocale();
                     // Defer non-critical heal so it cannot compete with the edit load on the server.
@@ -1276,9 +1327,17 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             this.scoringConfigurationMethod = 'apriori';
             const score = campaign.Overall_Score__c;
             this.aprioriScore = this.isValidScoreValue(score) ? Number(score) : 500;
+            // The campaign's own saved score must survive the live-score lookup for the pair it was saved with.
+            this._ownAprioriPairKey = this.isValidScoreValue(score)
+                ? this._aprioriPairKey(
+                    campaign.Topic_Dict__c,
+                    (campaign.Product_Family_Ids__c || '').split(';').map(v => v.trim()).filter(Boolean)
+                )
+                : '';
         } else {
             this.scoringConfigurationMethod = 'model';
             this.aprioriScore = 500;
+            this._ownAprioriPairKey = '';
         }
 
         if (campaign.Assigned_Channels__c) {
@@ -1298,9 +1357,35 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         }
 
         this.applyEditOfferingSelections();
-        this.loadSavedCampaignOffers();
-        this.loadSavedCampaignCopyVariants();
+        const sourceId = this.isCloneMode ? this._cloneFromId : this.recordId;
+        this.loadSavedCampaignOffers(sourceId);
+        this.loadSavedCampaignCopyVariants(sourceId);
         this.loadScoringModels();
+    }
+
+    /** A clone keeps every setting of the source but must get its own name and active window. */
+    applyCloneReset(campaign) {
+        this.cloneSourceName = campaign.Name || '';
+        const reset = cloneResetState();
+        this.campaignName = reset.campaignName;
+        this.activeFrom = reset.activeFrom;
+        this.activeTo = reset.activeTo;
+    }
+
+    get cloneBanner() {
+        return cloneBannerMessage(this.cloneSourceName);
+    }
+
+    get cloneActivationNote() {
+        return CLONE_ACTIVATION_NOTE;
+    }
+
+    get showCloneActivationNote() {
+        return this.isCloneMode && this.isStep5;
+    }
+
+    get showSwitchToClassic() {
+        return !this.isCloneMode;
     }
 
     /**
@@ -1359,9 +1444,9 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         }
     }
 
-    loadSavedCampaignOffers() {
-        if (!this.recordId) return;
-        getCampaignOffers({ campaignId: this.recordId })
+    loadSavedCampaignOffers(sourceId = this.recordId) {
+        if (!sourceId) return;
+        getCampaignOffers({ campaignId: sourceId })
             .then(data => {
                 // Only currently-active offers are returned; expired/inactive ones are dropped.
                 this.editSavedOfferIds = (data || []).map(o => o.id);
@@ -1371,9 +1456,9 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             .catch(err => console.error('Error loading saved campaign offers:', err));
     }
 
-    loadSavedCampaignCopyVariants() {
-        if (!this.recordId) return;
-        getCampaignCopyVariants({ campaignId: this.recordId })
+    loadSavedCampaignCopyVariants(sourceId = this.recordId) {
+        if (!sourceId) return;
+        getCampaignCopyVariants({ campaignId: sourceId })
             .then(data => {
                 this.editSavedCopyVariantIds = (data || []).map(row => row.id);
                 this.selectedCopyVariantIds = [...this.editSavedCopyVariantIds];
@@ -1413,20 +1498,29 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         return (this._allCampaignTypes || []).find(ct => this._activationTypeKey(ct.Name) === key) || null;
     }
 
+    /** Campaign group rules for the chosen activation type (see c/campaignGroupRules). */
+    get campaignGroupGate() {
+        return campaignGroupGate(this.matchedCampaignType, this.selectedCampaignGroupId);
+    }
+
     get showCampaignGroup() {
-        return this.campaignGroupOptions.length > 0;
+        return this.campaignGroupGate.showPicklist;
     }
 
     get campaignGroupOptions() {
-        const ct = this.matchedCampaignType;
-        if (!ct) return [];
-        return campaignGroupsForType(ct)
-            .filter(g => g?.Id)
-            .map(g => ({
-                label: g.Name,
-                value: g.Id,
-                timing: g.Timing_Evaluation_Type__c || ''
-            }));
+        return this.campaignGroupGate.options;
+    }
+
+    get showNoCampaignGroupsAlert() {
+        return this.campaignGroupGate.showNoGroupsAlert;
+    }
+
+    get noCampaignGroupsMessage() {
+        return NO_CAMPAIGN_GROUPS_MESSAGE;
+    }
+
+    get campaignGroupPlaceholder() {
+        return this.campaignGroupGate.hasGroups ? 'Select a campaign group...' : 'No campaign groups configured';
     }
 
     _selectedCampaignGroupLabel() {
@@ -2725,13 +2819,19 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
                 this.aprioriHasMixedSharedScores = !!result?.hasMixedScores;
                 this.aprioriHasSharedState = !!result?.hasExistingState;
                 this.aprioriChangeConfirmed = false;
+                this.aprioriSourceCampaignName = result?.sourceCampaignName || '';
+                this.aprioriLiveSince = result?.liveSince ?? null;
                 if (this.aprioriHasMixedSharedScores) {
                     this.aprioriBaselineScore = null;
                     return;
                 }
                 if (this.aprioriHasSharedState && result.suggestedScore !== null && result.suggestedScore !== undefined) {
                     this.aprioriBaselineScore = Number(result.suggestedScore);
-                    this.aprioriScore = this.aprioriBaselineScore;
+                    const keepOwnScore = !!this._ownAprioriPairKey
+                        && this._ownAprioriPairKey === this._aprioriPairKey(this.selectedTopicId, this.aprioriProductFamilyIds);
+                    if (!keepOwnScore) {
+                        this.aprioriScore = this.aprioriBaselineScore;
+                    }
                 } else {
                     this.aprioriBaselineScore = null;
                 }
@@ -2742,7 +2842,13 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             });
     }
 
+    _aprioriPairKey(topicId, productFamilyIds) {
+        return `${topicId || ''}|${[...(productFamilyIds || [])].sort().join(',')}`;
+    }
+
     _resetAprioriSharedStateFlags(resetScore) {
+        this.aprioriSourceCampaignName = '';
+        this.aprioriLiveSince = null;
         this.aprioriHasSharedState = false;
         this.aprioriHasMixedSharedScores = false;
         this.aprioriBaselineScore = null;
@@ -3215,22 +3321,20 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
     }
 
     get aprioriSummaryChangeAlertMessage() {
-        const baseline = this.aprioriBaselineScore;
-        const current = this.aprioriScore;
-        if (baseline === null || baseline === undefined) {
-            return 'This apriori score will be stored for all campaigns sharing the same Topic and Product Family combination.';
-        }
-        return `Apriori score changed from ${baseline} to ${current}. Saving or activating updates the shared score for every campaign with this Topic and Product Family combination.`;
+        return aprioriChangeAlertMessage(
+            this.aprioriBaselineScore,
+            this.aprioriScore,
+            this.aprioriSourceCampaignName,
+            this.aprioriLiveSince
+        );
     }
 
     get aprioriSharedStateHint() {
-        if (this.aprioriHasMixedSharedScores) {
-            return 'Selected product families have different shared apriori scores for this topic. Resolve in Marketing Dictionary or adjust selections.';
-        }
-        if (this.aprioriHasSharedState && this.aprioriBaselineScore !== null) {
-            return `A shared apriori score (${this.aprioriBaselineScore}) already exists for this topic and product family selection. Changing it updates all campaigns using the same combination.`;
-        }
-        return 'No shared apriori score exists yet for this topic and product family selection. You can set a value from 0 to 1000.';
+        return aprioriSharedStateHint({
+            hasMixedScores: this.aprioriHasMixedSharedScores,
+            hasSharedState: this.aprioriHasSharedState,
+            baselineScore: this.aprioriBaselineScore
+        });
     }
 
     get scoringContentBoxClass() {
@@ -3356,8 +3460,9 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         if (this.activeFrom && this.activeTo && !this.hasValidActiveWindow) {
             issues.push(this._issue('active-window', 'Active To must be on or after Active From.'));
         }
-        if (this.showCampaignGroup && !this.selectedCampaignGroupId) {
-            issues.push(this._issue('campaign-group', 'Select a campaign group.'));
+        const groupIssue = this.campaignGroupGate.issue;
+        if (groupIssue) {
+            issues.push(this._issue(groupIssue.id, groupIssue.message));
         }
         if (this.showCampaignDurationField) {
             const days = Number(this.campaignDurationDays);
@@ -3432,12 +3537,6 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             if (this.aprioriHasMixedSharedScores) {
                 issues.push(this._issue('apriori-mixed', 'Selected product families have different shared apriori scores. Align states before continuing.'));
             }
-            if (this.aprioriHasSharedState
-                && this.aprioriBaselineScore !== null
-                && this.aprioriScore !== this.aprioriBaselineScore
-                && !this.aprioriChangeConfirmed) {
-                issues.push(this._issue('apriori-confirm', 'Confirm the shared apriori score change in the popover before activating.'));
-            }
             if (!this.isValidScoreValue(this.aprioriScore)) {
                 issues.push(this._issue('apriori-score', 'Set an apriori score between 0 and 1000.'));
             }
@@ -3510,7 +3609,7 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
     }
 
     get isActivationDisabled() {
-        return !this.isActivationReady;
+        return !this.isActivationReady || isActivationBlockedByClone(this.isCloneMode);
     }
 
     get showSummaryActivationBlocker() {
@@ -3945,8 +4044,10 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
 
     /** Reverse of _composeCampaignName for saved records; also accepts the older CMP_AO_Name format. */
     _extractCampaignBaseName(fullName, localeName, typeName, groupName) {
-        const localePrefix = localeName ? `CMP_${localeName}_` : '';
-        if (localePrefix && fullName.startsWith(localePrefix)) {
+        const localePrefix = legacyCampaignLocaleTokens(localeName)
+            .map(token => `CMP_${token}_`)
+            .find(prefix => fullName.startsWith(prefix));
+        if (localePrefix) {
             const tokens = fullName.substring(localePrefix.length).split('_');
             const typeToken = activationTypeToken(typeName);
             if (typeToken && tokens.length > 1 && tokens[0] === typeToken) tokens.shift();
@@ -4416,12 +4517,74 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
     }
 
     handleActivate() {
-        if (!this.isActivationReady) return;
+        if (!this.isActivationReady || isActivationBlockedByClone(this.isCloneMode)) return;
+        if (this.isAprioriScoreConfiguration && this.aprioriContextReady && this.isValidScoreValue(this.aprioriScore)) {
+            this._checkAprioriBeforeActivation();
+            return;
+        }
+        this._activateCampaign();
+    }
+
+    _activateCampaign() {
         this.isLoading = true;
         this.executeSubCampaignSave({ activate: true, closeOnSuccess: true });
     }
 
+    /**
+     * Activating publishes the apriori score. Ask the server for the score that is live right now (it may have changed
+     * since the wizard opened, or since this draft was saved) and require a confirmation when it differs.
+     */
+    _checkAprioriBeforeActivation() {
+        this.isLoading = true;
+        checkAprioriBeforePublish({
+            topicId: this.selectedTopicId,
+            productFamilyIds: this.aprioriProductFamilyIds,
+            score: this.aprioriScore
+        })
+            .then(check => {
+                const confirmedAgainstLive = this.aprioriChangeConfirmed && check?.liveScore === this.aprioriBaselineScore;
+                if (check?.differs && !confirmedAgainstLive) {
+                    this.isLoading = false;
+                    this.aprioriOverwriteCheck = check;
+                    this.showAprioriOverwriteModal = true;
+                    return;
+                }
+                this._activateCampaign();
+            })
+            .catch(err => {
+                this.isLoading = false;
+                this.showErrorToast(err);
+            });
+    }
+
+    handleAprioriOverwriteConfirm() {
+        this.showAprioriOverwriteModal = false;
+        this.aprioriOverwriteCheck = null;
+        this._activateCampaign();
+    }
+
+    handleAprioriOverwriteCancel() {
+        this.showAprioriOverwriteModal = false;
+        this.aprioriOverwriteCheck = null;
+    }
+
+    get aprioriOverwriteText() {
+        const check = this.aprioriOverwriteCheck;
+        if (!check) return '';
+        return aprioriOverwriteMessage({
+            hasMixedScores: check.hasMixedScores,
+            liveScore: check.liveScore,
+            newScore: this.aprioriScore,
+            sourceCampaignName: check.sourceCampaignName,
+            liveSince: check.liveSince
+        });
+    }
+
     executeSubCampaignSave({ activate = false, closeOnSuccess = true } = {}) {
+        if (isActivationBlockedByClone(this.isCloneMode)) {
+            // The first save of a clone is always a draft.
+            activate = false;
+        }
         const exclusionError = this._validateExclusionMappingsForSave();
         if (exclusionError) {
             this.isLoading = false;
@@ -4438,6 +4601,7 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         const baseName = this._resolveCampaignBaseNameForSave();
         fields['Name'] = this._composeCampaignName(this.toCamelCase(baseName));
         fields['Locale_Dict__c'] = this.selectedLocaleId || null;
+        fields['Locale_Code__c'] = isSalesforceLocaleCode(this.selectedLocaleName) ? this.selectedLocaleName : null;
         fields['Type'] = 'Standard';
         // Org picklist uses Planned for draft campaigns (no separate Draft value).
         fields['Status'] = activate ? 'Active' : 'Planned';
@@ -4511,6 +4675,7 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             if (closeOnSuccess || activate) {
                 this.navigateToRecord(campId);
             } else {
+                this.isCloneMode = false;
                 this.recordId = campId;
                 this.isEditMode = true;
             }
@@ -4522,7 +4687,6 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             updateRecord(recordInput)
                 .then(() => this.persistCampaignOffers(this.recordId))
                 .then(() => this.persistCampaignCopyVariants(this.recordId))
-                .then(() => this.persistAprioriScoresIfNeeded(this.recordId))
                 .then(() => finishSuccess(this.recordId))
                 .catch(err => {
                     this.isLoading = false;
@@ -4532,7 +4696,6 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             createRecord({ apiName: 'Campaign', fields })
                 .then(camp => this.persistCampaignOffers(camp.id)
                     .then(() => this.persistCampaignCopyVariants(camp.id))
-                    .then(() => this.persistAprioriScoresIfNeeded(camp.id))
                     .then(() => camp.id))
                 .then(campId => finishSuccess(campId))
                 .catch(err => {
@@ -4553,26 +4716,6 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         return saveCampaignCopyVariants({
             campaignId,
             messageVariantIds: this.selectedCopyVariantIds || []
-        });
-    }
-
-    persistAprioriScoresIfNeeded(campaignId) {
-        if (!this.isScoringStepRequired || this.scoringConfigurationMethod !== 'apriori') {
-            return Promise.resolve();
-        }
-        if (!this.aprioriContextReady || this.aprioriHasMixedSharedScores) {
-            return Promise.resolve();
-        }
-        if (!this.isValidScoreValue(this.aprioriScore)) {
-            return Promise.resolve();
-        }
-        const campaignName = this._composeCampaignName(this.toCamelCase(this._resolveCampaignBaseNameForSave()));
-        return publishAprioriScores({
-            topicId: this.selectedTopicId,
-            productFamilyIds: this.aprioriProductFamilyIds,
-            score: this.aprioriScore,
-            campaignId,
-            campaignName
         });
     }
 
