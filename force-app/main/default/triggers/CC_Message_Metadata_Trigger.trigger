@@ -7,6 +7,9 @@ trigger CC_Message_Metadata_Trigger on CC_Message_Metadata__c (before insert, be
         List<String> variantIdsToDelete = new List<String>();
 
         for (CC_Message_Metadata__c record : Trigger.old) {
+            if (record.Is_Business_Template__c == true) {
+                continue;
+            }
             String variantKey = String.isNotBlank(record.MessageVariantId__c)
                 ? record.MessageVariantId__c.trim()
                 : (String.isNotBlank(record.Message_Variant_Id__c)
