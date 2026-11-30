@@ -14,16 +14,10 @@ import getVersionCountsByMessageIds from '@salesforce/apex/CopyCockpitController
 import createMessage from '@salesforce/apex/CopyCockpitController.createMessage';
 import cloneMessage from '@salesforce/apex/CopyCockpitController.cloneMessage';
 import updateMessageMaster from '@salesforce/apex/CopyCockpitController.updateMessageMaster';
-import getProductFamilies from '@salesforce/apex/CopyCockpitController.getProductFamilies';
-import getActiveOffersByFamily from '@salesforce/apex/CopyCockpitController.getActiveOffersByFamily';
-import getProductFamilyForOffer from '@salesforce/apex/CopyCockpitController.getProductFamilyForOffer';
 import saveMasterRowSettings from '@salesforce/apex/CopyCockpitController.saveMasterRowSettings';
 import updateMessageSourceTemplates from '@salesforce/apex/CopyCockpitController.updateMessageSourceTemplates';
 import saveVariantDisplayWeight from '@salesforce/apex/CopyCockpitController.saveVariantDisplayWeight';
 import getSelectableTemplates from '@salesforce/apex/ChannelTemplateController.getSelectableTemplates';
-import getMarketingLocales from '@salesforce/apex/CopyCockpitController.getMarketingLocales';
-import getSalesforceLocales from '@salesforce/apex/SalesforceLocaleController.getSalesforceLocales';
-import { buildLocaleLabelMap, copyLocaleToken, localeDisplay } from 'c/salesforceLocaleUtils';
 import updateMessageStatus from '@salesforce/apex/CopyCockpitController.updateMessageStatus';
 import syncWithMCE from '@salesforce/apex/MarketingCloudCopySync.syncWithMCE';
 import syncVariantsWithMCE from '@salesforce/apex/MarketingCloudCopySync.syncVariantsWithMCE';
@@ -610,18 +604,6 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
     @wire(getSelectableTemplates, { channelName: '$activeChannelName', channelType: '$activeChannelType' })
     _wiredSelectableTemplates;
 
-    @wire(getMarketingLocales)
-    _wiredMarketingLocales;
-
-    _localeLabels = new Map();
-
-    @wire(getSalesforceLocales)
-    wiredSalesforceLocales({ data }) {
-        if (data) {
-            this._localeLabels = buildLocaleLabelMap(data);
-        }
-    }
-
     // ── channel state ──────────────────────────────────────────────────────
 
     get isLoading() {
@@ -930,33 +912,7 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
 
     get isMasterEditOpen()        { return !!this._masterEditModal; }
     get masterEditModal()         { return this._masterEditModal; }
-    get masterEditFamilyOptions() { return this._masterEditModal?.families || []; }
-    get masterEditOfferOptions()  { return this._masterEditModal?.offers  || []; }
-    get masterEditLocaleOptions() {
-        return (this._wiredMarketingLocales?.data || []).map(row => ({
-            value: copyLocaleToken(row.Name),
-            label: localeDisplay(row.Name, this._localeLabels)
-        }));
-    }
-
-    get masterEditNameLockIcon() {
-        return this._masterEditModal?.nameLocked ? 'utility:lock' : 'utility:unlock';
-    }
-
-    get masterEditNameLockTitle() {
-        return this._masterEditModal?.nameLocked
-            ? 'Unlock to edit message name and locale'
-            : 'Lock message name and locale';
-    }
-
-    get masterEditNamingDisabled() {
-        return !!this._masterEditModal?.nameLocked;
-    }
-
-    get masterEditNoOffers() {
-        const m = this._masterEditModal;
-        return m?.productFamilyId && !m?.isLoadingOffers && (!m?.offers || m.offers.length === 0);
-    }
+    get masterEditInitialState()  { return this._masterEditModal?.initialState || null; }
 
     get masterEditNamingError() {
         return this._masterEditModal?.namingError || '';
@@ -2242,11 +2198,19 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         const messageNamePart = parsed.messageName || '';
         const familySource = groupRecords.find(m => m.Product_Family__c) || first;
         const offerSource = groupRecords.find(m => m.Offer__c) || first;
-        const familyId = familySource.Product_Family__c || null;
-        const familyName = familySource.Product_Family__r?.Name || null;
-        const currentOfferId = offerSource.Offer__c || null;
-        const currentOfferName = offerSource.Offer__r?.Name || null;
         const templateSource = groupRecords.find(m => m.Source_Template__c) || first;
+
+        const initialState = {
+            messageName: stem,
+            channelPrefix,
+            localeToken,
+            messageNamePart,
+            productFamilyId: familySource.Product_Family__c || null,
+            productFamilyName: familySource.Product_Family__r?.Name || null,
+            offerId: offerSource.Offer__c || null,
+            offerName: offerSource.Offer__r?.Name || null,
+            sourceTemplateId: templateSource?.Source_Template__c || '',
+        };
 
         this._masterEditModal = {
             oldStem: stem,
@@ -2258,125 +2222,20 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             initialMessageNamePart: messageNamePart,
             nameLocked: true,
             namingError: '',
-            productFamilyId: familyId,
-            productFamilyName: familyName,
-            offerId: currentOfferId,
-            currentOfferName,
-            sourceTemplateId: templateSource?.Source_Template__c || '',
-            currentSourceTemplateName: templateSource?.Source_Template__r?.Name || '',
-            families: [],
-            offers: [],
-            isLoadingFamilies: true,
-            isLoadingOffers: false,
+            productFamilyId: initialState.productFamilyId,
+            offerId: initialState.offerId,
+            sourceTemplateId: initialState.sourceTemplateId,
+            initialState,
             isSaving: false,
             templateReplaceConfirmed: false,
             variantIds: groupRecords.map(v => v.Id),
         };
-
-        getProductFamilies()
-            .then(families => {
-                if (!this._masterEditModal) return;
-                let options = (families || []).map(f => ({ value: f.Id, label: f.Name }));
-                if (familyId && familyName && !options.some(f => f.value === familyId)) {
-                    options = [{ value: familyId, label: familyName }, ...options];
-                }
-                this._masterEditModal = {
-                    ...this._masterEditModal,
-                    families: options,
-                    isLoadingFamilies: false,
-                };
-                if (familyName) {
-                    this._loadModalOffers(familyName);
-                    return null;
-                }
-                if (!currentOfferId) return null;
-                return getProductFamilyForOffer({ offerId: currentOfferId });
-            })
-            .then(family => {
-                if (!family || !this._masterEditModal) return;
-                const known = (this._masterEditModal.families || []).some(f => f.value === family.Id);
-                this._masterEditModal = {
-                    ...this._masterEditModal,
-                    families: known
-                        ? this._masterEditModal.families
-                        : [{ value: family.Id, label: family.Name }, ...this._masterEditModal.families],
-                    productFamilyId: family.Id,
-                    productFamilyName: family.Name,
-                };
-                this._loadModalOffers(family.Name);
-            })
-            .catch(() => {
-                if (!this._masterEditModal) return;
-                this._masterEditModal = { ...this._masterEditModal, isLoadingFamilies: false };
-            });
     }
 
-    _loadModalOffers(familyName) {
-        const offerId = this._masterEditModal?.offerId;
-        const offerName = this._masterEditModal?.currentOfferName;
-        this._masterEditModal = { ...this._masterEditModal, isLoadingOffers: true, offers: [] };
-        getActiveOffersByFamily({ familyName })
-            .then(offers => {
-                if (!this._masterEditModal) return;
-                let options = (offers || []).map(o => ({ value: o.Id, label: o.Name }));
-                if (offerId && offerName && !options.some(o => o.value === offerId)) {
-                    options = [{ value: offerId, label: offerName }, ...options];
-                }
-                this._masterEditModal = {
-                    ...this._masterEditModal,
-                    offers: options,
-                    isLoadingOffers: false,
-                };
-            })
-            .catch(() => {
-                if (!this._masterEditModal) return;
-                this._masterEditModal = { ...this._masterEditModal, isLoadingOffers: false };
-            });
-    }
-
-    handleMasterEditFamilyChange(e) {
-        const familyId = e.detail.value;
-        const familyOption = (this._masterEditModal?.families || []).find(f => f.value === familyId);
-        const familyName = familyOption?.label || null;
-        this._masterEditModal = {
-            ...this._masterEditModal,
-            productFamilyId: familyId,
-            productFamilyName: familyName,
-            offerId: null,
-            offers: [],
-        };
-        if (familyName) this._loadModalOffers(familyName);
-    }
-
-    handleMasterEditOfferChange(e) {
-        this._masterEditModal = { ...this._masterEditModal, offerId: e.detail.value };
-    }
-
-    handleMasterEditToggleNameLock() {
-        if (!this._masterEditModal) return;
-        this._masterEditModal = {
-            ...this._masterEditModal,
-            nameLocked: !this._masterEditModal.nameLocked,
-            namingError: '',
-        };
-    }
-
-    handleMasterEditLocaleChange(e) {
-        if (!this._masterEditModal) return;
-        this._masterEditModal = {
-            ...this._masterEditModal,
-            localeToken: e.detail.value || '',
-            namingError: '',
-        };
-    }
-
-    handleMasterEditMessageNameChange(e) {
-        if (!this._masterEditModal) return;
-        this._masterEditModal = {
-            ...this._masterEditModal,
-            messageNamePart: e.target.value,
-            namingError: '',
-        };
+    handleMasterEditNamingChange() {
+        if (this._masterEditModal?.namingError) {
+            this._masterEditModal = { ...this._masterEditModal, namingError: '' };
+        }
     }
 
     _isMasterNamingDirty(modal) {
@@ -2412,22 +2271,27 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         return { ok: true, newStem, countryCode: loc.countryCode, language: loc.language, messageNamePart: mn };
     }
 
-    handleMasterEditSourceTemplateChange(e) {
-        this._masterEditModal = {
-            ...this._masterEditModal,
-            sourceTemplateId: e.detail.value || ''
-        };
-    }
-
     handleMasterEditCancel() {
         this._masterEditModal = null;
     }
 
-    handleMasterEditSave() {
-        const modal = this._masterEditModal;
-        if (!modal) {
+    handleMasterEditSave(e) {
+        const current = this._masterEditModal;
+        if (!current) {
             return;
         }
+        const d = e.detail || {};
+        const modal = {
+            ...current,
+            localeToken: d.localeToken || '',
+            messageNamePart: d.messageNamePart || '',
+            nameLocked: !d.nameEdited,
+            productFamilyId: d.productFamilyId || null,
+            offerId: d.offerId || null,
+            sourceTemplateId: d.sourceTemplateId || '',
+            templateReplaceConfirmed: false,
+        };
+        this._masterEditModal = modal;
         const namingCheck = this._validateMasterNaming(modal);
         if (!namingCheck.ok) {
             this._masterEditModal = { ...modal, namingError: namingCheck.error };
