@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Base_Score_Formula_Mode__c</fullName>
-    <description>How the Base Score formula uses the source column: as-is, multiply by a factor, or divide by a factor.</description>
+    <description>How the Base Score uses the source column: as-is (Use source value) or a custom Data360 SQL formula. Multiply and Divide are legacy values.</description>
     <label>Base Score Formula Mode</label>
     <required>true</required>
     <trackTrending>false</trackTrending>
@@ -24,6 +24,11 @@
                 <fullName>Divide</fullName>
                 <default>false</default>
                 <label>Divide by</label>
+            </value>
+            <value>
+                <fullName>Custom</fullName>
+                <default>false</default>
+                <label>Custom formula</label>
             </value>
         </valueSetDefinition>
     </valueSet>

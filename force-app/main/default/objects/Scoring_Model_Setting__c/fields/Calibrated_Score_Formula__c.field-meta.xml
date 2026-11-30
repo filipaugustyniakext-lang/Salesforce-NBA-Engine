@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Calibrated_Score_Formula__c</fullName>
-    <description>Calibrated Base Score formula. {Column} uses the DMO value as-is. {Column} * factor or {Column} / factor transforms it.</description>
+    <description>Calibrated Base Score as a Data360 SQL expression, for example "Score__c" or "Score__c" * 100. Validated against the source object on save. Legacy rows may still hold {Column} tokens.</description>
     <externalId>false</externalId>
     <label>Calibrated Score Formula</label>
     <length>255</length>

@@ -29,7 +29,7 @@ public with sharing class CampaignScoringService {
         'Apriori_Last_Modified_By__c', 'Last_Modified_By_Campaign__c', 'Last_Modified_By_Campaign_Name__c',
         'ML_Status__c', 'ML_Status_Description__c', 'ML_Live_Since__c', 'ML_Last_Modified_By__c',
         'Model_Definition__c', 'Model_Definition_Id__c', 'Data_Source_Object_API_Name__c', 'Source_Model_Id__c',
-        'Model_Source__c', 'ML_Score_Definition_Setting__c'
+        'Model_Source__c', 'Model_Source_Other__c', 'Data360_Object_Type__c', 'ML_Score_Definition_Setting__c'
     };
 
     /** ML setting detail that only History keeps. */
@@ -360,7 +360,8 @@ public with sharing class CampaignScoringService {
         List<SourceInput> inputs = new List<SourceInput>();
         Set<Id> liveModelIds = new Set<Id>();
         for (Scoring_Model_Setting__c setting : [
-            SELECT Id, Scoring_Model__c, Data360_DMO__c, Source_Model_Id_Column__c, Model_Source__c,
+            SELECT Id, Scoring_Model__c, Data360_DMO__c, Data360_Object_Type__c, Source_Model_Id_Column__c,
+                   Model_Source__c, Model_Source_Other__c,
                    Base_Score_Column__c, Base_Score_Formula_Mode__c, Base_Score_Factor__c, Base_Score_Formula__c,
                    Calibrated_Base_Score_Column__c, Calibrated_Score_Formula_Mode__c,
                    Calibrated_Score_Factor__c, Calibrated_Score_Formula__c,
@@ -612,6 +613,8 @@ public with sharing class CampaignScoringService {
         state.Data_Source_Object_API_Name__c = input.setting.Data360_DMO__c;
         state.Source_Model_Id__c = input.setting.Source_Model_Id_Column__c;
         state.Model_Source__c = input.setting.Model_Source__c;
+        state.Model_Source_Other__c = input.setting.Model_Source_Other__c;
+        state.Data360_Object_Type__c = input.setting.Data360_Object_Type__c;
         state.ML_Score_Definition_Setting__c = input.setting.Id;
     }
 
@@ -640,6 +643,8 @@ public with sharing class CampaignScoringService {
             && current.Data_Source_Object_API_Name__c == s.Data360_DMO__c
             && current.Source_Model_Id__c == s.Source_Model_Id_Column__c
             && current.Model_Source__c == s.Model_Source__c
+            && current.Model_Source_Other__c == s.Model_Source_Other__c
+            && current.Data360_Object_Type__c == s.Data360_Object_Type__c
             && current.Base_Score_Column__c == s.Base_Score_Column__c
             && current.Base_Score_Formula_Mode__c == s.Base_Score_Formula_Mode__c
             && current.Base_Score_Factor__c == s.Base_Score_Factor__c
@@ -657,7 +662,7 @@ public with sharing class CampaignScoringService {
         for (Campaign_Scoring_History__c hist : [
             SELECT Id, Scoring_Key__c, Apriori_Score__c, Apriori_Status__c, ML_Status__c,
                    ML_Score_Definition_Setting__c, Model_Definition__c, Data_Source_Object_API_Name__c,
-                   Source_Model_Id__c, Model_Source__c,
+                   Source_Model_Id__c, Model_Source__c, Model_Source_Other__c, Data360_Object_Type__c,
                    Base_Score_Column__c, Base_Score_Formula_Mode__c, Base_Score_Factor__c, Base_Score_Formula__c,
                    Calibrated_Base_Score_Column__c, Calibrated_Score_Formula_Mode__c,
                    Calibrated_Score_Factor__c, Calibrated_Score_Formula__c,
@@ -682,7 +687,8 @@ public with sharing class CampaignScoringService {
                    Apriori_Last_Modified_By__c, Last_Modified_By_Campaign__c, Last_Modified_By_Campaign_Name__c,
                    ML_Status__c, ML_Status_Description__c, ML_Live_Since__c, ML_Last_Modified_By__c,
                    Model_Definition__c, Model_Definition_Id__c, Data_Source_Object_API_Name__c,
-                   Source_Model_Id__c, Model_Source__c, ML_Score_Definition_Setting__c
+                   Source_Model_Id__c, Model_Source__c, Model_Source_Other__c, Data360_Object_Type__c,
+                   ML_Score_Definition_Setting__c
             FROM Campaign_Scoring_State__c
             WHERE Scoring_Key__c IN :keys
         ]) {

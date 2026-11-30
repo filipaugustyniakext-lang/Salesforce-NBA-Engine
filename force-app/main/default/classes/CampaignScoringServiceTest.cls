@@ -64,14 +64,22 @@ private class CampaignScoringServiceTest {
     }
 
     private static Scoring_Model_Setting__c modelSettingWithStatus(Id modelId, Decimal factor, String status) {
+        return modelSettingFull(modelId, factor, status, 'GCP', null, 'DMO');
+    }
+
+    private static Scoring_Model_Setting__c modelSettingFull(
+        Id modelId, Decimal factor, String status, String source, String sourceOther, String objectType
+    ) {
         Scoring_Model_Setting__c setting = new Scoring_Model_Setting__c(
             Status__c = status,
             Name = 'Model A',
             Scoring_Model__c = modelId,
             Model_Definition_Key__c = String.valueOf(modelId),
-            Data360_DMO__c = 'Sample_ScoringModels__dlm',
+            Data360_DMO__c = 'Sample_ScoringModels__' + (objectType == 'DLO' ? 'dll' : 'dlm'),
+            Data360_Object_Type__c = objectType,
             Source_Model_Id_Column__c = 'source_model_id__c',
-            Model_Source__c = 'GCP',
+            Model_Source__c = source,
+            Model_Source_Other__c = sourceOther,
             Base_Score_Column__c = 'base__c',
             Base_Score_Formula_Mode__c = 'Multiply',
             Base_Score_Factor__c = factor,
@@ -171,6 +179,31 @@ private class CampaignScoringServiceTest {
     static void outOfRangeScoreIsIgnored() {
         aprioriCampaign(5000, true);
         System.assertEquals(0, [SELECT COUNT() FROM Campaign_Scoring_State__c]);
+    }
+
+    @IsTest
+    static void mlSourceCarriesOtherModelSourceAndObjectTypeToStateAndHistory() {
+        aprioriCampaign(250, true);
+        Marketing_Dictionary__c model = modelDefinition(true);
+        modelSettingFull(model.Id, 2, 'Active', 'Other', 'Vendor engine', 'DLO');
+
+        Campaign_Scoring_State__c state = [
+            SELECT Model_Source__c, Model_Source_Other__c, Data360_Object_Type__c, Data_Source_Object_API_Name__c
+            FROM Campaign_Scoring_State__c
+            WHERE Product_Family_Dict__c = :pf('PF Test').Id
+        ];
+        System.assertEquals('Other', state.Model_Source__c);
+        System.assertEquals('Vendor engine', state.Model_Source_Other__c);
+        System.assertEquals('DLO', state.Data360_Object_Type__c);
+        System.assertEquals('Sample_ScoringModels__dll', state.Data_Source_Object_API_Name__c);
+
+        Campaign_Scoring_History__c open = [
+            SELECT Model_Source_Other__c, Data360_Object_Type__c
+            FROM Campaign_Scoring_History__c
+            WHERE Product_Family_Dict__c = :pf('PF Test').Id AND End_Date_Time__c = NULL
+        ];
+        System.assertEquals('Vendor engine', open.Model_Source_Other__c);
+        System.assertEquals('DLO', open.Data360_Object_Type__c);
     }
 
     @IsTest
