@@ -36,6 +36,11 @@ const TEMPLATES = [
     { id: 't1', name: 'Hero', packageLabel: '' },
     { id: 't2', name: 'Compact', packageLabel: '' }
 ];
+const PLACEHOLDERS = [
+    { Id: 'p1', Name: 'Generic' },
+    { Id: 'p2', Name: 'Loan only', Product_Family_Dict__c: 'f1' },
+    { Id: 'p3', Name: 'Mortgage only', Product_Family_Dict__c: 'f2' }
+];
 const LOCALES = [{ Name: 'pl_PL', Is_Default__c: true }];
 
 const flush = () => Promise.resolve().then(() => Promise.resolve());
@@ -57,7 +62,7 @@ function build(props) {
     Object.assign(el, { channelName: 'Banner', channelType: 'Banner' }, props);
     document.body.appendChild(el);
     getProductFamilies.emit(FAMILIES);
-    getPlaceholders.emit([]);
+    getPlaceholders.emit(PLACEHOLDERS);
     getMarketingLocales.emit(LOCALES);
     getSelectableTemplates.emit(TEMPLATES);
     return el;
@@ -95,7 +100,7 @@ describe('c-copy-cockpit-add-modal', () => {
         await flush();
         expect(text(el)).toContain('Message settings');
         expect(text(el)).toContain('BAN_PL_Test_Welcome');
-        expect(text(el)).not.toContain('Placeholders');
+        expect(text(el)).toContain('Placeholders');
         expect(byLabel(el, 'Save Settings')).toBeTruthy();
         expect(byLabel(el, 'Save as Draft')).toBeFalsy();
 
@@ -154,6 +159,54 @@ describe('c-copy-cockpit-add-modal', () => {
             offerId: 'o1',
             sourceTemplateId: 't2'
         });
+    });
+
+    it('edit mode shows the saved placeholders and only reports them once they are changed', async () => {
+        const el = build({ mode: 'edit', initialState: { ...EDIT_STATE, placeholderIds: ['p2', 'p1'] } });
+        const onSave = jest.fn();
+        el.addEventListener('save', onSave);
+        await flush();
+        await flush();
+
+        const listbox = el.shadowRoot.querySelector('lightning-dual-listbox');
+        expect(listbox.value).toEqual(['p2', 'p1']);
+        expect(listbox.options.map(o => o.value)).toEqual(['p1', 'p2']);
+
+        byLabel(el, 'Save Settings').click();
+        expect(onSave.mock.calls[0][0].detail.placeholderIds).toBeUndefined();
+
+        listbox.dispatchEvent(new CustomEvent('change', { detail: { value: ['p1'] } }));
+        await flush();
+        byLabel(el, 'Save Settings').click();
+        expect(onSave.mock.calls[1][0].detail.placeholderIds).toEqual(['p1']);
+    });
+
+    it('edit mode can save with every placeholder removed', async () => {
+        const el = build({ mode: 'edit', initialState: { ...EDIT_STATE, placeholderIds: ['p1'] } });
+        const onSave = jest.fn();
+        el.addEventListener('save', onSave);
+        await flush();
+        await flush();
+
+        el.shadowRoot.querySelector('lightning-dual-listbox')
+            .dispatchEvent(new CustomEvent('change', { detail: { value: [] } }));
+        await flush();
+        byLabel(el, 'Save Settings').click();
+        expect(onSave.mock.calls[0][0].detail.placeholderIds).toEqual([]);
+    });
+
+    it('edit mode does not save placeholders that belong to another product family', async () => {
+        const el = build({ mode: 'edit', initialState: { ...EDIT_STATE, placeholderIds: ['p3', 'p1'] } });
+        const onSave = jest.fn();
+        el.addEventListener('save', onSave);
+        await flush();
+        await flush();
+
+        el.shadowRoot.querySelector('lightning-dual-listbox')
+            .dispatchEvent(new CustomEvent('change', { detail: { value: ['p3', 'p1'] } }));
+        await flush();
+        byLabel(el, 'Save Settings').click();
+        expect(onSave.mock.calls[0][0].detail.placeholderIds).toEqual(['p1']);
     });
 
     it('edit mode unlocks the name and reports the edit', async () => {

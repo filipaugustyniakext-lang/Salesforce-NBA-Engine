@@ -15,6 +15,7 @@ import createMessage from '@salesforce/apex/CopyCockpitController.createMessage'
 import cloneMessage from '@salesforce/apex/CopyCockpitController.cloneMessage';
 import updateMessageMaster from '@salesforce/apex/CopyCockpitController.updateMessageMaster';
 import saveMasterRowSettings from '@salesforce/apex/CopyCockpitController.saveMasterRowSettings';
+import getMessagePlaceholderIds from '@salesforce/apex/CopyCockpitController.getMessagePlaceholderIds';
 import updateMessageSourceTemplates from '@salesforce/apex/CopyCockpitController.updateMessageSourceTemplates';
 import saveVariantDisplayWeight from '@salesforce/apex/CopyCockpitController.saveVariantDisplayWeight';
 import getSelectableTemplates from '@salesforce/apex/ChannelTemplateController.getSelectableTemplates';
@@ -2200,6 +2201,12 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         const offerSource = groupRecords.find(m => m.Offer__c) || first;
         const templateSource = groupRecords.find(m => m.Source_Template__c) || first;
 
+        const variantIds = groupRecords.map(v => v.Id);
+        const isBanner = getChannelTypeKey(this.activeChannel).toLowerCase() === 'banner';
+        const placeholdersLoaded = isBanner && variantIds.length
+            ? getMessagePlaceholderIds({ messageIds: variantIds }).catch(() => [])
+            : Promise.resolve([]);
+
         const initialState = {
             messageName: stem,
             channelPrefix,
@@ -2210,8 +2217,16 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             offerId: offerSource.Offer__c || null,
             offerName: offerSource.Offer__r?.Name || null,
             sourceTemplateId: templateSource?.Source_Template__c || '',
+            placeholderIds: [],
         };
 
+        placeholdersLoaded.then(placeholderIds => {
+            initialState.placeholderIds = placeholderIds || [];
+            this._openMasterEditWith(stem, channelPrefix, localeToken, messageNamePart, initialState, variantIds);
+        });
+    }
+
+    _openMasterEditWith(stem, channelPrefix, localeToken, messageNamePart, initialState, variantIds) {
         this._masterEditModal = {
             oldStem: stem,
             messageName: stem,
@@ -2228,7 +2243,7 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             initialState,
             isSaving: false,
             templateReplaceConfirmed: false,
-            variantIds: groupRecords.map(v => v.Id),
+            variantIds,
         };
     }
 
@@ -2289,6 +2304,7 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             productFamilyId: d.productFamilyId || null,
             offerId: d.offerId || null,
             sourceTemplateId: d.sourceTemplateId || '',
+            placeholderIds: Array.isArray(d.placeholderIds) ? d.placeholderIds : undefined,
             templateReplaceConfirmed: false,
         };
         this._masterEditModal = modal;
@@ -2337,6 +2353,7 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             productFamilyId: modal.productFamilyId || null,
             sourceTemplateId: modal.sourceTemplateId || null,
             variantIds: modal.variantIds || [],
+            ...(Array.isArray(modal.placeholderIds) ? { placeholderIds: modal.placeholderIds } : {}),
         });
 
         namingPromise

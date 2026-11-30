@@ -203,7 +203,7 @@
                     <div class="add-modal-section-header">
                         <h3 class="add-modal-section-title">
                             Placeholders
-                            <abbr class="slds-required" title="required">*</abbr>
+                            <template lwc:if={requiredMark}><abbr class="slds-required" title="required">*</abbr></template>
                         </h3>
                         <template lwc:if={placeholderMissing}>
                             <span class="add-modal-subtype-required">Select at least one placeholder.</span>

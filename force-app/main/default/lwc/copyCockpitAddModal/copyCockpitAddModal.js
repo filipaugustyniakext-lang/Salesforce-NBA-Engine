@@ -45,7 +45,7 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     /**
      * Edit mode only: { messageName, channelPrefix, localeToken, messageNamePart,
-     * productFamilyId, productFamilyName, offerId, offerName, sourceTemplateId }.
+     * productFamilyId, productFamilyName, offerId, offerName, sourceTemplateId, placeholderIds }.
      */
     @api
     get initialState() { return this._initialState; }
@@ -77,6 +77,7 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     @track isSaving         = false;
     _editOfferName          = '';
+    _placeholdersTouched    = false;
     @track variantError     = '';
     @track variantSuggested = false;
     @track isExistingMaster = false;
@@ -242,8 +243,8 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     get isBannerChannel() { return this.channelType === 'Banner'; }
 
-    /** Placeholders are chosen when a message is created; they are not stored on it. */
-    get showPlaceholders() { return this.isBannerChannel && !this.isEdit; }
+    /** Banner placeholders are chosen when a message is created and can be changed from its settings. */
+    get showPlaceholders() { return this.isBannerChannel; }
 
     /** Generic placeholders plus the ones tied to the selected product family. */
     get placeholderOptions() {
@@ -257,7 +258,7 @@ export default class CopyCockpitAddModal extends LightningElement {
     }
 
     get placeholderMissing() {
-        return this.showPlaceholders && this.selectedPlaceholders.length === 0;
+        return this.showPlaceholders && !this.isEdit && this.selectedPlaceholders.length === 0;
     }
 
     get subtypeOptions() {
@@ -368,6 +369,8 @@ export default class CopyCockpitAddModal extends LightningElement {
         this.offerId           = s.offerId || '';
         this.sourceTemplateId  = s.sourceTemplateId || '';
         this.selectedSubtype   = this.usesTemplateTiles ? (s.sourceTemplateId || null) : null;
+        this.selectedPlaceholders = Array.isArray(s.placeholderIds) ? [...s.placeholderIds] : [];
+        this._placeholdersTouched = false;
         this.nameLocked        = true;
         this._editOfferName    = s.offerName || '';
         const parsed = parseLocale(this.localeToken);
@@ -427,6 +430,7 @@ export default class CopyCockpitAddModal extends LightningElement {
     handleOfferChange(e) { this.offerId = e.detail?.value || e.target?.value || ''; }
 
     handlePlaceholderChange(e) {
+        this._placeholdersTouched = true;
         this.selectedPlaceholders = e.detail.value;
         this.removedPlaceholders = [];
     }
@@ -436,6 +440,9 @@ export default class CopyCockpitAddModal extends LightningElement {
         const all = this._wiredPlaceholders.data || [];
         const available = placeholdersForFamily(all, this.productFamilyId);
         this.removedPlaceholders = removedPlaceholderNames(this.selectedPlaceholders, available, all);
+        if (this.removedPlaceholders.length) {
+            this._placeholdersTouched = true;
+        }
         this.selectedPlaceholders = keepAvailablePlaceholders(this.selectedPlaceholders, available);
     }
 
@@ -515,18 +522,21 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     handleSaveSettings() {
         if (!this.canSave || this.isBusy) return;
-        this.dispatchEvent(new CustomEvent('save', {
-            detail: {
-                mode:              'edit',
-                nameEdited:        !this.nameLocked,
-                localeToken:       (this.localeToken || '').trim(),
-                messageNamePart:   (this.messageName || '').trim(),
-                productFamilyId:   this.productFamilyId || null,
-                productFamilyName: this.productFamilyName || null,
-                offerId:           this.offerId || null,
-                sourceTemplateId:  this.sourceTemplateId || null,
-            },
-        }));
+        const detail = {
+            mode:              'edit',
+            nameEdited:        !this.nameLocked,
+            localeToken:       (this.localeToken || '').trim(),
+            messageNamePart:   (this.messageName || '').trim(),
+            productFamilyId:   this.productFamilyId || null,
+            productFamilyName: this.productFamilyName || null,
+            offerId:           this.offerId || null,
+            sourceTemplateId:  this.sourceTemplateId || null,
+        };
+        if (this.isBannerChannel && this._placeholdersTouched) {
+            const available = placeholdersForFamily(this._wiredPlaceholders.data || [], this.productFamilyId);
+            detail.placeholderIds = keepAvailablePlaceholders(this.selectedPlaceholders, available);
+        }
+        this.dispatchEvent(new CustomEvent('save', { detail }));
     }
 
     _dispatchSave(action) {

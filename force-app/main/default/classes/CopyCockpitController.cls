@@ -286,6 +286,23 @@ public with sharing class CopyCockpitController {
                 }
             }
 
+            Boolean updatePlaceholders = data.get('placeholderIds') instanceof List<Object>;
+            List<Object> placeholderIds = updatePlaceholders ? (List<Object>) data.get('placeholderIds') : null;
+            Map<Id, String> settingsByVariant = new Map<Id, String>();
+            if (updatePlaceholders) {
+                Set<Id> variantIdSet = new Set<Id>();
+                for (Object idObj : variantIds) {
+                    if (idObj != null) {
+                        variantIdSet.add((Id) idObj);
+                    }
+                }
+                for (CC_Message_Metadata__c existing : [
+                    SELECT Id, Message_Settings_JSON__c FROM CC_Message_Metadata__c WHERE Id IN :variantIdSet
+                ]) {
+                    settingsByVariant.put(existing.Id, existing.Message_Settings_JSON__c);
+                }
+            }
+
             List<CC_Message_Metadata__c> toUpdate = new List<CC_Message_Metadata__c>();
             for (Object idObj : variantIds) {
                 if (idObj == null) {
@@ -295,6 +312,9 @@ public with sharing class CopyCockpitController {
                 rec.Id = (Id) idObj;
                 rec.Product_Family__c = String.isNotBlank(familyId) ? (Id) familyId : null;
                 rec.Offer__c = String.isNotBlank(offerId) ? (Id) offerId : null;
+                if (updatePlaceholders) {
+                    rec.Message_Settings_JSON__c = withPlaceholderIds(settingsByVariant.get(rec.Id), placeholderIds);
+                }
                 if (validatedTemplateId != null) {
                     rec.Source_Template__c = validatedTemplateId;
                 }
@@ -314,6 +334,80 @@ public with sharing class CopyCockpitController {
         } catch (Exception e) {
             throw new AuraHandledException('Save failed: ' + e.getMessage());
         }
+    }
+
+    /**
+     * Banner placeholders chosen for a message live in Message_Settings_JSON__c as "placeholderIds", in the order
+     * they were selected. Other keys of that JSON are kept as they are.
+     */
+    @TestVisible
+    private static String withPlaceholderIds(String existingJson, List<Object> placeholderIds) {
+        Map<String, Object> settings = new Map<String, Object>();
+        if (String.isNotBlank(existingJson)) {
+            Object parsed;
+            try {
+                parsed = JSON.deserializeUntyped(existingJson);
+            } catch (Exception e) {
+                throw new AuraHandledException('The message settings are not valid JSON, placeholders were not saved.');
+            }
+            if (!(parsed instanceof Map<String, Object>)) {
+                throw new AuraHandledException('The message settings are not a JSON object, placeholders were not saved.');
+            }
+            settings = (Map<String, Object>) parsed;
+        }
+        List<String> ids = new List<String>();
+        Set<String> seen = new Set<String>();
+        for (Object raw : placeholderIds == null ? new List<Object>() : placeholderIds) {
+            String id = raw == null ? null : String.valueOf(raw).trim();
+            if (String.isNotBlank(id) && seen.add(id)) {
+                ids.add(id);
+            }
+        }
+        settings.put('placeholderIds', ids);
+        return JSON.serialize(settings);
+    }
+
+    @TestVisible
+    private static List<String> readPlaceholderIds(String settingsJson) {
+        List<String> ids = new List<String>();
+        if (String.isBlank(settingsJson)) {
+            return ids;
+        }
+        try {
+            Object parsed = JSON.deserializeUntyped(settingsJson);
+            if (parsed instanceof Map<String, Object>) {
+                Object stored = ((Map<String, Object>) parsed).get('placeholderIds');
+                if (stored instanceof List<Object>) {
+                    for (Object raw : (List<Object>) stored) {
+                        if (raw != null && String.isNotBlank(String.valueOf(raw))) {
+                            ids.add(String.valueOf(raw));
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Settings that are not JSON simply carry no placeholders.
+        }
+        return ids;
+    }
+
+    /** Placeholders of a master message: the first variant that has any decides, all variants share them. */
+    @AuraEnabled(cacheable=false)
+    public static List<String> getMessagePlaceholderIds(List<Id> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) {
+            return new List<String>();
+        }
+        Map<Id, CC_Message_Metadata__c> byId = new Map<Id, CC_Message_Metadata__c>([
+            SELECT Id, Message_Settings_JSON__c FROM CC_Message_Metadata__c WHERE Id IN :messageIds
+        ]);
+        for (Id messageId : messageIds) {
+            CC_Message_Metadata__c rec = byId.get(messageId);
+            List<String> ids = readPlaceholderIds(rec == null ? null : rec.Message_Settings_JSON__c);
+            if (!ids.isEmpty()) {
+                return ids;
+            }
+        }
+        return new List<String>();
     }
 
     /**
@@ -517,6 +611,12 @@ public with sharing class CopyCockpitController {
             }
             if (data.get('messageSubtype') != null) {
                 rec.Subject__c = (String) data.get('messageSubtype');
+            }
+            if (data.get('placeholders') instanceof List<Object>) {
+                List<Object> chosenPlaceholders = (List<Object>) data.get('placeholders');
+                if (!chosenPlaceholders.isEmpty()) {
+                    rec.Message_Settings_JSON__c = withPlaceholderIds(null, chosenPlaceholders);
+                }
             }
             String nameStem = (String) data.get('nameStem');
             rec.MessageName__c = String.isNotBlank(nameStem) ? nameStem.trim() : stem;
