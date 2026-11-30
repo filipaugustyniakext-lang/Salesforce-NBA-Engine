@@ -211,13 +211,6 @@ export default class CopyCockpitAddModal extends LightningElement {
         }));
     }
 
-    get usesTemplateTiles() {
-        return this.channelType !== 'Email' && this.channelType !== 'Push';
-    }
-
-    get showSourceTemplatePicker() {
-        return !this.usesTemplateTiles && !this.isBusinessMethod;
-    }
 
     // ── creation method: master template or Business Template ───────────────
 
@@ -230,10 +223,18 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     get isBusinessMethod() { return !this.isEdit && this.creationMethod === 'business'; }
 
-    /** Tile channels show their master templates in this section even when editing; Email and Push only on create. */
-    get showCreationMethod() { return !this.isEdit || this.usesTemplateTiles; }
     get showMethodChoice() { return !this.isEdit; }
-    get showMasterTemplateTiles() { return this.usesTemplateTiles && !this.isBusinessMethod; }
+    get showMasterTemplateTiles() { return !this.isBusinessMethod; }
+
+    get masterTemplateTiles() {
+        return (this._wiredTemplates?.data || []).map(template => ({
+            value: template.id,
+            label: template.name,
+            icon: 'utility:layout',
+            description: template.description || template.packageLabel || '',
+            tileClass: `add-modal-tile${this.sourceTemplateId === template.id ? ' add-modal-tile_selected' : ''}`,
+        }));
+    }
 
     get businessTemplateTiles() {
         return this._businessTemplates.map(t => ({
@@ -287,10 +288,6 @@ export default class CopyCockpitAddModal extends LightningElement {
         return this.templateOptions.length > 0;
     }
 
-    get showMissingTemplate() {
-        return this.showSourceTemplatePicker && !this.templatesLoading && !this.hasTemplateOptions;
-    }
-
     get showMissingTemplateTiles() {
         return this.showMasterTemplateTiles && !this.templatesLoading && !this.hasTemplateOptions;
     }
@@ -337,14 +334,6 @@ export default class CopyCockpitAddModal extends LightningElement {
     }
 
     get subtypeOptions() {
-        if (this.usesTemplateTiles) {
-            return (this._wiredTemplates?.data || []).map(template => ({
-                value: template.id,
-                label: template.name,
-                icon: 'utility:layout',
-                description: template.description || template.packageLabel || ''
-            }));
-        }
         return SUBTYPE_OPTIONS[this.channelType] || [];
     }
 
@@ -352,12 +341,10 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     /** Push has its own format choice next to the creation method. */
     get showMessageTypeSection() {
-        return !this.usesTemplateTiles && this.hasSubtypeOptions && !this.isEdit;
+        return this.hasSubtypeOptions && !this.isEdit && !this.isBusinessMethod;
     }
 
-    get subtypeLabel() {
-        return this.channelType === 'Push' ? 'Push Format' : 'Creation Method';
-    }
+    get subtypeLabel() { return 'Push Format'; }
 
     get subtypeTiles() {
         return this.subtypeOptions.map(o => ({
@@ -369,16 +356,12 @@ export default class CopyCockpitAddModal extends LightningElement {
     get subtypeRequired() { return this.hasSubtypeOptions && !this.isEdit && !this.isBusinessMethod; }
 
     get subtypeValidationMsg() {
-        return this.subtypeRequired && !this.selectedSubtype && !this.usesTemplateTiles
-            ? 'Please select a push format.'
-            : '';
+        return this.subtypeRequired && !this.selectedSubtype ? 'Please select a push format.' : '';
     }
 
     get creationMethodValidationMsg() {
         if (this.isBusinessMethod) return this.businessTemplateValidationMsg;
-        return this.subtypeRequired && !this.selectedSubtype && this.usesTemplateTiles
-            ? 'Please select a master template.'
-            : '';
+        return !this.isEdit && !this.sourceTemplateId ? 'Please select a master template.' : '';
     }
 
     get hasDuplicateVariant() { return !this.isEdit && !!this.variantError; }
@@ -451,7 +434,7 @@ export default class CopyCockpitAddModal extends LightningElement {
         this.productFamilyName = s.productFamilyName || null;
         this.offerId           = s.offerId || '';
         this.sourceTemplateId  = s.sourceTemplateId || '';
-        this.selectedSubtype   = this.usesTemplateTiles ? (s.sourceTemplateId || null) : null;
+        this.selectedSubtype   = null;
         this.selectedPlaceholders = Array.isArray(s.placeholderIds) ? [...s.placeholderIds] : [];
         this._placeholdersTouched = false;
         this.nameLocked        = true;
@@ -492,10 +475,6 @@ export default class CopyCockpitAddModal extends LightningElement {
         this._onNamePartChanged();
     }
 
-    handleSourceTemplateChange(e) {
-        this.sourceTemplateId = e.detail?.value || '';
-    }
-
     handleFamilyChange(e) {
         const familyId = e.detail?.value || e.target?.value || '';
         const familyOption = (this.familyOptions || []).find(f => f.value === familyId);
@@ -530,9 +509,11 @@ export default class CopyCockpitAddModal extends LightningElement {
     }
 
     handleSelectSubtype(e) {
-        const value = e.currentTarget.dataset.value;
-        this.selectedSubtype = value;
-        if (this.usesTemplateTiles) this.sourceTemplateId = value;
+        this.selectedSubtype = e.currentTarget.dataset.value;
+    }
+
+    handleSelectMasterTemplate(e) {
+        this.sourceTemplateId = e.currentTarget.dataset.value || '';
     }
 
     handleCancel() {
@@ -647,7 +628,7 @@ export default class CopyCockpitAddModal extends LightningElement {
                 businessTemplateId: this.isBusinessMethod ? this.businessTemplateId : null,
                 messageSubtype:    this.isBusinessMethod
                     ? null
-                    : (this.usesTemplateTiles ? (selectedTemplate?.name || null) : this.selectedSubtype),
+                    : (this.hasSubtypeOptions ? this.selectedSubtype : (selectedTemplate?.name || null)),
                 action,
             },
         }));

@@ -278,6 +278,23 @@ describe('c-copy-cockpit-add-modal', () => {
             expect(tiles(el).map(t => t.dataset.value)).toEqual(['t1', 't2']);
         });
 
+        it('has no separate Source Template field on any channel and picks the master template from the tiles', async () => {
+            for (const channelType of ['Banner', 'Email', 'Push']) {
+                const el = build({ channelName: channelType, channelType });
+                const onSave = jest.fn();
+                el.addEventListener('save', onSave);
+                await flush();
+                const labels = Array.from(el.shadowRoot.querySelectorAll('lightning-combobox')).map(c => c.label);
+                expect(labels).not.toContain('Source Template');
+                expect(labels).toContain('Product Family');
+                expect(radio(el)).toBeTruthy();
+                tiles(el).find(t => t.dataset.value === 't2').click();
+                await flush();
+                expect(tiles(el).find(t => t.dataset.value === 't2').className).toContain('add-modal-tile_selected');
+                document.body.removeChild(el);
+            }
+        });
+
         it('lists the Business Templates of the channel type when From Business Template is chosen', async () => {
             const el = build({});
             await flush();
