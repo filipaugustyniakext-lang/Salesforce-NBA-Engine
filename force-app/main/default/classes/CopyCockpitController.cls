@@ -208,7 +208,7 @@ public with sharing class CopyCockpitController {
     @AuraEnabled(cacheable=true)
     public static List<Channel_Banner_Placement__c> getPlaceholders() {
         return [
-            SELECT Id, Name
+            SELECT Id, Name, Product_Family_Dict__c
             FROM Channel_Banner_Placement__c
             ORDER BY Name ASC
             LIMIT 200

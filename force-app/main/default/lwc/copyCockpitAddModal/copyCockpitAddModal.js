@@ -6,6 +6,12 @@ import getStemVariantInfo from '@salesforce/apex/CopyCockpitController.getStemVa
 import getMarketingLocales from '@salesforce/apex/CopyCockpitController.getMarketingLocales';
 import getSelectableTemplates from '@salesforce/apex/ChannelTemplateController.getSelectableTemplates';
 import getSalesforceLocales from '@salesforce/apex/SalesforceLocaleController.getSalesforceLocales';
+import {
+    placeholdersForFamily,
+    keepAvailablePlaceholders,
+    removedPlaceholderNames,
+    placeholderScopeHint
+} from 'c/copyPlaceholderRules';
 import { buildLocaleLabelMap, copyLocaleToken, localeDisplay } from 'c/salesforceLocaleUtils';
 import {
     channelPrefixForType,
@@ -45,6 +51,7 @@ export default class CopyCockpitAddModal extends LightningElement {
     @track offerId         = '';
 
     @track selectedPlaceholders = [];
+    @track removedPlaceholders = [];
 
     @track selectedSubtype = null;
     @track sourceTemplateId = '';
@@ -179,9 +186,15 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     get isBannerChannel() { return this.channelType === 'Banner'; }
 
+    /** Generic placeholders plus the ones tied to the selected product family. */
     get placeholderOptions() {
         if (!this._wiredPlaceholders.data) return [];
-        return this._wiredPlaceholders.data.map(p => ({ value: p.Id, label: p.Name }));
+        return placeholdersForFamily(this._wiredPlaceholders.data, this.productFamilyId)
+            .map(p => ({ value: p.Id, label: p.Name }));
+    }
+
+    get placeholderScopeHint() {
+        return placeholderScopeHint(this.productFamilyName, this.removedPlaceholders);
     }
 
     get placeholderMissing() {
@@ -292,6 +305,7 @@ export default class CopyCockpitAddModal extends LightningElement {
         this.productFamilyName = familyOption?.label || null;
         this.offerId           = '';
         this.offers            = [];
+        this._pruneUnavailablePlaceholders();
         if (this.productFamilyName) {
             this._loadOffers(this.productFamilyName);
         }
@@ -299,7 +313,18 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     handleOfferChange(e) { this.offerId = e.detail?.value || e.target?.value || ''; }
 
-    handlePlaceholderChange(e) { this.selectedPlaceholders = e.detail.value; }
+    handlePlaceholderChange(e) {
+        this.selectedPlaceholders = e.detail.value;
+        this.removedPlaceholders = [];
+    }
+
+    /** A different product family can make some selected placeholders unavailable; drop them and say which. */
+    _pruneUnavailablePlaceholders() {
+        const all = this._wiredPlaceholders.data || [];
+        const available = placeholdersForFamily(all, this.productFamilyId);
+        this.removedPlaceholders = removedPlaceholderNames(this.selectedPlaceholders, available, all);
+        this.selectedPlaceholders = keepAvailablePlaceholders(this.selectedPlaceholders, available);
+    }
 
     handleSelectSubtype(e) {
         const value = e.currentTarget.dataset.value;
