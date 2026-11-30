@@ -54,6 +54,7 @@ public with sharing class CopyCockpitController {
                        CreatedDate, LastModifiedDate
                 FROM CC_Message_Metadata__c
                 WHERE Channel_Type__c = :channelType
+                  AND Is_Business_Template__c = false
                 ORDER BY Name ASC, Version__c ASC NULLS LAST
                 LIMIT 2000
             ];
@@ -102,11 +103,14 @@ public with sharing class CopyCockpitController {
                        UpdatedAt__c,
                        CreatedDate, LastModifiedDate
                 FROM CC_Message_Metadata__c
-                WHERE Channel__c = :channelName
-                   OR (
-                       (Channel__c = null OR Channel__c = '')
-                       AND Channel_Type__c = :channelType
+                WHERE (
+                       Channel__c = :channelName
+                       OR (
+                           (Channel__c = null OR Channel__c = '')
+                           AND Channel_Type__c = :channelType
+                       )
                    )
+                  AND Is_Business_Template__c = false
                 ORDER BY Name ASC, Version__c ASC NULLS LAST
                 LIMIT 2000
             ];
@@ -146,9 +150,121 @@ public with sharing class CopyCockpitController {
                    CreatedDate, LastModifiedDate
             FROM CC_Message_Metadata__c
             WHERE Channel__c = :channelName
+              AND Is_Business_Template__c = false
             ORDER BY Name ASC, Version__c ASC NULLS LAST
             LIMIT 2000
         ];
+    }
+
+    /**
+     * Business Templates of one channel type (Copy Center "Business Templates" tab and the creation method picker).
+     * They are matched on the channel type only, as a template can be used for any dictionary channel of that type.
+     */
+    @AuraEnabled(cacheable=false)
+    public static List<CC_Message_Metadata__c> getBusinessTemplates(String channelType) {
+        if (String.isBlank(channelType)) {
+            return new List<CC_Message_Metadata__c>();
+        }
+        return [
+            SELECT Id, Name,
+                   Channel__c, Channel_Type__c,
+                   Status__c,
+                   Subject__c,
+                   Version__c,
+                   Language__c,
+                   Offer__c, Offer__r.Name,
+                   Product_Family__c, Product_Family__r.Name,
+                   MessageName__c,
+                   MessageVariant__c,
+                   Message_Variant__c,
+                   MessageVariantId__c,
+                   Message_Variant_Id__c,
+                   Message_Settings_JSON__c,
+                   Source_Template__c, Source_Template__r.Name,
+                   Block_Count__c,
+                   MCE_Last_Modified_By__c,
+                   LastModifiedBy__c,
+                   LastModifiedAt__c,
+                   UpdatedAt__c,
+                   CreatedDate, LastModifiedDate
+            FROM CC_Message_Metadata__c
+            WHERE Channel_Type__c = :channelType
+              AND Is_Business_Template__c = true
+            ORDER BY Name ASC
+            LIMIT 2000
+        ];
+    }
+
+    /**
+     * Saves one message variant as a Business Template: a new master row with a single variant that carries the
+     * preset (source template, product family, offer, subject, settings, placeholders and the current content).
+     * Business Templates have no lifecycle and are never pushed to MCE.
+     */
+    @AuraEnabled
+    public static Id saveAsBusinessTemplate(Id sourceId, String templateName) {
+        try {
+            if (sourceId == null) {
+                throw new AuraHandledException('Select the message variant to save as a Business Template.');
+            }
+            String name = String.isBlank(templateName) ? '' : templateName.trim();
+            if (String.isBlank(name)) {
+                throw new AuraHandledException('Business Template name is required.');
+            }
+            if (name.length() > 80) {
+                throw new AuraHandledException('Business Template name can have at most 80 characters.');
+            }
+            CC_Message_Metadata__c src = [
+                SELECT Id, Name, Is_Business_Template__c, Channel__c, Channel_Type__c, Subject__c, Body__c, Language__c,
+                       Source_Template__c, Canvas_Blocks_JSON__c, Offer__c, Product_Family__c,
+                       Message_Settings_JSON__c, Message_Type__c
+                FROM CC_Message_Metadata__c
+                WHERE Id = :sourceId
+                LIMIT 1
+            ];
+            if (CcBusinessTemplate.isBusinessTemplate(src)) {
+                throw new AuraHandledException('A Business Template cannot be saved as another Business Template.');
+            }
+            if (![
+                SELECT Id FROM CC_Message_Metadata__c
+                WHERE Is_Business_Template__c = true
+                  AND Channel_Type__c = :src.Channel_Type__c
+                  AND (Name = :name OR MessageName__c = :name)
+                LIMIT 1
+            ].isEmpty()) {
+                throw new AuraHandledException('A Business Template named "' + name + '" already exists for this channel.');
+            }
+
+            CC_Message_Metadata__c template = new CC_Message_Metadata__c(
+                Is_Business_Template__c = true,
+                Name = name,
+                MessageName__c = name,
+                Version__c = 1,
+                MessageVariant__c = 1,
+                Message_Variant__c = '1',
+                Status__c = 'Draft',
+                Channel__c = src.Channel__c,
+                Channel_Type__c = src.Channel_Type__c,
+                Message_Type__c = src.Message_Type__c,
+                Language__c = src.Language__c,
+                Subject__c = src.Subject__c,
+                Body__c = src.Body__c,
+                Source_Template__c = src.Source_Template__c,
+                Offer__c = src.Offer__c,
+                Product_Family__c = src.Product_Family__c,
+                Message_Settings_JSON__c = src.Message_Settings_JSON__c,
+                Canvas_Blocks_JSON__c = src.Canvas_Blocks_JSON__c
+            );
+            String variantGuid = generateMessageVariantGuid();
+            template.MessageVariantId__c = variantGuid;
+            template.Message_Variant_Id__c = variantGuid;
+            CopyCockpitModificationService.insertMetadata(template);
+            CcMessageLifecycleService.copyCurrentContent(src.Id, template.Id);
+            return template.Id;
+        } catch (AuraHandledException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new AuraHandledException('Save as Business Template failed: ' + e.getMessage());
+        }
     }
 
     /** Number of activated versions (CC_Message_History__c snapshots) per message variant Id. */
@@ -529,7 +645,7 @@ public with sharing class CopyCockpitController {
     @AuraEnabled(cacheable=false)
     public static CC_Message_Metadata__c getMessageById(Id recordId) {
         return [
-            SELECT Id, Name,
+            SELECT Id, Name, Is_Business_Template__c,
                    Channel__c, Channel_Type__c,
                    Status__c,
                    Subject__c, Body__c,
@@ -612,10 +728,20 @@ public with sharing class CopyCockpitController {
             if (data.get('messageSubtype') != null) {
                 rec.Subject__c = (String) data.get('messageSubtype');
             }
+            CC_Message_Metadata__c preset = null;
+            if (data.get('businessTemplateId') != null && String.isNotBlank(String.valueOf(data.get('businessTemplateId')))) {
+                preset = loadBusinessTemplate(Id.valueOf(String.valueOf(data.get('businessTemplateId'))), channelType);
+                if (rec.Source_Template__c == null) rec.Source_Template__c = preset.Source_Template__c;
+                if (rec.Offer__c == null) rec.Offer__c = preset.Offer__c;
+                if (rec.Product_Family__c == null) rec.Product_Family__c = preset.Product_Family__c;
+                if (String.isBlank(rec.Subject__c)) rec.Subject__c = preset.Subject__c;
+                rec.Body__c = preset.Body__c;
+                rec.Message_Settings_JSON__c = preset.Message_Settings_JSON__c;
+            }
             if (data.get('placeholders') instanceof List<Object>) {
                 List<Object> chosenPlaceholders = (List<Object>) data.get('placeholders');
                 if (!chosenPlaceholders.isEmpty()) {
-                    rec.Message_Settings_JSON__c = withPlaceholderIds(null, chosenPlaceholders);
+                    rec.Message_Settings_JSON__c = withPlaceholderIds(rec.Message_Settings_JSON__c, chosenPlaceholders);
                 }
             }
             String nameStem = (String) data.get('nameStem');
@@ -626,12 +752,43 @@ public with sharing class CopyCockpitController {
             rec.MessageVariantId__c = variantGuid;
             rec.Message_Variant_Id__c = variantGuid;
             CopyCockpitModificationService.insertMetadata(rec);
+            if (preset != null) {
+                applyBusinessTemplateContent(preset, rec);
+            }
             return rec.Id;
         } catch (AuraHandledException e) {
             throw e;
         } catch (Exception e) {
             throw new AuraHandledException('Create failed: ' + e.getMessage());
         }
+    }
+
+    private static CC_Message_Metadata__c loadBusinessTemplate(Id templateId, String channelType) {
+        List<CC_Message_Metadata__c> rows = [
+            SELECT Id, Is_Business_Template__c, Channel_Type__c, Subject__c, Body__c, Source_Template__c, Offer__c,
+                   Product_Family__c, Message_Settings_JSON__c
+            FROM CC_Message_Metadata__c
+            WHERE Id = :templateId
+            LIMIT 1
+        ];
+        if (rows.isEmpty() || !CcBusinessTemplate.isBusinessTemplate(rows[0])) {
+            throw new AuraHandledException('The selected Business Template was not found.');
+        }
+        if (String.isNotBlank(channelType) && rows[0].Channel_Type__c != channelType) {
+            throw new AuraHandledException('The selected Business Template belongs to another channel type.');
+        }
+        return rows[0];
+    }
+
+    /** Copies the template content into the new message and keeps the settings chosen for the new message. */
+    private static void applyBusinessTemplateContent(CC_Message_Metadata__c preset, CC_Message_Metadata__c created) {
+        CcMessageLifecycleService.copyCurrentContent(preset.Id, created.Id);
+        CC_Message_Metadata__c keep = new CC_Message_Metadata__c(
+            Id = created.Id,
+            Message_Settings_JSON__c = created.Message_Settings_JSON__c,
+            Source_Template__c = created.Source_Template__c
+        );
+        CopyCockpitModificationService.updateMetadata(keep);
     }
 
     @AuraEnabled
@@ -835,7 +992,7 @@ public with sharing class CopyCockpitController {
 
         List<CC_Message_Metadata__c> rows = [
             SELECT Id, MessageVariantId__c, Message_Variant_Id__c,
-                   MessageName__c, MessageVariant__c, Version__c
+                   MessageName__c, MessageVariant__c, Version__c, Is_Business_Template__c
             FROM CC_Message_Metadata__c
             WHERE Id IN :idSet
         ];
@@ -844,7 +1001,12 @@ public with sharing class CopyCockpitController {
         }
 
         List<String> mceVariantIds = new List<String>();
+        List<CC_Message_Metadata__c> messageRows = new List<CC_Message_Metadata__c>();
         for (CC_Message_Metadata__c row : rows) {
+            if (CcBusinessTemplate.isBusinessTemplate(row)) {
+                continue;
+            }
+            messageRows.add(row);
             String variantKey = resolveExternalVariantId(row);
             if (String.isNotBlank(variantKey)) {
                 mceVariantIds.add(variantKey);
@@ -854,7 +1016,7 @@ public with sharing class CopyCockpitController {
         CcMessageLifecycleService.assertDeletable(idSet);
         try {
             CcMessageLifecycleService.deleteRelatedRecords(idSet);
-            deleteBlocksForMetadataRows(rows);
+            deleteBlocksForMetadataRows(messageRows);
             delete rows;
         } catch (DmlException e) {
             throw new AuraHandledException('Delete failed: ' + e.getDmlMessage(0));
@@ -1139,6 +1301,7 @@ public with sharing class CopyCockpitController {
                    MessageVariantId__c, Message_Variant_Id__c
             FROM CC_Message_Metadata__c
             WHERE Channel_Type__c = :channelType
+              AND Is_Business_Template__c = false
               AND (
                   MessageName__c = :stem
                   OR Name = :stem

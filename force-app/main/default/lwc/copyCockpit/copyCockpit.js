@@ -16,6 +16,8 @@ import cloneMessage from '@salesforce/apex/CopyCockpitController.cloneMessage';
 import updateMessageMaster from '@salesforce/apex/CopyCockpitController.updateMessageMaster';
 import saveMasterRowSettings from '@salesforce/apex/CopyCockpitController.saveMasterRowSettings';
 import getMessagePlaceholderIds from '@salesforce/apex/CopyCockpitController.getMessagePlaceholderIds';
+import getBusinessTemplates from '@salesforce/apex/CopyCockpitController.getBusinessTemplates';
+import saveAsBusinessTemplate from '@salesforce/apex/CopyCockpitController.saveAsBusinessTemplate';
 import updateMessageSourceTemplates from '@salesforce/apex/CopyCockpitController.updateMessageSourceTemplates';
 import saveVariantDisplayWeight from '@salesforce/apex/CopyCockpitController.saveVariantDisplayWeight';
 import getSelectableTemplates from '@salesforce/apex/ChannelTemplateController.getSelectableTemplates';
@@ -319,12 +321,22 @@ function buildScheduleBadge(record) {
     };
 }
 
-function buildVariantQuickActions(v, isSyncingMCE = false) {
+function buildVariantQuickActions(v, isSyncingMCE = false, isTemplate = false) {
     const isPublished = (v.Status__c || '').toLowerCase() === 'live';
-    const items = [
+    const items = isTemplate ? [
+        { key: 'edit', title: 'Edit', icon: 'utility:edit' },
+        {
+            key: 'delete',
+            title: 'Delete',
+            icon: 'utility:delete',
+            isDestructive: true,
+            prefixDivider: true,
+        },
+    ] : [
         { key: 'edit', title: 'Edit', icon: 'utility:edit' },
         { key: 'clone', title: 'Clone as new Variant', icon: 'utility:copy' },
         { key: 'clone-message', title: 'Clone as new Message', icon: 'utility:copy' },
+        { key: 'save-as-template', title: 'Save as Business Template', icon: 'utility:template' },
         {
             key: 'template',
             title: 'Change Source Template',
@@ -380,7 +392,8 @@ function buildGroups(
     editingWeightId,
     isSyncingMCE = false,
     syncingVariantIds = null,
-    activeVariantMenu = null
+    activeVariantMenu = null,
+    isTemplate = false
 ) {
     const map = new Map();
     for (const r of records) {
@@ -438,7 +451,7 @@ function buildGroups(
                     Id: v.Id,
                     Status__c: v.Status__c,
                     canSyncFromMCE: !!mceVariantKey,
-                }, isSyncingMCE),
+                }, isSyncingMCE, isTemplate),
                 versionCount:       versionCounts?.[v.Id] || null,
                 lastModifiedFmt:    fmtDateTime(v.MCE_Updated_At__c || v.LastModifiedDate),
                 lastModifiedBy:     modBy,
@@ -507,6 +520,9 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
     @track _allExpanded = false;
     @track _selectedIds = new Set();
     @track _versionCounts = {};
+
+    @track _activeTab = 'messages';
+    @track _saveTemplateModal = null;
 
     @track isAddModalOpen = false;
     @track _addChannelName = '';
@@ -725,7 +741,88 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             this.isSyncingMCE,
             this._syncingVariantIds,
             this._activeVariantMenu,
+            this.isTemplatesTab,
         );
+    }
+
+    // ── tabs: Messages | Business Templates ───────────────────────────────
+
+    get isTemplatesTab() { return this._activeTab === 'templates'; }
+    get isMessagesTab() { return !this.isTemplatesTab; }
+    get messagesTabClass() {
+        return `slds-tabs_default__item${this.isMessagesTab ? ' slds-is-active' : ''}`;
+    }
+    get templatesTabClass() {
+        return `slds-tabs_default__item${this.isTemplatesTab ? ' slds-is-active' : ''}`;
+    }
+    get messagesTabSelected() { return this.isMessagesTab ? 'true' : 'false'; }
+    get templatesTabSelected() { return this.isTemplatesTab ? 'true' : 'false'; }
+    get nameColumnLabel() { return this.isTemplatesTab ? 'Business Template' : 'Message / Variant'; }
+    get listEmptyTitle() { return this.isTemplatesTab ? 'No Business Templates yet' : 'No messages yet'; }
+
+    handleSelectTab(e) {
+        const tab = e.currentTarget.dataset.tab;
+        if (!tab || tab === this._activeTab) return;
+        this._activeTab = tab;
+        this._searchTerm = '';
+        this._statusFilter = 'All';
+        this._expandedGroups = new Set();
+        this._allExpanded = false;
+        this._selectedIds = new Set();
+        this._cancelWeightEdit();
+        this._reloadActiveChannelMessages();
+    }
+
+    // ── save as Business Template ─────────────────────────────────────────
+
+    get isSaveTemplateOpen() { return !!this._saveTemplateModal; }
+    get saveTemplateName() { return this._saveTemplateModal?.name || ''; }
+    get saveTemplateError() { return this._saveTemplateModal?.error || ''; }
+    get saveTemplateSaving() { return !!this._saveTemplateModal?.isSaving; }
+    get saveTemplateSource() { return this._saveTemplateModal?.sourceName || ''; }
+    get saveTemplateDisabled() {
+        return this.saveTemplateSaving || !(this.saveTemplateName || '').trim();
+    }
+
+    _openSaveTemplateModal(recordId) {
+        const row = this._messageRecordById(recordId);
+        if (!row) return;
+        const stem = masterGroupKey(row);
+        this._saveTemplateModal = {
+            sourceId: recordId,
+            sourceName: row.Name,
+            name: `${stem}_Template`.substring(0, 80),
+            error: '',
+            isSaving: false,
+        };
+    }
+
+    handleSaveTemplateNameChange(e) {
+        this._saveTemplateModal = { ...this._saveTemplateModal, name: e.target.value, error: '' };
+    }
+
+    handleSaveTemplateCancel() {
+        if (this.saveTemplateSaving) return;
+        this._saveTemplateModal = null;
+    }
+
+    handleSaveTemplateConfirm() {
+        const modal = this._saveTemplateModal;
+        const name = (modal?.name || '').trim();
+        if (!modal || modal.isSaving || !name) return;
+        this._saveTemplateModal = { ...modal, isSaving: true, error: '' };
+        saveAsBusinessTemplate({ sourceId: modal.sourceId, templateName: name })
+            .then(() => {
+                this._saveTemplateModal = null;
+                this._showToast('Business Template', `"${name}" was saved under the Business Templates tab.`, 'success');
+            })
+            .catch(err => {
+                this._saveTemplateModal = {
+                    ...this._saveTemplateModal,
+                    isSaving: false,
+                    error: err?.body?.message || 'Saving the Business Template failed.',
+                };
+            });
     }
 
     _variantIdFromMenu(menuElement) {
@@ -881,10 +978,11 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
     get messageGroupCountLabel() {
         const total = this.allGroups.length;
         const shown = this.filteredGroups.length;
+        const noun = this.isTemplatesTab ? 'template' : 'message';
         if (this._searchTerm || this._statusFilter !== 'All') {
-            return `${shown} of ${total} message${total !== 1 ? 's' : ''}`;
+            return `${shown} of ${total} ${noun}${total !== 1 ? 's' : ''}`;
         }
-        return `${total} message${total !== 1 ? 's' : ''}`;
+        return `${total} ${noun}${total !== 1 ? 's' : ''}`;
     }
 
     get cloneProposedName() {
@@ -1704,6 +1802,9 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
                 this.isCloneModalOpen = true;
                 break;
             }
+            case 'save-as-template':
+                this._openSaveTemplateModal(recordId);
+                break;
             case 'clone-message': {
                 const row = this._messageRecordById(recordId);
                 if (!row) return;
@@ -2154,7 +2255,12 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             return;
         }
         this.isMasterDeleteSaving = true;
-        deleteMasterMessageGroup({ masterStem: stem, channelType })
+        const deleteGroup = this.isTemplatesTab
+            ? deleteMessageVariants({
+                metadataIds: this._messages.filter(m => recordBelongsToMasterGroup(m, stem)).map(m => m.Id),
+            })
+            : deleteMasterMessageGroup({ masterStem: stem, channelType });
+        deleteGroup
             .then(count => {
                 this._messages = this._messages.filter(m => !recordBelongsToMasterGroup(m, stem));
                 this._selectedIds = new Set(
@@ -2594,7 +2700,10 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         this._messages = [];
         this._selectedIds = new Set();
         this._versionCounts = {};
-        getMessagesForDictionaryChannel({ channelName, channelType })
+        const request = this.isTemplatesTab
+            ? getBusinessTemplates({ channelType })
+            : getMessagesForDictionaryChannel({ channelName, channelType });
+        request
             .then(data => {
                 this._messages = data || [];
                 const ids = this._messages.map(m => m.Id);

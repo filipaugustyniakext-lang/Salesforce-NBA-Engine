@@ -132,13 +132,18 @@
                         <span class="slds-badge slds-badge_lightest toolbar-template-badge" title={sourceTemplateName}>{sourceTemplateName}</span>
 
                         <!-- Status select — styled as a clickable badge (same pattern as Offers Manager) -->
-                        <div class="toolbar-status-wrapper">
-                            <select class={toolbarStatusSelectClass} onchange={handleStatusChange} title="Change status">
-                                <template for:each={statusOptions} for:item="opt">
-                                    <option key={opt.value} value={opt.value} selected={opt.selected}>{opt.label}</option>
-                                </template>
-                            </select>
-                        </div>
+                        <template lwc:if={hasLifecycle}>
+                            <div class="toolbar-status-wrapper">
+                                <select class={toolbarStatusSelectClass} onchange={handleStatusChange} title="Change status">
+                                    <template for:each={statusOptions} for:item="opt">
+                                        <option key={opt.value} value={opt.value} selected={opt.selected}>{opt.label}</option>
+                                    </template>
+                                </select>
+                            </div>
+                        </template>
+                        <template lwc:else>
+                            <span class="slds-badge slds-badge_lightest toolbar-template-badge">Business Template</span>
+                        </template>
 
                         <!-- Last modified timestamp -->
                         <span class="toolbar-timestamp">
@@ -155,18 +160,22 @@
                                 <lightning-icon icon-name="utility:save" size="x-small" class="slds-button__icon slds-button__icon_left"></lightning-icon>
                                 {saveButtonLabel}
                             </button>
-                            <button class="slds-button slds-button_neutral toolbar-action-btn" type="button" onclick={handleToolbarSchedule} title="Schedule">
-                                <lightning-icon icon-name="utility:date_time" size="x-small" class="slds-button__icon slds-button__icon_left"></lightning-icon>
-                                Schedule
-                            </button>
+                            <template lwc:if={hasLifecycle}>
+                                <button class="slds-button slds-button_neutral toolbar-action-btn" type="button" onclick={handleToolbarSchedule} title="Schedule">
+                                    <lightning-icon icon-name="utility:date_time" size="x-small" class="slds-button__icon slds-button__icon_left"></lightning-icon>
+                                    Schedule
+                                </button>
+                            </template>
                             <button class="slds-button slds-button_neutral toolbar-action-btn" type="button" onclick={handleToolbarVersions} title="Browse version history">
                                 <lightning-icon icon-name="utility:layers" size="x-small" class="slds-button__icon slds-button__icon_left"></lightning-icon>
                                 Review Versions
                             </button>
-                            <button class={activateButtonClass} type="button" onclick={handleToolbarActivate} title={activateButtonLabel}>
-                                <lightning-icon icon-name="utility:success" size="x-small" variant={activateIconVariant} class="slds-button__icon slds-button__icon_left"></lightning-icon>
-                                {activateButtonLabel}
-                            </button>
+                            <template lwc:if={hasLifecycle}>
+                                <button class={activateButtonClass} type="button" onclick={handleToolbarActivate} title={activateButtonLabel}>
+                                    <lightning-icon icon-name="utility:success" size="x-small" variant={activateIconVariant} class="slds-button__icon slds-button__icon_left"></lightning-icon>
+                                    {activateButtonLabel}
+                                </button>
+                            </template>
                         </div>
 
                         <!-- Divider before delete -->

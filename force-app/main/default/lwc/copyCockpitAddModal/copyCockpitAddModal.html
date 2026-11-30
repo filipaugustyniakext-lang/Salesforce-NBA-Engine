@@ -223,7 +223,97 @@
                     ></lightning-dual-listbox>
                 </template>
 
-                <!-- ── Section: Per-channel subtype tiles ─────────────────── -->
+                <!-- ── Section: Creation method ───────────────────────────── -->
+                <template lwc:if={showCreationMethod}>
+                    <div class="add-modal-section-divider"></div>
+                    <div class="add-modal-section-header">
+                        <h3 class="add-modal-section-title">
+                            Creation Method
+                            <template lwc:if={requiredMark}><abbr class="slds-required" title="required">*</abbr></template>
+                        </h3>
+                        <template lwc:if={creationMethodValidationMsg}>
+                            <span class="add-modal-subtype-required">{creationMethodValidationMsg}</span>
+                        </template>
+                    </div>
+                    <template lwc:if={showMethodChoice}>
+                        <lightning-radio-group
+                            name="creationMethod"
+                            label="Creation Method"
+                            variant="label-hidden"
+                            type="radio"
+                            options={creationMethodOptions}
+                            value={creationMethod}
+                            class="add-modal-creation-method"
+                            onchange={handleCreationMethodChange}
+                        ></lightning-radio-group>
+                    </template>
+                    <template lwc:if={isBusinessMethod}>
+                        <template lwc:if={_businessTemplatesLoading}>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">Loading Business Templates…</p>
+                        </template>
+                        <template lwc:if={showNoBusinessTemplates}>
+                            <p class="slds-text-color_error slds-text-body_small slds-m-bottom_x-small">
+                                No Business Templates are saved for this channel yet. Use "Save as Business Template" on a message variant.
+                            </p>
+                        </template>
+                        <div class="add-modal-tiles">
+                            <template for:each={businessTemplateTiles} for:item="tile">
+                                <div
+                                    key={tile.value}
+                                    class={tile.tileClass}
+                                    data-value={tile.value}
+                                    onclick={handleSelectBusinessTemplate}
+                                    role="button"
+                                    tabindex="0"
+                                >
+                                    <div class="add-modal-tile__icon">
+                                        <lightning-icon icon-name={tile.icon} size="medium"></lightning-icon>
+                                    </div>
+                                    <div class="add-modal-tile__body">
+                                        <span class="add-modal-tile__label">{tile.label}</span>
+                                        <template lwc:if={tile.description}>
+                                            <span class="add-modal-tile__desc">{tile.description}</span>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    <template lwc:elseif={showMasterTemplateTiles}>
+                        <template lwc:if={showMissingTemplateTiles}>
+                            <p class="slds-text-color_error slds-text-body_small slds-m-bottom_x-small">
+                                No active validated template is available for this channel.
+                            </p>
+                        </template>
+                        <template lwc:if={templatesLoading}>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">Loading templates…</p>
+                        </template>
+                        <div class="add-modal-tiles">
+                            <template for:each={subtypeTiles} for:item="tile">
+                                <div
+                                    key={tile.value}
+                                    class={tile.tileClass}
+                                    data-value={tile.value}
+                                    onclick={handleSelectSubtype}
+                                    role="button"
+                                    tabindex="0"
+                                >
+                                    <div class="add-modal-tile__icon">
+                                        <lightning-icon icon-name={tile.icon} size="medium"></lightning-icon>
+                                    </div>
+                                    <div class="add-modal-tile__body">
+                                        <span class="add-modal-tile__label">{tile.label}</span>
+                                        <template lwc:if={tile.description}>
+                                            <span class="add-modal-tile__desc">{tile.description}</span>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </template>
+
+                <!-- ── Section: Push format ───────────────────────────────── -->
                 <template lwc:if={showMessageTypeSection}>
                     <div class="add-modal-section-divider"></div>
                     <div class="add-modal-section-header">
@@ -235,16 +325,6 @@
                             <span class="add-modal-subtype-required">{subtypeValidationMsg}</span>
                         </template>
                     </div>
-                    <template lwc:if={showMissingTemplateTiles}>
-                        <p class="slds-text-color_error slds-text-body_small slds-m-bottom_x-small">
-                            No active validated template is available for this channel.
-                        </p>
-                    </template>
-                    <template lwc:if={templatesLoading}>
-                        <template lwc:if={usesTemplateTiles}>
-                            <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">Loading templates…</p>
-                        </template>
-                    </template>
                     <div class="add-modal-tiles">
                         <template for:each={subtypeTiles} for:item="tile">
                             <div

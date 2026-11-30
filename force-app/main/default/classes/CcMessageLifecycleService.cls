@@ -112,6 +112,9 @@ public with sharing class CcMessageLifecycleService {
         String target = normalizeStatus(targetStatus);
         assertTransition(message.Status__c, target);
         if (target == normalizeStatus(message.Status__c)) return;
+        if (CcBusinessTemplate.filterBusinessTemplateIds(new Set<Id>{ messageId }).contains(messageId)) {
+            throw error('Business Templates have no status and cannot be activated.');
+        }
         if (target == READY || target == LIVE) {
             CcTemplateValidator.Result validation = CcMessageContentService.validateVersion(message.Id, message.CurrentMessageVariantVersionId__c);
             if (!validation.valid) {
@@ -563,7 +566,8 @@ public with sharing class CcMessageLifecycleService {
         if (messageIds == null || messageIds.isEmpty()) return;
         Map<Id, CC_Message_Metadata__c> messages = new Map<Id, CC_Message_Metadata__c>([
             SELECT Id, MessageVariantId__c, Message_Variant_Id__c, CurrentMessageVariantVersionId__c
-            FROM CC_Message_Metadata__c WHERE Id IN :messageIds
+            FROM CC_Message_Metadata__c
+            WHERE Id IN :messageIds AND Is_Business_Template__c = false
         ]);
         Set<String> variantIds = new Set<String>();
         Set<String> versionIds = new Set<String>();
