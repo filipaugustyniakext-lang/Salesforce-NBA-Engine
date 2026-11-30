@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>68.0</apiVersion>
+    <areMetricsLoggedToDataCloud>true</areMetricsLoggedToDataCloud>
+    <dataSpace>default</dataSpace>
+    <environments>Default</environments>
+    <interviewLabel>D360 Training - DataGraphDemo {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>D360 Training - DataGraphDemo</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>CanvasMode</name>
+        <value>
+            <stringValue>AUTO_LAYOUT_CANVAS</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>OriginBuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <start>
+        <locationX>0</locationX>
+        <locationY>0</locationY>
+        <dataGraph>PubSub_RT_Streaming_Events</dataGraph>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>EventName__c</field>
+            <operator>EqualTo</operator>
+            <value>
+                <stringValue>ATM Bounce</stringValue>
+            </value>
+        </filters>
+        <object>PubSub_RT_Streaming_Events_DMO__dlm</object>
+        <triggerType>DataGraphDataChange</triggerType>
+        <triggeringDataGraph>PubSub_RT_Streaming_Events</triggeringDataGraph>
+        <triggeringDataModelObjectPath>$Record.IndividualIdentityLink__dlm.ssot__Individual__dlm.PubSub_RT_Streaming_Events_DMO__dlm</triggeringDataModelObjectPath>
+    </start>
+    <status>Draft</status>
+</Flow>

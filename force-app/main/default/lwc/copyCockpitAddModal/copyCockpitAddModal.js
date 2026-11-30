@@ -5,6 +5,14 @@ import getPlaceholders from '@salesforce/apex/CopyCockpitController.getPlacehold
 import getStemVariantInfo from '@salesforce/apex/CopyCockpitController.getStemVariantInfo';
 import getMarketingLocales from '@salesforce/apex/CopyCockpitController.getMarketingLocales';
 import getSelectableTemplates from '@salesforce/apex/ChannelTemplateController.getSelectableTemplates';
+import getSalesforceLocales from '@salesforce/apex/SalesforceLocaleController.getSalesforceLocales';
+import {
+    placeholdersForFamily,
+    keepAvailablePlaceholders,
+    removedPlaceholderNames,
+    placeholderScopeHint
+} from 'c/copyPlaceholderRules';
+import { buildLocaleLabelMap, copyLocaleToken, localeDisplay } from 'c/salesforceLocaleUtils';
 import {
     channelPrefixForType,
     composeFullNameFromLocale,
@@ -43,6 +51,7 @@ export default class CopyCockpitAddModal extends LightningElement {
     @track offerId         = '';
 
     @track selectedPlaceholders = [];
+    @track removedPlaceholders = [];
 
     @track selectedSubtype = null;
     @track sourceTemplateId = '';
@@ -62,6 +71,14 @@ export default class CopyCockpitAddModal extends LightningElement {
     _wiredPlaceholders;
 
     _wiredLocales;
+    _localeLabels = new Map();
+
+    @wire(getSalesforceLocales)
+    wiredSalesforceLocales({ data }) {
+        if (data) {
+            this._localeLabels = buildLocaleLabelMap(data);
+        }
+    }
 
     @wire(getMarketingLocales)
     wiredLocales(result) {
@@ -69,8 +86,8 @@ export default class CopyCockpitAddModal extends LightningElement {
         if (result.data && !this.localeToken && !this.isExistingMaster) {
             const preferred = result.data.find(row => row.Is_Default__c === true);
             if (preferred) {
-                this.localeToken = preferred.Name;
-                const parsed = parseLocale(preferred.Name);
+                this.localeToken = copyLocaleToken(preferred.Name);
+                const parsed = parseLocale(this.localeToken);
                 if (parsed.language) {
                     this.language = parsed.language;
                 }
@@ -107,11 +124,9 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     get localeOptions() {
         return (this._wiredLocales?.data || []).map(row => {
-            const base = row.Topic_Description__c
-                ? `${row.Name} — ${row.Topic_Description__c}`
-                : row.Name;
+            const base = localeDisplay(row.Name, this._localeLabels);
             return {
-                value: row.Name,
+                value: copyLocaleToken(row.Name),
                 label: row.Is_Default__c ? `${base} (default)` : base
             };
         });
@@ -171,9 +186,15 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     get isBannerChannel() { return this.channelType === 'Banner'; }
 
+    /** Generic placeholders plus the ones tied to the selected product family. */
     get placeholderOptions() {
         if (!this._wiredPlaceholders.data) return [];
-        return this._wiredPlaceholders.data.map(p => ({ value: p.Id, label: p.Name }));
+        return placeholdersForFamily(this._wiredPlaceholders.data, this.productFamilyId)
+            .map(p => ({ value: p.Id, label: p.Name }));
+    }
+
+    get placeholderScopeHint() {
+        return placeholderScopeHint(this.productFamilyName, this.removedPlaceholders);
     }
 
     get placeholderMissing() {
@@ -284,6 +305,7 @@ export default class CopyCockpitAddModal extends LightningElement {
         this.productFamilyName = familyOption?.label || null;
         this.offerId           = '';
         this.offers            = [];
+        this._pruneUnavailablePlaceholders();
         if (this.productFamilyName) {
             this._loadOffers(this.productFamilyName);
         }
@@ -291,7 +313,18 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     handleOfferChange(e) { this.offerId = e.detail?.value || e.target?.value || ''; }
 
-    handlePlaceholderChange(e) { this.selectedPlaceholders = e.detail.value; }
+    handlePlaceholderChange(e) {
+        this.selectedPlaceholders = e.detail.value;
+        this.removedPlaceholders = [];
+    }
+
+    /** A different product family can make some selected placeholders unavailable; drop them and say which. */
+    _pruneUnavailablePlaceholders() {
+        const all = this._wiredPlaceholders.data || [];
+        const available = placeholdersForFamily(all, this.productFamilyId);
+        this.removedPlaceholders = removedPlaceholderNames(this.selectedPlaceholders, available, all);
+        this.selectedPlaceholders = keepAvailablePlaceholders(this.selectedPlaceholders, available);
+    }
 
     handleSelectSubtype(e) {
         const value = e.currentTarget.dataset.value;

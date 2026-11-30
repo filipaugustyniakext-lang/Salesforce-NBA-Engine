@@ -35,7 +35,9 @@ public with sharing class OfferAttributeController {
         // To revert: remove these three fields and their assignments below.
         @AuraEnabled public String valueSource;        // Value_Source__c: Operator Defined / Autopopulate / Apriori
         @AuraEnabled public String description;         // Attribute_Description__c
-        @AuraEnabled public String defaultValue;        // Default_Value__c (used to seed Apriori attributes)
+        @AuraEnabled public String defaultValue;        // Default_Value__c (legacy; offers never use pre-defined values)
+        @AuraEnabled public Boolean impactsAttractiveness = false; // rule counts toward the attractiveness score
+        @AuraEnabled public Decimal attractivenessWeight;          // 0-1 share of the score
     }
 
     /**
@@ -86,6 +88,8 @@ public with sharing class OfferAttributeController {
         // Apriori-seed features cannot blank the whole wizard for users lacking FLS on these config
         // fields. To revert: remove these fields here and the v.* assignments below.
         Map<Id, Marketing_Dictionary__c> configById = new Map<Id, Marketing_Dictionary__c>();
+        // Weighted attributes: read in the same non-FLS way so a missing field permission cannot blank the wizard.
+        Map<Id, Offer_Attribute_Rule__c> weightByRuleId = new Map<Id, Offer_Attribute_Rule__c>();
         // RANGE: a Range reference is two linked Offer_Reference_Value__c records sharing a
         // Range_Key__c; the rule's Reference_Value__c points to the Min record. Resolve both
         // bounds here in a SEPARATE non-FLS query — Range_Key__c/Range_Bound__c are new admin
@@ -114,6 +118,13 @@ public with sharing class OfferAttributeController {
             ]) {
                 picklistValuesById.put(pv.Id, pv.Picklist_Values__c);
                 configById.put(pv.Id, pv);
+            }
+            for (Offer_Attribute_Rule__c wr : [
+                SELECT Id, Impacts_Attractiveness__c, Attractiveness_Weight__c
+                FROM Offer_Attribute_Rule__c
+                WHERE Offer_Attribute__c IN :attrIds AND Product_Family__r.Name = :familyName
+            ]) {
+                weightByRuleId.put(wr.Id, wr);
             }
             if (!rangeRefIds.isEmpty()) {
                 // Min records → their shared Range_Key__c.
@@ -169,7 +180,13 @@ public with sharing class OfferAttributeController {
                 v.description = cfg.Attribute_Description__c;
                 v.defaultValue = cfg.Default_Value__c;
             }
-            v.isRequired = rule.Is_Required__c == true;
+            Offer_Attribute_Rule__c weighted = weightByRuleId.get(rule.Id);
+            if (weighted != null && weighted.Impacts_Attractiveness__c == true) {
+                v.impactsAttractiveness = true;
+                v.attractivenessWeight = weighted.Attractiveness_Weight__c;
+            }
+            // A weighted attribute is always required.
+            v.isRequired = rule.Is_Required__c == true || v.impactsAttractiveness;
             v.isVisible = true;
             v.displayOrder = rule.Display_Order__c != null ? rule.Display_Order__c : attr.Display_Order__c;
 
@@ -235,6 +252,86 @@ public with sharing class OfferAttributeController {
             views.add(view);
         }
         return views;
+    }
+
+    /**
+     * Removes an attribute from one product family (deletes that family's rule). The attribute stays
+     * in the dictionary and in every other family. Refused when removing it would change live offers
+     * or break another attribute's calculation, with a message saying what to do first.
+     */
+    @AuraEnabled
+    public static void removeFromFamily(Id ruleId) {
+        List<Offer_Attribute_Rule__c> found = [
+            SELECT Id, Impacts_Attractiveness__c, Product_Family__c, Product_Family__r.Name,
+                   Offer_Attribute__r.Name, Offer_Attribute__r.Parameter_API_Name__c
+            FROM Offer_Attribute_Rule__c WHERE Id = :ruleId LIMIT 1
+        ];
+        if (found.isEmpty()) return; // already removed
+        Offer_Attribute_Rule__c rule = found[0];
+        String attrName = rule.Offer_Attribute__r.Name;
+        String familyName = rule.Product_Family__r.Name;
+
+        // 1. Another attribute in this family uses this one as a calculation input.
+        String api = rule.Offer_Attribute__r.Parameter_API_Name__c;
+        if (String.isNotBlank(api)) {
+            for (Offer_Attribute_Rule__c other : [
+                SELECT Offer_Attribute__r.Name, Calculation_Inputs__c FROM Offer_Attribute_Rule__c
+                WHERE Product_Family__c = :rule.Product_Family__c AND Id != :rule.Id
+            ]) {
+                if (usesAttributeAsInput(other.Calculation_Inputs__c, api)) {
+                    refuse('Cannot remove "' + attrName + '" from ' + familyName + ': the calculation for "'
+                        + other.Offer_Attribute__r.Name + '" uses it as an input. Change that calculation first.');
+                }
+            }
+        }
+
+        // 2. A weighted attribute shapes the score of live offers of this family.
+        if (rule.Impacts_Attractiveness__c == true) {
+            Set<String> liveOffers = new Set<String>();
+            for (Offer_Version__c v : [
+                SELECT Offer_Lookup__r.Name FROM Offer_Version__c
+                WHERE Product_Family_Name__c = :familyName AND Version_Status__c IN ('Active', 'Scheduled')
+                LIMIT 200
+            ]) {
+                liveOffers.add(v.Offer_Lookup__r.Name);
+            }
+            if (!liveOffers.isEmpty()) {
+                List<String> names = new List<String>(liveOffers);
+                names.sort();
+                String shown = String.join(names.size() > 5 ? new List<String>{ names[0], names[1], names[2], names[3], names[4] } : names, ', ')
+                    + (names.size() > 5 ? ' and ' + (names.size() - 5) + ' more' : '');
+                refuse('Cannot remove "' + attrName + '" from ' + familyName + ': it counts toward the attractiveness score of live offers ('
+                    + shown + '). Deactivate those offers first.');
+            }
+        }
+
+        try {
+            delete rule;
+        } catch (DmlException e) {
+            refuse('Failed to remove "' + attrName + '" from ' + familyName + ': ' + e.getDmlMessage(0));
+        }
+    }
+
+    private static Boolean usesAttributeAsInput(String inputsJson, String fieldApi) {
+        if (String.isBlank(inputsJson)) return false;
+        try {
+            Map<String, Object> inputs = (Map<String, Object>) JSON.deserializeUntyped(inputsJson);
+            for (Object o : inputs.values()) {
+                if (o instanceof Map<String, Object>) {
+                    Map<String, Object> binding = (Map<String, Object>) o;
+                    if (binding.get('source') == 'attribute' && binding.get('field') == fieldApi) return true;
+                }
+            }
+        } catch (Exception e) {
+            return false;
+        }
+        return false;
+    }
+
+    private static void refuse(String message) {
+        AuraHandledException e = new AuraHandledException(message);
+        e.setMessage(message);
+        throw e;
     }
 
     // PICKLIST-FIX 2026-09-10: helper for admin-defined picklist options. To revert: delete this method.

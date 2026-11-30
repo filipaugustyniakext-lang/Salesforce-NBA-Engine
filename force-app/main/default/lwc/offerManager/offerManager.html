@@ -41,6 +41,17 @@
                     </div>
                 </div>
 
+                <template lwc:if={hasScoreIssues}>
+                    <div class="score-issues" role="alert">
+                        <p class="score-issues__title">Some attributes score 0 because of their calculation:</p>
+                        <ul class="score-issues__list">
+                            <template for:each={scoreIssueList} for:item="issue">
+                                <li key={issue.key}>{issue.text}</li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
+
                 <!-- DEACTIVATION CONFIRMATION MODAL -->
                 <template lwc:if={showDeactivateConfirm}>
                     <div class="confirm-overlay">
@@ -97,7 +108,12 @@
                             <template lwc:else>
                                 <p class="confirm-dialog-body">
                                     A version is currently <strong>Active</strong> with validity <strong>{overlapCurrentValidFrom}</strong> to <strong>{overlapCurrentValidTo}</strong>, which overlaps with your selected <strong>Valid From: {validFrom}</strong>.<br/><br/>
-                                    Is the <strong>Valid From</strong> date a mistake, or do you intentionally want to overwrite the active version? If you confirm, the active version's <strong>Valid To</strong> will automatically be set to one day before your new Valid From.
+                                    <template lwc:if={overlapStartsLater}>
+                                        Is the <strong>Valid From</strong> date a mistake, or do you intentionally want to overwrite the active version? If you confirm, the active version's <strong>Valid To</strong> will automatically be set to one day before your new Valid From.
+                                    </template>
+                                    <template lwc:else>
+                                        Only one version of an offer can be active at a time. Is the <strong>Valid From</strong> date a mistake, or do you intentionally want to replace the active version? If you confirm, the active version is deactivated when this version is activated.
+                                    </template>
                                 </p>
                             </template>
                             <div class="confirm-dialog-actions">
@@ -354,7 +370,15 @@
                                 <template lwc:if={hasRequiredParams}>
                                     <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
                                         <template for:each={requiredParams} for:item="param">
-                                            <div key={param.key} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                            <div key={param.key} class={param.colClass}>
+                                                <template lwc:if={param.isWeighted}>
+                                                    <p class="param-weight" title="Counts toward the attractiveness score">
+                                                        <svg class="param-weight__icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+                                                            <path d="M12 3v17M8 20h8M4 6h16M4 6l-2.5 6h5zM20 6l-2.5 6h5zM1.5 12a2.5 2.5 0 0 0 5 0M17.5 12a2.5 2.5 0 0 0 5 0"></path>
+                                                        </svg>
+                                                        <span class="param-weight__text">{param.weightLabel}</span>
+                                                    </p>
+                                                </template>
                                                 <!-- MERGE 2026-09-14: per-param description (from Filip's version) -->
                                                 <template lwc:if={param.description}>
                                                     <p class="param-description">{param.description}</p>

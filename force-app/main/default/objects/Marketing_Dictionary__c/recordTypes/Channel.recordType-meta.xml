@@ -4,6 +4,41 @@
     <active>true</active>
     <label>Channel</label>
     <picklistValues>
+        <picklist>Channel_Type__c</picklist>
+        <values>
+            <fullName>AI Agent</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Banner</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Branch Agent</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Email</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>In-App</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Push</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>SMS</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>WhatsApp</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
         <picklist>Channels__c</picklist>
         <values>
             <fullName>AI Agent - Inbound</fullName>
@@ -161,6 +196,17 @@
         </values>
         <values>
             <fullName>Salesforce %28Einstein%29</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Timing_Evaluation_Type__c</picklist>
+        <values>
+            <fullName>Duration</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Validity</fullName>
             <default>false</default>
         </values>
     </picklistValues>

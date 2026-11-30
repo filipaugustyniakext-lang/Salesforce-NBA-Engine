@@ -272,6 +272,8 @@ public with sharing class OfferController {
         offer.Is_Active__c = offerActive;
         offer.Attractiveness_Score__c = score;
 
+        // A failed version insert rolls the offer back. Deleting it would be refused for an active offer.
+        Savepoint beforeOffer = Database.setSavepoint();
         try {
             insert offer;
         } catch (DmlException e) {
@@ -301,7 +303,7 @@ public with sharing class OfferController {
         try {
             insert version;
         } catch (DmlException e) {
-            delete offer;
+            Database.rollback(beforeOffer);
             throw new AuraHandledException('Failed to create Offer Version: ' + e.getDmlMessage(0));
         }
 
@@ -363,6 +365,7 @@ public with sharing class OfferController {
             Boolean isFuture = (startDate != null && startDate > Date.today());
 
             if (isFuture) {
+                assertSchedulable(offerId, null, newVersion.Valid_From__c, newVersion.Valid_To__c);
                 // New version scheduled — mark it as Scheduled for Activation
                 newVersion.Version_Status__c = 'Scheduled';
                 newVersion.Schedule_Status__c = 'Scheduled for Activation';
@@ -502,6 +505,9 @@ public with sharing class OfferController {
             v.Schedule_Date__c = v.Valid_From__c;
             startsNow = v.Valid_From__c <= Date.today()
                 && (v.Valid_To__c == null || v.Valid_To__c >= Date.today());
+        }
+        if (wasScheduledForActivation && !startsNow) {
+            assertSchedulable(v.Offer_Lookup__c, v.Id, v.Valid_From__c, v.Valid_To__c);
         }
 
         try {
@@ -672,7 +678,7 @@ public with sharing class OfferController {
         if (offerId == null || versionId == null) throw new AuraHandledException('Offer Id and Version Id are required.');
 
         Offer_Version__c version = [
-            SELECT Id, Name, Version_Status__c, Valid_From__c,
+            SELECT Id, Name, Version_Status__c, Valid_From__c, Valid_To__c,
                    Offer_Version_Id__c, Attractiveness_Score__c,
                    Country_Code__c, Currency_Code__c
             FROM Offer_Version__c
@@ -695,6 +701,7 @@ public with sharing class OfferController {
         Boolean isFuture = (startDate != null && startDate > Date.today());
 
         if (isFuture) {
+            assertSchedulable(offerId, version.Id, version.Valid_From__c, version.Valid_To__c);
             // ── Scheduled path ────────────────────────────────────────────────
             // Mark this version as Scheduled for Activation (Active version stays Active)
             version.Version_Status__c = 'Scheduled';
@@ -912,6 +919,39 @@ public with sharing class OfferController {
         return result;
     }
 
+    /**
+     * Checks a version's dates against the rest of the offer before saving.
+     * An overlap with the Active version is allowed after confirmation (the Active version ends the
+     * day before). An overlap with another version waiting to activate is not allowed.
+     */
+    @AuraEnabled
+    public static Map<String, Object> checkVersionDates(Id offerId, Id versionId, Date newValidFrom, Date newValidTo) {
+        Map<String, Object> result = new Map<String, Object>{
+            'hasActiveOverlap' => false, 'activeName' => null, 'activeValidFrom' => null, 'activeValidTo' => null,
+            'hasScheduledOverlap' => false, 'scheduledName' => null, 'scheduledValidFrom' => null, 'scheduledValidTo' => null
+        };
+        if (offerId == null || newValidFrom == null) return result;
+
+        for (Offer_Version__c a : [
+            SELECT Name, Valid_From__c, Valid_To__c FROM Offer_Version__c
+            WHERE Offer_Lookup__c = :offerId AND Version_Status__c = 'Active' AND Id != :versionId
+            LIMIT 1
+        ]) {
+            result.put('activeName', a.Name);
+            result.put('activeValidFrom', a.Valid_From__c);
+            result.put('activeValidTo', a.Valid_To__c);
+            result.put('hasActiveOverlap', periodsOverlap(newValidFrom, newValidTo, a.Valid_From__c, a.Valid_To__c));
+        }
+        Offer_Version__c clash = findScheduledOverlap(offerId, versionId, newValidFrom, newValidTo);
+        if (clash != null) {
+            result.put('hasScheduledOverlap', true);
+            result.put('scheduledName', clash.Name);
+            result.put('scheduledValidFrom', clash.Valid_From__c);
+            result.put('scheduledValidTo', clash.Valid_To__c);
+        }
+        return result;
+    }
+
     @AuraEnabled
     public static void resolveDateOverlap(Id offerId, Date newValidFrom) {
         if (offerId == null || newValidFrom == null) throw new AuraHandledException('Offer Id and new valid from date are required.');
@@ -971,6 +1011,53 @@ public with sharing class OfferController {
 
         activeVersion.Schedule_Status__c = 'Scheduled for Deactivation';
         activeVersion.Schedule_Date__c = activeValidTo;
+    }
+
+    /** Two validity periods overlap when each starts on or before the other ends. A blank end is open-ended. */
+    private static Boolean periodsOverlap(Date fromA, Date toA, Date fromB, Date toB) {
+        if (fromA == null || fromB == null) return false;
+        Boolean aStartsBeforeBEnds = toB == null || fromA <= toB;
+        Boolean bStartsBeforeAEnds = toA == null || fromB <= toA;
+        return aStartsBeforeBEnds && bStartsBeforeAEnds;
+    }
+
+    /** The first other version waiting to activate whose period overlaps the given one. */
+    private static Offer_Version__c findScheduledOverlap(Id offerId, Id selfId, Date fromDate, Date toDate) {
+        for (Offer_Version__c s : [
+            SELECT Id, Name, Valid_From__c, Valid_To__c FROM Offer_Version__c
+            WHERE Offer_Lookup__c = :offerId
+              AND Version_Status__c = 'Scheduled'
+              AND Schedule_Status__c = 'Scheduled for Activation'
+              AND Id != :selfId
+            ORDER BY Valid_From__c ASC NULLS LAST
+        ]) {
+            if (periodsOverlap(fromDate, toDate, s.Valid_From__c, s.Valid_To__c)) return s;
+        }
+        return null;
+    }
+
+    private static String periodText(Offer_Version__c v) {
+        return v.Name + ' (' + String.valueOf(v.Valid_From__c) + ' to '
+            + (v.Valid_To__c != null ? String.valueOf(v.Valid_To__c) : 'open end') + ')';
+    }
+
+    private static void refuse(String message) {
+        AuraHandledException e = new AuraHandledException(message);
+        e.setMessage(message);
+        throw e;
+    }
+
+    /**
+     * Two versions waiting to activate cannot cover the same days; the user has to fix the dates.
+     * Overlapping the Active version is fine: that version is shortened to end the day before
+     * (see refreshDeactivationSchedule).
+     */
+    private static void assertSchedulable(Id offerId, Id selfId, Date fromDate, Date toDate) {
+        Offer_Version__c clash = findScheduledOverlap(offerId, selfId, fromDate, toDate);
+        if (clash != null) {
+            refuse('These dates overlap the scheduled version ' + periodText(clash)
+                + '. Two scheduled versions cannot run at the same time. Change the dates.');
+        }
     }
 
     private static List<Offer_Version__c> earliestScheduledVersion(Id offerId) {
@@ -1052,6 +1139,13 @@ public with sharing class OfferController {
         }
         if (!missing.isEmpty()) {
             String message = 'Complete these before activating: ' + String.join(missing, ', ') + '.';
+            AuraHandledException e = new AuraHandledException(message);
+            e.setMessage(message);
+            throw e;
+        }
+        List<String> issues = OfferAttractivenessCalculator.scoreIssues(family, data);
+        if (!issues.isEmpty()) {
+            String message = 'The attractiveness score is not reliable yet. ' + String.join(issues, ' ');
             AuraHandledException e = new AuraHandledException(message);
             e.setMessage(message);
             throw e;

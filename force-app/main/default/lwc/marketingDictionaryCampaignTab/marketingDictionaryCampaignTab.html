@@ -79,7 +79,7 @@
                                         </template>
                                     </td>
                                     <td>
-                                        <div class="slds-truncate slds-text-title_bold" title={ct.Name}>{ct.Name}</div>
+                                        <div class="vid-row"><div class="slds-truncate slds-text-title_bold" title={ct.Name}>{ct.Name}</div><c-marketing-dictionary-value-id record-id={ct.Id}></c-marketing-dictionary-value-id></div>
                                     </td>
                                     <td class="slds-text-align_center cd-col-flag">
                                         <template lwc:if={ct.Include_In_Emergency__c}>
@@ -138,7 +138,7 @@
                             <template for:each={campaignGroupRows} for:item="g">
                                 <tr key={g.Id}>
                                     <td>
-                                        <div class="slds-truncate slds-text-title_bold" title={g.Name}>{g.Name}</div>
+                                        <div class="vid-row"><div class="slds-truncate slds-text-title_bold" title={g.Name}>{g.Name}</div><c-marketing-dictionary-value-id record-id={g.Id}></c-marketing-dictionary-value-id></div>
                                     </td>
                                     <td>
                                         <div class="slds-truncate" title={g.activationTypeName}>{g.activationTypeName}</div>
@@ -191,7 +191,7 @@
                         <template for:each={tiers} for:item="tier">
                             <div key={tier.Id} class="tier-card">
                                 <div class="tier-card__header">
-                                    <div class="tier-card__number">Tier {tier.Tier_Number__c}</div>
+                                    <div class="tier-card__number">Tier {tier.Tier_Number__c}<c-marketing-dictionary-value-id record-id={tier.Id}></c-marketing-dictionary-value-id></div>
                                     <div class="tier-card__actions">
                                         <lightning-button-icon icon-name="utility:edit" variant="bare"
                                             size="x-small" alternative-text="Edit" title="Edit"
@@ -259,7 +259,7 @@
                         <template for:each={topicGroups} for:item="tg">
                             <div key={tg.Id} class="slds-col slds-no-flex slds-m-bottom_xx-small">
                                 <span class="slds-badge cd-group-badge">
-                                    {tg.Name}
+                                    {tg.Name}<c-marketing-dictionary-value-id record-id={tg.Id}></c-marketing-dictionary-value-id>
                                     <lightning-button-icon icon-name="utility:edit" variant="bare"
                                         size="xx-small" alternative-text="Edit" title="Edit group"
                                         data-id={tg.Id} onclick={handleEditTopicGroup}
@@ -285,13 +285,27 @@
                         Topics
                         <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{topicCount}</span>
                     </h3>
-                    <div class="slds-grid slds-gutters_x-small">
+                    <div class="slds-grid slds-gutters_x-small slds-grid_vertical-align-center">
                         <div class="slds-col slds-no-flex">
                             <lightning-input type="search" label="Filter" variant="label-hidden"
                                 placeholder="Search topics..." value={topicSearch}
                                 onchange={handleTopicSearch} class="cd-search-input">
                             </lightning-input>
                         </div>
+                        <template lwc:if={hasTopicSelection}>
+                            <div class="slds-col slds-no-flex topic-bulk-actions">
+                                <span class="slds-text-body_small slds-m-right_x-small">{topicSelectedCount} selected</span>
+                                <lightning-button label="Edit selected" icon-name="utility:edit" variant="neutral"
+                                    onclick={handleBulkEditTopics} class="slds-m-right_xx-small">
+                                </lightning-button>
+                                <lightning-button label="Delete selected" icon-name="utility:delete"
+                                    variant="destructive-text" onclick={handleBulkDeleteTopics}
+                                    class="slds-m-right_xx-small">
+                                </lightning-button>
+                                <lightning-button label="Clear" variant="neutral" onclick={handleClearTopicSelection}>
+                                </lightning-button>
+                            </div>
+                        </template>
                         <div class="slds-col slds-no-flex">
                             <lightning-button label="Add Topic" icon-name="utility:add" variant="brand"
                                 onclick={handleNewTopic}>
@@ -304,22 +318,58 @@
                     <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
                         <thead>
                             <tr class="slds-line-height_reset">
-                                <th style="width:28%"><span class="slds-truncate">Topic Name</span></th>
+                                <th class="topic-col-check" scope="col">
+                                    <div class="slds-checkbox">
+                                        <input type="checkbox" id="topic-select-all" class="topic-select-all-cb"
+                                            title="Select all topics" checked={isAllVisibleTopicsSelected}
+                                            onchange={handleTopicSelectAll} />
+                                        <label class="slds-checkbox__label" for="topic-select-all">
+                                            <span class="slds-checkbox_faux"></span>
+                                            <span class="slds-form-element__label slds-assistive-text">Select all topics</span>
+                                        </label>
+                                    </div>
+                                </th>
+                                <th style="width:24%"><span class="slds-truncate">Topic Name</span></th>
                                 <th style="width:18%"><span class="slds-truncate">Group</span></th>
                                 <th><span class="slds-truncate">Description</span></th>
+                                <th class="topic-col-flag">
+                                    <div class="topic-th-inline">
+                                        <span class="slds-truncate" title="Impact Campaign Score Logic">Score Logic</span>
+                                        <lightning-helptext class="slds-m-left_xx-small" content={impactScoreLogicHelp}>
+                                        </lightning-helptext>
+                                    </div>
+                                </th>
                                 <th class="action-col"></th>
                             </tr>
                         </thead>
                         <tbody>
                             <template for:each={filteredTopics} for:item="tp">
-                                <tr key={tp.Id}>
-                                    <td class="slds-truncate">{tp.Name}</td>
+                                <tr key={tp.Id} class={tp.rowClass}>
+                                    <td class="topic-col-check">
+                                        <div class="slds-checkbox">
+                                            <input type="checkbox" id={tp.checkboxId} class="topic-row-cb"
+                                                data-id={tp.Id} checked={tp.isSelected}
+                                                onchange={handleTopicRowCheckbox} />
+                                            <label class="slds-checkbox__label" for={tp.checkboxId}>
+                                                <span class="slds-checkbox_faux"></span>
+                                                <span class="slds-form-element__label slds-assistive-text">Select {tp.Name}</span>
+                                            </label>
+                                        </div>
+                                    </td>
+                                    <td><div class="vid-row"><span class="slds-truncate">{tp.Name}</span><c-marketing-dictionary-value-id record-id={tp.Id}></c-marketing-dictionary-value-id></div></td>
                                     <td>
                                         <template lwc:if={tp.topicGroupName}>
                                             <span class="slds-badge cd-group-badge-sm">{tp.topicGroupName}</span>
                                         </template>
                                     </td>
                                     <td class="cd-col-desc slds-truncate">{tp.Topic_Description__c}</td>
+                                    <td class="topic-col-flag">
+                                        <template lwc:if={tp.Impact_Campaign_Score_Logic__c}>
+                                            <lightning-icon icon-name="utility:check" size="xx-small"
+                                                alternative-text="Yes" title="Impacts campaign score logic" class="cd-check-icon">
+                                            </lightning-icon>
+                                        </template>
+                                    </td>
                                     <td class="action-col">
                                         <lightning-button-icon icon-name="utility:edit" variant="border-filled"
                                             size="x-small" alternative-text="Edit" title="Edit"
@@ -348,24 +398,34 @@
         ══════════════════════════════════════════════════════════ -->
         <template lwc:if={isTab.activationPaths}>
             <div class="slds-p-around_small">
+                <template lwc:if={hasPaths}>
+                    <c-marketing-dictionary-path-chart audience-types={audienceTypes} paths={chartPaths}>
+                    </c-marketing-dictionary-path-chart>
+                </template>
                 <div class="cd-toolbar slds-m-bottom_small">
                     <div>
                         <h2 class="slds-text-heading_small">Activation Paths</h2>
                         <p class="slds-text-body_small slds-text-color_weak">
-                            Active paths share 100% of baseline distribution.
-                            Sum of active path percentages: <strong>{activePathsSum}%</strong>
-                            <template lwc:if={pathSumWarning}>
-                                <lightning-icon icon-name="utility:warning" size="xx-small"
-                                    variant="warning" class="slds-m-left_xx-small" alternative-text="Warning">
-                                </lightning-icon>
-                                <span class="cd-warn-text"> exceeds 100%</span>
-                            </template>
+                            Each path applies to one audience type. The active paths of an audience type share 100% of its baseline distribution.
                         </p>
+                        <ul class="path-sums slds-text-body_small">
+                            <template for:each={pathSums} for:item="item">
+                                <li key={item.key} class="path-sums__item">
+                                    <span class="slds-text-color_weak">{item.name}:</span>
+                                    <template lwc:if={item.text}><strong>{item.text}</strong></template>
+                                    <template lwc:if={item.off}>
+                                        <lightning-icon icon-name="utility:warning" size="xx-small" variant="warning"
+                                            class="slds-m-left_xx-small" alternative-text="Warning"></lightning-icon>
+                                        <span class="cd-warn-text">{item.warning}</span>
+                                    </template>
+                                </li>
+                            </template>
+                        </ul>
                     </div>
                     <div class="slds-grid slds-gutters_x-small">
                         <div class="slds-col slds-no-flex">
-                            <lightning-button label="Allocate Equally" icon-name="utility:share" variant="neutral"
-                                onclick={handleAllocateEqually} disabled={noActivePaths}>
+                            <lightning-button label="Edit" icon-name="utility:edit" variant="neutral"
+                                onclick={handleOpenPathEditor} disabled={noPaths}>
                             </lightning-button>
                         </div>
                         <div class="slds-col slds-no-flex">
@@ -380,53 +440,41 @@
                     <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
                 </template>
                 <template lwc:elseif={hasPaths}>
-                    <div class="path-list">
-                        <template for:each={paths} for:item="path">
-                            <div key={path.Id} class={path.cardClass}>
-                                <div class="path-card__left">
-                                    <span class={path.statusBadgeClass}>{path.statusLabel}</span>
-                                    <span class="slds-text-body_regular slds-m-left_x-small">{path.Name}</span>
-                                </div>
-                                <div class="path-card__center">
-                                    <template lwc:if={path.Is_Active__c}>
-                                        <lightning-input type="number" label="Distribution %" variant="label-hidden"
-                                            min="0" max="100" step="0.01"
-                                            value={path.Distribution_Percent__c}
-                                            data-id={path.Id}
-                                            onchange={handlePathPercentChange}
-                                            class="path-pct-input">
-                                        </lightning-input>
-                                        <span class="slds-m-left_xx-small slds-text-body_small">%</span>
-                                    </template>
-                                    <template lwc:else>
-                                        <span class="slds-text-body_small slds-text-color_weak">—</span>
-                                    </template>
-                                </div>
-                                <div class="path-card__right">
-                                    <lightning-input type="toggle" label={path.toggleLabel}
-                                        checked={path.Is_Active__c}
-                                        data-id={path.Id} onchange={handlePathToggle}
-                                        message-toggle-active="Active" message-toggle-inactive="Inactive"
-                                        class="path-toggle">
-                                    </lightning-input>
-                                    <lightning-button-icon icon-name="utility:edit" variant="border-filled"
-                                        size="x-small" alternative-text="Edit" title="Edit"
-                                        data-id={path.Id} onclick={handleEditPath}
-                                        class="slds-m-left_x-small">
-                                    </lightning-button-icon>
-                                    <lightning-button-icon icon-name="utility:delete" variant="border-filled"
-                                        size="x-small" alternative-text="Delete" title="Delete"
-                                        data-id={path.Id} data-name={path.Name} onclick={handleDeleteCampaignRecord}
-                                        class="slds-m-left_xx-small">
-                                    </lightning-button-icon>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                    <lightning-button label="Save Distribution" variant="brand" icon-name="utility:save"
-                        onclick={handleSaveDistribution} disabled={isSaving}
-                        class="slds-m-top_small">
-                    </lightning-button>
+                    <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                        <thead>
+                            <tr class="slds-line-height_reset">
+                                <th scope="col">Status</th>
+                                <th scope="col">Path</th>
+                                <th scope="col">Description</th>
+                                <th scope="col">Audience type</th>
+                                <th scope="col" class="slds-text-align_right">Allocation</th>
+                                <th scope="col" class="path-actions-col"><span class="slds-assistive-text">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={paths} for:item="path">
+                                <tr key={path.Id} class={path.rowClass}>
+                                    <td><span class={path.statusBadgeClass}>{path.statusLabel}</span></td>
+                                    <th scope="row"><div class="vid-row"><div class="slds-truncate" title={path.Name}>{path.Name}</div><c-marketing-dictionary-value-id record-id={path.Id}></c-marketing-dictionary-value-id></div></th>
+                                    <td class="path-description-cell">
+                                        <template lwc:if={path.Path_Description__c}>{path.Path_Description__c}</template>
+                                        <template lwc:else><span class="slds-text-color_weak">—</span></template>
+                                    </td>
+                                    <td>
+                                        <template lwc:if={path.hasAudience}>{path.audienceName}</template>
+                                        <template lwc:else><span class="cd-warn-text">Not set</span></template>
+                                    </td>
+                                    <td class="slds-text-align_right">{path.allocationText}</td>
+                                    <td class="slds-text-align_right">
+                                        <lightning-button-icon icon-name="utility:delete" variant="border-filled"
+                                            size="x-small" alternative-text="Delete" title="Delete"
+                                            data-id={path.Id} data-name={path.Name} onclick={handleDeleteCampaignRecord}>
+                                        </lightning-button-icon>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
                 </template>
                 <template lwc:else>
                     <p class="slds-text-body_small slds-text-color_weak">No activation paths defined yet.</p>
@@ -454,7 +502,7 @@
                         <template for:each={salesProcessTypes} for:item="sp">
                             <li key={sp.Id} class="slds-item slds-grid slds-grid_vertical-align-center slds-p-vertical_xx-small">
                                 <div class="slds-col">
-                                    <span class="slds-text-body_regular">{sp.Name}</span>
+                                    <span class="slds-text-body_regular">{sp.Name}</span><c-marketing-dictionary-value-id record-id={sp.Id}></c-marketing-dictionary-value-id>
                                     <template lwc:if={sp.Topic_Description__c}>
                                         <p class="slds-text-body_small slds-text-color_weak">{sp.Topic_Description__c}</p>
                                     </template>
@@ -752,11 +800,62 @@
                         data-field="Topic_Description__c" onchange={handleTopicFieldChange}
                         class="slds-m-top_small" max-length="1000">
                     </lightning-textarea>
+                    <div class="topic-flag-field slds-m-top_small">
+                        <lightning-input type="checkbox" label="Impact Campaign Score Logic"
+                            checked={editTopic.Impact_Campaign_Score_Logic__c}
+                            onchange={handleTopicImpactChange}>
+                        </lightning-input>
+                        <lightning-helptext content={impactScoreLogicHelp}></lightning-helptext>
+                    </div>
                 </div>
                 <div class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={closeTopicModal}></lightning-button>
                     <lightning-button label="Save" variant="brand" class="slds-m-left_x-small"
                         onclick={handleSaveTopic} disabled={isSaving}>
+                    </lightning-button>
+                </div>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- ══════════════════════════════════════════════════════════
+         TOPIC BULK EDIT MODAL
+    ══════════════════════════════════════════════════════════ -->
+    <template lwc:if={isTopicBulkModalOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="tp-bulk-modal-title"
+            class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <div class="slds-modal__header">
+                    <h2 id="tp-bulk-modal-title" class="slds-modal__title">{topicBulkModalTitle}</h2>
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                        onclick={closeTopicBulkModal} title="Close">
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
+                    </button>
+                </div>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+                        Changes apply to every selected topic. Fields you leave untouched keep each topic's current value.
+                    </p>
+                    <lightning-combobox label="Topic Group" value={bulkTopicGroup}
+                        options={bulkTopicGroupOptions} onchange={handleBulkTopicGroupChange}>
+                    </lightning-combobox>
+                    <div class="topic-flag-field slds-m-top_small">
+                        <lightning-input type="checkbox" label="Impact Campaign Score Logic"
+                            checked={bulkTopicImpact} onchange={handleBulkTopicImpactChange}>
+                        </lightning-input>
+                        <lightning-helptext content={impactScoreLogicHelp}></lightning-helptext>
+                    </div>
+                    <template lwc:if={showBulkImpactMixedNote}>
+                        <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
+                            The selected topics have mixed values. Leave it untouched to keep them as they are.
+                        </p>
+                    </template>
+                </div>
+                <div class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={closeTopicBulkModal}></lightning-button>
+                    <lightning-button label="Save" variant="brand" class="slds-m-left_x-small"
+                        onclick={handleSaveBulkTopics} disabled={isSaving}>
                     </lightning-button>
                 </div>
             </div>
@@ -782,10 +881,25 @@
                     <lightning-input label="Path Name" required value={editPath.Name}
                         data-field="Name" onchange={handlePathFieldChange}>
                     </lightning-input>
+                    <lightning-input label="Description" value={editPath.Path_Description__c} maxlength="255"
+                        data-field="Path_Description__c" onchange={handlePathFieldChange} class="slds-m-top_small">
+                    </lightning-input>
+                    <lightning-radio-group label="Audience type" required options={audienceOptions}
+                        value={editPath.Audience_Type_Dict__c} name="path-audience" class="slds-m-top_small"
+                        onchange={handlePathAudienceChange}>
+                    </lightning-radio-group>
+                    <template lwc:if={hasNoAudienceTypes}>
+                        <p class="slds-text-body_small slds-text-color_error">
+                            No audience types exist yet. Add them in Person > Audience Types first.
+                        </p>
+                    </template>
                     <lightning-input type="checkbox" label="Active" checked={editPath.Is_Active__c}
                         data-field="Is_Active__c" onchange={handlePathCheckboxChange}
                         class="slds-m-top_small">
                     </lightning-input>
+                    <p class="slds-text-body_small slds-text-color_weak slds-m-top_x-small">
+                        A new path starts at 0%. Use Edit on the Activation Paths list to set its allocation so active paths add up to 100%.
+                    </p>
                 </div>
                 <div class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={closePathModal}></lightning-button>
@@ -796,6 +910,12 @@
             </div>
         </section>
         <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <template lwc:if={isPathEditorOpen}>
+        <c-marketing-dictionary-path-editor paths={pathEditorPaths} audience-types={pathEditorAudienceTypes} saving={isSaving} error-message={pathEditorError}
+            onsave={handleSavePaths} onclose={handleClosePathEditor}>
+        </c-marketing-dictionary-path-editor>
     </template>
 
     <!-- ══════════════════════════════════════════════════════════
@@ -857,4 +977,10 @@
         <div class="slds-backdrop slds-backdrop_open"></div>
     </template>
 
+    <template lwc:if={isDependencyDialogOpen}>
+        <c-marketing-dictionary-dependency-dialog
+            report={dependencyReport}
+            onclose={handleCloseDependencyDialog}>
+        </c-marketing-dictionary-dependency-dialog>
+    </template>
 </template>

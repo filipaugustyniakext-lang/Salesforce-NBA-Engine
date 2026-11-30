@@ -629,6 +629,46 @@ button.slds-button.slds-progress__marker.slds-progress__marker_icon {
 }
 
 /* Reference range guidance under number inputs */
+.param-weight {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-bottom: 0.15rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #7d5800;
+}
+
+.param-weight__icon {
+    flex: none;
+    fill: none;
+    stroke: #b8860b;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.score-issues {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid #fe9339;
+    border-left-width: 4px;
+    border-radius: 0.25rem;
+    background: #fff8f0;
+    font-size: 0.8125rem;
+    color: #3e3e3c;
+}
+
+.score-issues__title {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.score-issues__list {
+    margin-left: 1.25rem;
+    list-style: disc;
+}
+
 .param-range-hint {
     margin-top: 0.25rem;
     font-size: 0.75rem;

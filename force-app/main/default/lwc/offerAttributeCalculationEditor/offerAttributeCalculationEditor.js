@@ -25,7 +25,7 @@ export function inputIsFilled(input) {
 }
 
 /** One message per gap, empty when the attribute is fully set up. */
-export function calculationProblems(label, type, calc, inputs, valueRows) {
+export function calculationProblems(label, type, calc, inputs) {
     const problems = [];
     if (!isScorableType(type)) {
         problems.push(`${label}: a ${type || 'typeless'} attribute cannot impact attractiveness.`);
@@ -39,20 +39,7 @@ export function calculationProblems(label, type, calc, inputs, valueRows) {
         problems.push(`${label}: ${calc.name} does not fit a ${type} attribute.`);
         return problems;
     }
-    if (calc.calculationType === VALUE_MAP) {
-        const rows = valueRows || [];
-        if (rows.length === 0) problems.push(`${label}: add at least one value with its strength.`);
-        const seen = new Set();
-        rows.forEach(r => {
-            const key = (r.key || '').trim();
-            const score = r.score === '' || r.score === null || r.score === undefined ? NaN : Number(r.score);
-            if (!key) problems.push(`${label}: every value row needs a value.`);
-            else if (seen.has(key.toLowerCase())) problems.push(`${label}: "${key}" is listed twice.`);
-            else seen.add(key.toLowerCase());
-            if (isNaN(score) || score < 0 || score > 1) problems.push(`${label}: strength for "${key || '?'}" must be between 0 and 1.`);
-        });
-        return problems;
-    }
+    if (calc.calculationType === VALUE_MAP) return problems;
     const missing = (calc.placeholders || []).filter(p => !inputIsFilled((inputs || {})[p]));
     if (missing.length) problems.push(`${label}: fill ${missing.map(p => `{${p}}`).join(', ')}.`);
     return problems;
@@ -64,14 +51,11 @@ const SOURCE_OPTIONS = [
     { label: 'Offer attribute', value: 'attribute' }
 ];
 
-const newKey = () => Math.random().toString(36).slice(2);
-
 export default class OfferAttributeCalculationEditor extends LightningElement {
     @api attributeType;
     @api calculations = [];
     @api calculationId;
     @api inputs;
-    @api valueRows;
     @api valueLabels = [];
     @api references = [];
     @api attributes = [];
@@ -154,41 +138,28 @@ export default class OfferAttributeCalculationEditor extends LightningElement {
         });
     }
 
-    get valueRowViews() {
-        return (this.valueRows || []).map((r, i) => {
-            const score = r.score === '' || r.score === null || r.score === undefined ? NaN : Number(r.score);
-            const bad = isNaN(score) || score < 0 || score > 1 || !(r.key || '').trim();
-            return { ...r, _key: r._key || `v${i}`, index: i, inputClass: bad ? 'oace-vm-score oace-vm-score_warn' : 'oace-vm-score' };
-        });
+    get valueChips() {
+        if (!this.isValueMap) return [];
+        return (this.selected.bands || []).filter(b => b.key).map((b, i) => ({ key: `v${i}`, text: `${b.key} → ${b.score}` }));
     }
 
-    get hasUnlistedLabels() {
-        const have = new Set((this.valueRows || []).map(r => (r.key || '').trim().toLowerCase()));
-        return (this.valueLabels || []).some(l => !have.has(String(l).trim().toLowerCase()));
+    get unlistedLabels() {
+        if (!this.isValueMap) return '';
+        const have = new Set((this.selected.bands || []).filter(b => b.key).map(b => b.key.trim().toLowerCase()));
+        return (this.valueLabels || []).filter(l => !have.has(String(l).trim().toLowerCase())).join(', ');
     }
 
     _emit(next) {
         this.dispatchEvent(new CustomEvent('calcchange', {
             detail: {
                 calculationId: next.calculationId !== undefined ? next.calculationId : this.calculationId,
-                inputs: next.inputs !== undefined ? next.inputs : { ...(this.inputs || {}) },
-                valueRows: next.valueRows !== undefined ? next.valueRows : [...(this.valueRows || [])]
+                inputs: next.inputs !== undefined ? next.inputs : { ...(this.inputs || {}) }
             }
         }));
     }
 
-    _seedRows() {
-        return (this.valueLabels || []).map(label => ({ _key: newKey(), key: String(label), score: '' }));
-    }
-
     handleCalculation(e) {
-        const id = e.detail.value;
-        const calc = (this.calculations || []).find(c => c.id === id);
-        const next = { calculationId: id };
-        if (calc && calc.calculationType === VALUE_MAP && (this.valueRows || []).length === 0) {
-            next.valueRows = this._seedRows();
-        }
-        this._emit(next);
+        this._emit({ calculationId: e.detail.value });
     }
 
     _setInput(name, patch) {
@@ -218,35 +189,5 @@ export default class OfferAttributeCalculationEditor extends LightningElement {
         const name = e.currentTarget.dataset.name;
         const attr = (this.attributes || []).find(a => a.field === e.detail.value);
         this._setInput(name, { source: 'attribute', field: e.detail.value, name: attr ? attr.name : null });
-    }
-
-    handleValueKey(e) {
-        const i = Number(e.currentTarget.dataset.index);
-        const rows = (this.valueRows || []).map((r, idx) => (idx === i ? { ...r, key: e.target.value } : r));
-        this._emit({ valueRows: rows });
-    }
-
-    handleValueScore(e) {
-        const i = Number(e.currentTarget.dataset.index);
-        const rows = (this.valueRows || []).map((r, idx) => (idx === i ? { ...r, score: e.target.value } : r));
-        this._emit({ valueRows: rows });
-    }
-
-    handleAddValue() {
-        this._emit({ valueRows: [...(this.valueRows || []), { _key: newKey(), key: '', score: '' }] });
-    }
-
-    handleRemoveValue(e) {
-        const i = Number(e.currentTarget.dataset.index);
-        this._emit({ valueRows: (this.valueRows || []).filter((r, idx) => idx !== i) });
-    }
-
-    handleFillLabels() {
-        const rows = [...(this.valueRows || [])];
-        const have = new Set(rows.map(r => (r.key || '').trim().toLowerCase()));
-        (this.valueLabels || []).forEach(label => {
-            if (!have.has(String(label).trim().toLowerCase())) rows.push({ _key: newKey(), key: String(label), score: '' });
-        });
-        this._emit({ valueRows: rows });
     }
 }

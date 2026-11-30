@@ -20,12 +20,23 @@
         <members>CampaignPathControllerTest</members>
         <members>CampaignRuntimeCatalogService</members>
         <members>CampaignRuntimeCatalogServiceTest</members>
-        <members>CampaignScoringAprioriController</members>
-        <members>CampaignScoringAprioriControllerTest</members>
+        <members>CampaignScoringService</members>
+        <members>CampaignScoringServiceTest</members>
+        <members>CcMessageBlocksMigrationBatch</members>
+        <members>CcMessageBlocksMigrationBatchTest</members>
+        <members>CcMessageContentService</members>
+        <members>CcMessageContentServiceTest</members>
+        <members>CcMessageLifecycleService</members>
+        <members>CcMessageLifecycleServiceTest</members>
         <members>CcMirrorMetadataSync</members>
         <members>CcMirrorObjectMap</members>
         <members>CcMirrorRest</members>
         <members>CcMirrorService</members>
+        <members>CcScheduledPublicationExecutor</members>
+        <members>CcTemplateDefinitionController</members>
+        <members>CcTemplateDefinitionControllerTest</members>
+        <members>CcTemplateValidator</members>
+        <members>CcTemplateValidatorTest</members>
         <members>ChangePasswordController</members>
         <members>ChangePasswordControllerTest</members>
         <members>ChannelCooldownController</members>
@@ -37,6 +48,8 @@
         <members>ChannelTemplateManifestService</members>
         <members>ChannelTemplateTriggerHandler</members>
         <members>CheckWeather</members>
+        <members>CloneCampaignController</members>
+        <members>CloneCampaignControllerTest</members>
         <members>CommBlockOutTimeProbe</members>
         <members>CommunicationCooldownController</members>
         <members>CommunitiesLandingController</members>
@@ -50,15 +63,20 @@
         <members>CopyCockpitCloneTest</members>
         <members>CopyCockpitController</members>
         <members>CopyCockpitModificationService</members>
+        <members>CopyCockpitPlaceholdersTest</members>
         <members>CopyCockpitSettingsTest</members>
         <members>CurrentDate</members>
         <members>CurrentDateTest</members>
+        <members>Data360PersonFilterService</members>
+        <members>Data360PersonFilterServiceTest</members>
         <members>DataCloudTransformManager</members>
         <members>DataCloudTransformManagerTest</members>
         <members>DataCloudTransformScheduler</members>
         <members>DataGraphRefreshScheduler</members>
         <members>DataGraphRefreshSchedulerTest</members>
         <members>DataTransformStatusChecker</members>
+        <members>DeleteAllScoringStatesController</members>
+        <members>DeleteAllScoringStatesControllerTest</members>
         <members>DynamicScenarioPicker</members>
         <members>DynamicScenarioPickerTest</members>
         <members>FlowInit_TriggerDataSourceObjectRefresh</members>
@@ -114,18 +132,31 @@
         <members>OfferAttractivenessCalculator</members>
         <members>OfferAttractivenessCalculatorTest</members>
         <members>OfferAttributeController</members>
+        <members>OfferAttributeControllerTest</members>
         <members>OfferCalculationController</members>
         <members>OfferCalculationControllerTest</members>
         <members>OfferCalculationTestData</members>
         <members>OfferController</members>
+        <members>OfferDeleteGuard</members>
+        <members>OfferDeleteGuardTest</members>
         <members>OfferFormula</members>
         <members>OfferFormulaTest</members>
+        <members>OfferReferenceValueGuard</members>
+        <members>OfferReferenceValueGuardTest</members>
+        <members>OfferVersionDatesTest</members>
         <members>OfferVersionScheduler</members>
         <members>OfferVersionSchedulerTest</members>
+        <members>PersonFilterCountController</members>
         <members>ProductBulkUpdateController</members>
         <members>ProductBulkUpdateControllerTest</members>
         <members>ProductMassUpdateController</members>
         <members>ProductMassUpdateControllerTest</members>
+        <members>SalesforceLocaleController</members>
+        <members>SalesforceLocaleControllerTest</members>
+        <members>ScoringDataDeleteBatch</members>
+        <members>ScoringLifecycleJob</members>
+        <members>ScoringLifecycleTest</members>
+        <members>ScoringModelSettingService</members>
         <members>SiteLoginController</members>
         <members>SiteLoginControllerTest</members>
         <members>SiteRegisterController</members>
@@ -139,6 +170,8 @@
     </types>
     <types>
         <members>BulkDeleteCampaigns</members>
+        <members>CloneCampaign</members>
+        <members>DeleteAllScoringStates</members>
         <members>MassUpdateCustomerType</members>
         <members>MassUpdateFamilyOfNeeds</members>
         <members>MassUpdateProductFamily</members>
@@ -149,14 +182,22 @@
         <members>CC_Message_Blocks_AllTrigger</members>
         <members>CC_Message_Metadata_Trigger</members>
         <members>CampaignOfferingLabelSyncTrigger</members>
+        <members>CampaignScoringHistoryDeleteTrigger</members>
+        <members>CampaignScoringPublishTrigger</members>
+        <members>CampaignScoringStateDeleteTrigger</members>
         <members>ChannelTemplateFileLinkTrigger</members>
         <members>ChannelTemplateFileVersionTrigger</members>
         <members>ChannelTemplateTrigger</members>
+        <members>OfferDeleteGuardTrigger</members>
+        <members>OfferReferenceValueGuardTrigger</members>
         <members>Product2DictSync</members>
+        <members>ScoringModelDefinitionScoringTrigger</members>
+        <members>ScoringModelSettingScoringTrigger</members>
         <name>ApexTrigger</name>
     </types>
     <types>
         <members>agentforceCampaignWizardAction</members>
+        <members>campaignCloneApp</members>
         <members>campaignNewOverrideApp</members>
         <members>marketingDictionaryOverride</members>
         <members>offerManagerAction</members>
@@ -176,6 +217,7 @@
         <members>AI_Agent_Outbound_Log__c</members>
         <members>AI_Agent_Welcome_Message__c</members>
         <members>Account</members>
+        <members>AccountContactRelation</members>
         <members>Activation_Path_Allocation__c</members>
         <members>BANNER_SEGMENT_MANUAL_MAPPING__c</members>
         <members>BANNER_STORIES_MAPPING__c</members>
@@ -185,15 +227,17 @@
         <members>Blackout_Window__c</members>
         <members>CC_Message_Blocks_All__c</members>
         <members>CC_Message_Blocks__c</members>
+        <members>CC_Message_History__c</members>
         <members>CC_Message_Metadata__c</members>
-        <members>CC_Message_VersionHistoryLog__c</members>
+        <members>CC_Message_Scheduled__c</members>
         <members>CC_Staging_Changes__c</members>
         <members>Campaign</members>
+        <members>CampaignMember</members>
         <members>Campaign_Copy_Variant__c</members>
         <members>Campaign_Offer__c</members>
         <members>Campaign_Path_Allocation__c</members>
-        <members>Campaign_Scoring_Apriori_History__c</members>
-        <members>Campaign_Scoring_Apriori_State__c</members>
+        <members>Campaign_Scoring_History__c</members>
+        <members>Campaign_Scoring_State__c</members>
         <members>Campaign_Tier__c</members>
         <members>Channel_Banner_Intent_Target__c</members>
         <members>Channel_Banner_Intent__c</members>
@@ -201,6 +245,7 @@
         <members>Channel_Banner_Type__c</members>
         <members>Channel_Cooldown_Period__c</members>
         <members>Channel_Cooldown__c</members>
+        <members>Channel_Template_Block__c</members>
         <members>Channel_Template__c</members>
         <members>Communication_Cooldown_Period__c</members>
         <members>Contact</members>
@@ -208,6 +253,7 @@
         <members>Exclusion_Reason_Dictionary__c</members>
         <members>FamilyOfNeeds_CustomerType__c</members>
         <members>Flow_AIAgent_ErrorLog__c</members>
+        <members>In_App_Checklist_Settings__c</members>
         <members>MCE_Delete_Log__c</members>
         <members>MCE_Settings__mdt</members>
         <members>Marketing_Dictionary__c</members>
@@ -220,6 +266,7 @@
         <members>Offer_Version_Customer_Type__c</members>
         <members>Offer_Version__c</members>
         <members>Offer__c</members>
+        <members>Offering_Definition_Setting__c</members>
         <members>Product2</members>
         <members>Product_Customer_Type__c</members>
         <members>Scoring_Model_Setting__c</members>
@@ -236,10 +283,9 @@
         <members>CC_Message_Blocks_All__c</members>
         <members>CC_Message_Blocks__c</members>
         <members>CC_Message_Metadata__c</members>
-        <members>CC_Message_VersionHistoryLog__c</members>
         <members>CC_Staging_Changes__c</members>
-        <members>Campaign_Scoring_Apriori_History__c</members>
-        <members>Campaign_Scoring_Apriori_State__c</members>
+        <members>Campaign_Scoring_History__c</members>
+        <members>Campaign_Scoring_State__c</members>
         <members>Copy_Cockpit_Editor</members>
         <members>D360_NRT_Sync_State__c</members>
         <members>Exclusion_Reason_Dictionary__c</members>
@@ -291,10 +337,13 @@
         <members>Sales_Leadership_UtilityBar</members>
         <members>Sales_Operations_UtilityBar</members>
         <members>Sales_UtilityBar</members>
+        <members>X360_view</members>
         <name>FlexiPage</name>
     </types>
     <types>
+        <members>CC_Scheduled_Publication</members>
         <members>Channel_Cooldown_Enforce_Unique_Active_Channel</members>
+        <members>D360_Training_DataGraphDemo</members>
         <members>DA_PL_UC1_FormAbandonment_EXIT_UAT</members>
         <members>DA_PL_UC4_AbandonedCreditApplication_EXIT</members>
         <members>FL_AIAgent_WelcomeCall</members>
@@ -311,6 +360,7 @@
         <members>Flow_PubSub_RT_Events_AIAgent</members>
         <members>Flow_PubSub_RT_PoC</members>
         <members>Flow_PubSub_RT_PoC_PushToJourney</members>
+        <members>JN_UAT</members>
         <members>J_PubSub_RT_PoC</members>
         <members>OptimizationActionDispatcher</members>
         <members>PubSub_RT_PoC</members>
@@ -322,6 +372,7 @@
         <members>AI_Agent_Welcome_Message__c-AI Agent Welcome Message Layout</members>
         <members>Account-Account Layout</members>
         <members>Account-Person Account</members>
+        <members>AccountContactRelation-Account Contact Relationship Layout</members>
         <members>Activation_Path_Allocation__c-Activation Path Allocation Layout</members>
         <members>BANNER_SEGMENT_MANUAL_MAPPING__c-BANNER_SEGMENT_MANUAL_MAPPING Layout</members>
         <members>BANNER_STORIES_MAPPING__c-BANNER_STORIES_MAPPING Layout</members>
@@ -331,8 +382,9 @@
         <members>Blackout_Window__c-Blackout Window Layout</members>
         <members>CC_Message_Blocks_All__c-CC_Message_Blocks_All Layout</members>
         <members>CC_Message_Blocks__c-CC_Message_Blocks Layout</members>
+        <members>CC_Message_History__c-Copy Center Message History Layout</members>
         <members>CC_Message_Metadata__c-CC_Message_Metadata Layout</members>
-        <members>CC_Message_VersionHistoryLog__c-CC_Message_VersionHistoryLog Layout</members>
+        <members>CC_Message_Scheduled__c-Copy Center Scheduled Change Layout</members>
         <members>CC_Staging_Changes__c-CC_Staging_Changes Layout</members>
         <members>Campaign-Campaign Layout</members>
         <members>Campaign-Marketing Campaign Layout</members>
@@ -343,8 +395,8 @@
         <members>Campaign_Copy_Variant__c-Campaign Copy Variant Layout</members>
         <members>Campaign_Offer__c-Campaign Offer Layout</members>
         <members>Campaign_Path_Allocation__c-Campaign Path Allocation Layout</members>
-        <members>Campaign_Scoring_Apriori_History__c-Campaign Scoring Apriori History Layout</members>
-        <members>Campaign_Scoring_Apriori_State__c-Campaign Scoring Apriori State Layout</members>
+        <members>Campaign_Scoring_History__c-Campaign Scoring History Layout</members>
+        <members>Campaign_Scoring_State__c-Campaign Scoring State Layout</members>
         <members>Campaign_Tier__c-Campaign Tier Layout</members>
         <members>Channel_Banner_Intent_Target__c-Channel Banner Intent Target Layout</members>
         <members>Channel_Banner_Intent__c-Channel Banner Intent Layout</members>
@@ -352,6 +404,7 @@
         <members>Channel_Banner_Type__c-Channel Banner Type Layout</members>
         <members>Channel_Cooldown_Period__c-Channel Cooldown Period Layout</members>
         <members>Channel_Cooldown__c-Channel Cooldown Layout</members>
+        <members>Channel_Template_Block__c-Channel Template Block Layout</members>
         <members>Channel_Template__c-Channel Template Layout</members>
         <members>Communication_Cooldown_Period__c-Communication Cooldown Period Layout</members>
         <members>Contact-Contact Layout</members>
@@ -383,20 +436,50 @@
         <members>activationPathManager</members>
         <members>agentforceCampaignWizard</members>
         <members>attractivenessRing</members>
-        <members>blockLayoutStudio</members>
+        <members>campaignAprioriCopy</members>
         <members>campaignCatalogHealthPanel</members>
         <members>campaignCataloguesQuickView</members>
+        <members>campaignCloneAction</members>
+        <members>campaignCloneRules</members>
         <members>campaignConfigurationQuickView</members>
         <members>campaignConfigurationView</members>
+        <members>campaignGroupRules</members>
         <members>campaignMarketingRecordPanels</members>
         <members>campaignPathManager</members>
+        <members>ccAreaPanel</members>
+        <members>ccBackgroundInput</members>
+        <members>ccBindingExamples</members>
+        <members>ccBindingGuide</members>
+        <members>ccBindingPlayground</members>
+        <members>ccBindingWorkspace</members>
+        <members>ccContentBindingEditor</members>
+        <members>ccContentItemEditor</members>
+        <members>ccDropzonePanel</members>
+        <members>ccElementMarker</members>
+        <members>ccElementMarking</members>
+        <members>ccElementPath</members>
+        <members>ccEventGuard</members>
+        <members>ccImageSourceInput</members>
+        <members>ccMessageEditor</members>
+        <members>ccScheduleModal</members>
+        <members>ccSectionPanel</members>
+        <members>ccSectionSettingsEditor</members>
+        <members>ccSectionSettingsPanel</members>
+        <members>ccShellSteps</members>
+        <members>ccSpacingInput</members>
+        <members>ccTemplateManager</members>
+        <members>ccTemplateParser</members>
+        <members>ccTemplatePreview</members>
+        <members>ccTemplateRenderer</members>
+        <members>ccTemplateSchema</members>
+        <members>ccTemplateWizard</members>
         <members>channelCooldownManager</members>
-        <members>channelTemplateManager</members>
         <members>contentBindingModel</members>
         <members>copyCockpit</members>
         <members>copyCockpitAddModal</members>
         <members>copyCockpitEditor</members>
         <members>copyMessageNaming</members>
+        <members>copyPlaceholderRules</members>
         <members>copyTemplatePreview</members>
         <members>copyTemplatePreviewPanel</members>
         <members>createMarketingDictionaryModal</members>
@@ -408,15 +491,19 @@
         <members>marketingDictionaryChannelTab</members>
         <members>marketingDictionaryDeleteHelper</members>
         <members>marketingDictionaryDependencyDialog</members>
+        <members>marketingDictionaryDmoFilterBuilder</members>
+        <members>marketingDictionaryDmoFilterModel</members>
+        <members>marketingDictionaryLocaleTab</members>
         <members>marketingDictionaryManager</members>
         <members>marketingDictionaryOfferTab</members>
+        <members>marketingDictionaryPathChart</members>
+        <members>marketingDictionaryPathEditor</members>
         <members>marketingDictionaryPersonTab</members>
         <members>marketingDictionaryProductTab</members>
         <members>marketingDictionaryRenamePrompt</members>
         <members>marketingDictionaryScoringTab</members>
         <members>marketingDictionaryState</members>
-        <members>masterTemplateSettingsBindings</members>
-        <members>masterTemplateStudio</members>
+        <members>marketingDictionaryValueId</members>
         <members>nbaTierConfig</members>
         <members>offerAttractivenessHeader</members>
         <members>offerAttributeCalculationEditor</members>
@@ -427,6 +514,8 @@
         <members>personAccountJourneys</members>
         <members>productManager</members>
         <members>rangeSlider</members>
+        <members>salesforceLocalePicker</members>
+        <members>salesforceLocaleUtils</members>
         <members>topicManager</members>
         <members>updateCustomerType</members>
         <name>LightningComponentBundle</name>

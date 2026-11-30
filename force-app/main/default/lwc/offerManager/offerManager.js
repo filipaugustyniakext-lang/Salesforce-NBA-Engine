@@ -17,11 +17,12 @@ import activateOffer from '@salesforce/apex/OfferController.activateOfferVersion
 import activateVersion from '@salesforce/apex/OfferController.activateVersion';
 import deactivateOffer from '@salesforce/apex/OfferController.deactivateOffer';
 import decommissionOffer from '@salesforce/apex/OfferController.decommissionOffer';
-import checkDateOverlap from '@salesforce/apex/OfferController.checkDateOverlap';
+import checkVersionDates from '@salesforce/apex/OfferController.checkVersionDates';
 import checkActiveValidToOverlap from '@salesforce/apex/OfferController.checkActiveValidToOverlap';
 import resolveDateOverlap from '@salesforce/apex/OfferController.resolveDateOverlap';
 import getOfferAttributesForFamily from '@salesforce/apex/OfferAttributeController.getOfferAttributesForFamily';
 import scoreOffer from '@salesforce/apex/OfferAttractivenessCalculator.scoreOffer';
+import scoreIssues from '@salesforce/apex/OfferAttractivenessCalculator.scoreIssues';
 
 // Offer_Version__c parameter fields copied into offerParams when prefilling an
 // existing version (edit / clone / new-version). This is NOT a rendering catalog:
@@ -112,6 +113,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     @track overlapCurrentValidFrom = '';
     @track overlapCurrentValidTo = '';
     @track overlapMode = '';
+    @track overlapStartsLater = false;
     @track overlapScheduledName = '';
 
     // selectedCustomerTypes holds Marketing_Dictionary__c Ids (Id-based junction selection).
@@ -533,19 +535,19 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     }
 
     // Date getters
+    // Today in the user's own calendar (the UTC date is a day off around midnight).
     get todayDate() {
-        return new Date().toISOString().split('T')[0];
-    }
-
-    get tomorrowDate() {
         const d = new Date();
-        d.setDate(d.getDate() + 1);
-        return d.toISOString().split('T')[0];
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${d.getFullYear()}-${mm}-${dd}`;
     }
 
     get validToMin() {
-        // Active-modify: Valid To must be a future date (> today), whether extending or shortening.
-        if (this.isActiveModifyMode) return this.tomorrowDate;
+        // Active-modify: Valid To can be today (the version then ends tonight) or later.
+        if (this.isActiveModifyMode) {
+            return this.validFrom && this.validFrom > this.todayDate ? this.validFrom : this.todayDate;
+        }
         return this.validFrom || this.todayDate;
     }
 
@@ -560,7 +562,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         }
         if (!this.isExistingOffer && this.validFrom < this.todayDate) return 'Valid From cannot be in the past.';
         if (!this.isExistingOffer && this.validTo < this.todayDate) return 'Valid To cannot be in the past.';
-        if (this.isActiveModifyMode && this.validTo <= this.todayDate) return 'Valid To must be a future date.';
+        if (this.isActiveModifyMode && this.validTo < this.todayDate) return 'Valid To cannot be in the past.';
         if (this.validTo < this.validFrom) return 'Valid To cannot be earlier than Valid From.';
         return '';
     }
@@ -586,17 +588,15 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         const isCheckbox = type === 'Checkbox';
         const isDate = type === 'Date';
         // MERGE 2026-09-14: textarea widget + per-param read-only + description (from Filip's version).
-        // isReadOnly covers Apriori (pre-defined) attributes whose values are system-managed.
-        // Reference attributes (Autopopulate) are prefilled from the reference value but remain
-        // editable in the wizard, so they are intentionally excluded from isReadOnly.
-        // To revert: drop isTextarea/isReadOnly/description here and in the template.
+        // Every attribute is filled in by the operator on the offer itself.
         const isTextarea = type === 'Textarea';
+        const isWeighted = a.impactsAttractiveness === true;
+        const weightValue = a.attractivenessWeight !== undefined && a.attractivenessWeight !== null ? Number(a.attractivenessWeight) : null;
         // RANGE: a Range attribute renders a dual-handle slider hard-clamped to the reference
         // [min,max]. Its value is stored as two fields (<base>_Min__c/<base>_Max__c) by naming
         // convention, not under the base fieldApiName, so it is excluded from the isText fallback.
         const isRange = type === 'Range';
         const isText = !isNumber && !isPicklist && !isCheckbox && !isDate && !isTextarea && !isRange;
-        const isReadOnly = a.valueSource === 'Apriori';
         const field = a.fieldApiName;
         const stored = field !== undefined && field !== null ? this.offerParams[field] : undefined;
         // RANGE: derive the paired field names + clamp bounds; seed the current selection from
@@ -613,7 +613,10 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
             label: a.label,
             helpText: a.helpText,
             description: a.description,
-            isRequired: a.isRequired === true,
+            isRequired: a.isRequired === true || isWeighted,
+            isWeighted,
+            weightValue: weightValue === null ? 0 : weightValue,
+            weightLabel: weightValue === null ? '' : `${Math.round(weightValue * 100)}%`,
             // RANGE: range values persist via their dedicated Min/Max fields, so treat them as
             // mapped regardless of whether the base fieldApiName resolves to a writable field.
             isMapped: isRange ? true : (a.isMapped === true),
@@ -624,9 +627,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
             isTextarea,
             isRange,
             isText,
-            isReadOnly,
-            // MERGE 2026-09-14: disabled = wizard-wide lock OR this attribute being system-managed.
-            disabled: this.areFieldsReadOnly || isReadOnly,
+            disabled: this.areFieldsReadOnly,
             currentValue: stored !== undefined ? stored : (isCheckbox ? false : ''),
             comboOptions: (a.picklistOptions || []).map(o => ({ label: o, value: o })),
             // RANGE slider bindings (hard clamp = reference [min,max]).
@@ -681,8 +682,20 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
             .map(a => this.buildMdParamViewModel(a));
     }
 
+    // Weighted attributes come first (largest weight on top), then the other required ones.
+    // The last weighted attribute takes a full row when it would otherwise share a row with
+    // a required one, so the required attributes always start on a new line.
     get requiredParams() {
-        return this.mdParamViewModels.filter(p => p.isRequired);
+        const required = this.mdParamViewModels.filter(p => p.isRequired);
+        const weighted = required.filter(p => p.isWeighted).sort((x, y) => y.weightValue - x.weightValue);
+        const others = required.filter(p => !p.isWeighted);
+        const half = 'slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small';
+        const full = 'slds-col slds-size_1-of-1 slds-p-vertical_x-small';
+        const closesGroup = i => i === weighted.length - 1 && weighted.length % 2 === 1 && others.length > 0;
+        return [
+            ...weighted.map((p, i) => ({ ...p, colClass: closesGroup(i) ? full : half })),
+            ...others.map(p => ({ ...p, colClass: half }))
+        ];
     }
 
     get optionalParams() {
@@ -777,10 +790,19 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     get attractivenessScoreDisplay() {
         const s = this.attractivenessScore;
-        return s === null || Number.isNaN(s) ? 'N/A' : s.toFixed(6);
+        return s === null || Number.isNaN(s) ? '0.000000' : s.toFixed(6);
     }
 
     @track _dictionaryScore = null;
+    @track _scoreIssues = [];
+
+    get scoreIssueList() {
+        return this._scoreIssues.map((text, i) => ({ key: `issue-${i}`, text }));
+    }
+
+    get hasScoreIssues() {
+        return this._scoreIssues.length > 0;
+    }
 
     computeAttractiveness() {
         return this._dictionaryScore;
@@ -795,13 +817,20 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         const family = this.selectedProductFamily;
         if (!family) {
             this._dictionaryScore = null;
+            this._scoreIssues = [];
             return;
         }
         try {
-            const score = await scoreOffer({ family, params: { ...this.offerParams } });
+            const params = { ...this.offerParams };
+            const [score, issues] = await Promise.all([
+                scoreOffer({ family, params }),
+                scoreIssues({ family, params })
+            ]);
             this._dictionaryScore = score === null || score === undefined ? null : Number(score);
+            this._scoreIssues = issues || [];
         } catch (e) {
             this._dictionaryScore = null;
+            this._scoreIssues = [];
         }
     }
 
@@ -827,8 +856,12 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     }
 
     // Customer Type — options come from the Marketing Dictionary; value is the dictionary Id.
+    // An offer has one customer type, so once one is picked the others are hidden.
     get customerTypeOptions() {
-        return this.customerTypeDictOptions.map(o => ({
+        const picked = this.selectedCustomerTypes;
+        return this.customerTypeDictOptions
+            .filter(o => picked.length === 0 || picked.includes(o.id))
+            .map(o => ({
             value: o.id,
             label: o.name,
             className: this.selectedCustomerTypes.includes(o.id)
@@ -965,7 +998,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         if (!this.validTo) return false;
         if (!this.isExistingOffer && this.validFrom < this.todayDate) return false;
         if (!this.isExistingOffer && this.validTo < this.todayDate) return false;
-        if (this.isActiveModifyMode && this.validTo <= this.todayDate) return false;
+        if (this.isActiveModifyMode && this.validTo < this.todayDate) return false;
         if (this.validTo < this.validFrom) return false;
         if (this.selectedCustomerTypes.length === 0) return false;
         if (!this.selectedProductFamily) return false;
@@ -1176,10 +1209,37 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         this.showOverlapConfirm = false;
         this.overlapMode = '';
         this._activeOverlapConfirmed = false;
+        this._datesOverlapConfirmed = false;
+    }
+
+    // Two scheduled versions cannot share days, so the user has to fix the dates. Overlapping the
+    // active version is allowed: the active version is shortened (confirmed in the overlap dialog).
+    datesConflictMessage(c) {
+        if (!c) return '';
+        if (c.hasScheduledOverlap) {
+            return `These dates overlap the scheduled version ${c.scheduledName} (${c.scheduledValidFrom} to ${c.scheduledValidTo || 'open end'}). `
+                + 'Two scheduled versions cannot run at the same time. Change the dates.';
+        }
+        return '';
+    }
+
+    showDatesConflict(message) {
+        this.dispatchEvent(new ShowToastEvent({
+            title: 'Dates overlap another version',
+            message,
+            variant: 'error',
+            mode: 'sticky'
+        }));
     }
 
     handleOverlapConfirmAndContinue() {
         this.showOverlapConfirm = false;
+        if (this.overlapMode === 'save-dates') {
+            this.overlapMode = '';
+            this._datesOverlapConfirmed = true;
+            this.handleSave(this._pendingActivate, this._pendingCloseAfter);
+            return;
+        }
         if (this.overlapMode === 'active-valid-to') {
             this.overlapMode = '';
             this._activeOverlapConfirmed = true;
@@ -1227,14 +1287,24 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
             // is locked, and a Valid To that runs into a scheduled version is checked on save.
             if (this._recordId && this.validFrom && this.validTo && !this.isActiveModifyMode) {
                 try {
-                    const overlap = await checkDateOverlap({
+                    const overlap = await checkVersionDates({
                         offerId: this._recordId,
+                        versionId: this._sourceVersionId || this.currentVersionSfId || null,
                         newValidFrom: this.validFrom,
                         newValidTo: this.validTo
                     });
-                    if (overlap && overlap.hasOverlap) {
-                        this.overlapCurrentValidFrom = overlap.currentValidFrom || '';
-                        this.overlapCurrentValidTo   = overlap.currentValidTo   || '';
+                    const startsLater = this.validFrom > this.todayDate;
+                    const conflict = startsLater ? this.datesConflictMessage(overlap) : '';
+                    if (conflict) {
+                        this.showDatesConflict(conflict);
+                        return; // hold on step 1 until the dates are fixed
+                    }
+                    if (overlap && overlap.hasActiveOverlap) {
+                        // A later start shortens the active version; starting now replaces it on activation.
+                        this.overlapMode = 'next-step';
+                        this.overlapStartsLater = startsLater;
+                        this.overlapCurrentValidFrom = overlap.activeValidFrom || '';
+                        this.overlapCurrentValidTo   = overlap.activeValidTo   || '';
                         this.showOverlapConfirm = true;
                         return; // hold on step 1 until user resolves
                     }
@@ -1261,11 +1331,9 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     handleCustomerTypeToggle(event) {
         const value = event.currentTarget.dataset.value;
-        if (this.selectedCustomerTypes.includes(value)) {
-            this.selectedCustomerTypes = this.selectedCustomerTypes.filter(t => t !== value);
-        } else {
-            this.selectedCustomerTypes = [...this.selectedCustomerTypes, value];
-        }
+        this.selectedCustomerTypes = this.selectedCustomerTypes.includes(value)
+            ? this.selectedCustomerTypes.filter(t => t !== value)
+            : [value];
 
         if (this.selectedProductFamily) {
             const validFamilies = this.filteredProductFamilyOptions.map(f => f.value);
@@ -1316,15 +1384,13 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
             });
     }
 
-    // MERGE 2026-09-14: pre-fill offerParams for Autopopulate (referenceValue) and Apriori
-    // (defaultValue) attributes when the user hasn't already entered a value.
+    // Pre-fills a range slider and any attribute linked to a reference value (Autopopulate)
+    // when the operator has not entered a value yet. Every value stays editable.
     seedAutoValues(rows) {
         (rows || []).forEach(a => {
             const field = a.fieldApiName;
             if (!field) return;
-            const seed = a.valueSource === 'Autopopulate' ? a.referenceValue
-                : a.valueSource === 'Apriori' ? (a.defaultValue ?? null)
-                : null;
+            const seed = a.valueSource === 'Autopopulate' ? a.referenceValue : null;
             if (seed !== null && seed !== undefined && seed !== '') {
                 const cur = this.offerParams[field];
                 if (cur === undefined || cur === '') {
@@ -1481,9 +1547,9 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         this.handleSave(false, true);
     }
 
-    // Save keeps the form open and writes it as it is; the version status does not change.
+    // Save writes the form as it is; it stays open on the early steps and closes from the summary.
     handleSaveInPlace() {
-        this.handleSave(false, false);
+        this.handleSave(false, this.isLastStep);
     }
 
     handleSaveAndActivate() {
@@ -1547,6 +1613,43 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
             }
         }
         this._activeOverlapConfirmed = false;
+
+        // A version that will start later (a scheduled one being edited, or one being scheduled)
+        // checks its dates against the rest of the offer before anything is written.
+        // A version that will start later (a scheduled one being edited, or one being scheduled)
+        // checks its dates before anything is written: another scheduled version in the way is
+        // refused, and the active version being shortened needs a confirmation.
+        const startsLater = this.validFrom && this.validFrom > this.todayDate;
+        const schedulesDates = this.isVersionScheduledActivation || activateImmediately === true;
+        if (this._recordId && this.validTo && startsLater && schedulesDates
+                && !this.isActiveModifyMode && !this._datesOverlapConfirmed) {
+            try {
+                const clash = await checkVersionDates({
+                    offerId: this._recordId,
+                    versionId: this._sourceVersionId || this.currentVersionSfId || null,
+                    newValidFrom: this.validFrom,
+                    newValidTo: this.validTo
+                });
+                const conflict = this.datesConflictMessage(clash);
+                if (conflict) {
+                    this.showDatesConflict(conflict);
+                    return;
+                }
+                if (clash && clash.hasActiveOverlap) {
+                    this.overlapMode = 'save-dates';
+                    this.overlapStartsLater = true;
+                    this.overlapCurrentValidFrom = clash.activeValidFrom || '';
+                    this.overlapCurrentValidTo = clash.activeValidTo || '';
+                    this._pendingActivate = activateImmediately;
+                    this._pendingCloseAfter = closeAfter;
+                    this.showOverlapConfirm = true;
+                    return;
+                }
+            } catch (e) {
+                // non-blocking: the server refuses overlapping scheduled versions on save
+            }
+        }
+        this._datesOverlapConfirmed = false;
 
         this.isLoading = true;
         let _step = 'init';

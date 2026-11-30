@@ -80,6 +80,7 @@ public with sharing class MarketingDictionaryManagerController {
     @AuraEnabled
     public static Id saveProductRecord(Marketing_Dictionary__c record) {
         try {
+            validatePersonFilter(record);
             Id productRecordTypeId = getRecordTypeId('Product');
             record.RecordTypeId = productRecordTypeId;
             String oldName = null;
@@ -108,6 +109,8 @@ public with sharing class MarketingDictionaryManagerController {
                 );
             }
             return record.Id;
+        } catch (AuraHandledException ahe) {
+            throw ahe;
         } catch (Exception e) {
             throw new AuraHandledException(e.getMessage());
         }
@@ -242,7 +245,7 @@ public with sharing class MarketingDictionaryManagerController {
     @AuraEnabled(cacheable=true)
     public static List<Marketing_Dictionary__c> getPersonRecords() {
         return [
-            SELECT Id, Name, Dictionary_Sub_Type__c
+            SELECT Id, Name, Dictionary_Sub_Type__c, Data360_Filter_JSON__c
             FROM Marketing_Dictionary__c
             WHERE RecordType.DeveloperName = 'Product'
             AND Dictionary_Sub_Type__c IN ('Customer Type', 'Audience Type')
@@ -266,7 +269,8 @@ public with sharing class MarketingDictionaryManagerController {
                 (SELECT Id, Day_Of_Week__c, Is_Fully_Blocked__c, Blocked_From_Hour__c, Blocked_To_Hour__c
                  FROM Blackout_Day_Rules__r ORDER BY Day_Of_Week__c ASC),
                 (SELECT Id, Name, Description__c, Image_URL__c FROM Channel_Banner_Types__r ORDER BY Name ASC),
-                (SELECT Id, Name, App_Screen__c, Banner_Type__c, Banner_Type__r.Name, Position_Description__c
+                (SELECT Id, Name, App_Screen__c, Banner_Type__c, Banner_Type__r.Name, Position_Description__c,
+                        Impact_Campaign_Score_Logic__c, Product_Family_Dict__c, Product_Family_Dict__r.Name
                  FROM Channel_Banner_Placements__r ORDER BY App_Screen__c ASC, Name ASC),
                 (SELECT Id, Name FROM Channel_Banner_Intent_Targets__r ORDER BY Name ASC),
                 (SELECT Id, Name, Intent_Target__c, Intent_Target__r.Name
@@ -540,7 +544,8 @@ public with sharing class MarketingDictionaryManagerController {
         return [
             SELECT Id, Name, Dictionary_Sub_Type__c, Topic_Description__c,
                    Include_In_Emergency__c, Is_Active__c, Is_Default__c, Distribution_Percent__c,
-                   Campaign_Type_Icon__c,
+                   Audience_Type_Dict__c, Audience_Type_Dict__r.Name, Path_Description__c,
+                   Impact_Campaign_Score_Logic__c, Campaign_Type_Icon__c,
                    Topic_Group_Dict__c, Topic_Group_Dict__r.Name,
                    Define_Campaign_Groups__c, Timing_Evaluation_Type__c,
                    Campaign_Type_Dict__c, Campaign_Type_Dict__r.Name,
@@ -748,7 +753,7 @@ public with sharing class MarketingDictionaryManagerController {
         }
     }
 
-    private static List<String> dataSpaceApiNames() {
+    public static List<String> dataSpaceApiNames() {
         List<String> names = new List<String>();
         Set<String> seen = new Set<String>();
         try {
@@ -951,6 +956,9 @@ public with sharing class MarketingDictionaryManagerController {
                 record.Product_Family__c, 'Product Family'
             );
             record.Family_of_Needs__c = null;
+            if (record.Product_Family__c.split(';').size() > 1) {
+                throw new AuraHandledException('A model definition covers exactly one Product Family.');
+            }
         } else if (record.Offering_Type__c == 'Family of Needs') {
             if (String.isBlank(record.Family_of_Needs__c)) {
                 throw new AuraHandledException('Select at least one Family of Needs.');
@@ -1106,6 +1114,14 @@ public with sharing class MarketingDictionaryManagerController {
                     }
                 }
             }
+            if (subType == 'Activation Path') {
+                Boolean audienceMissing = record.Id == null
+                    ? record.Audience_Type_Dict__c == null
+                    : record.isSet('Audience_Type_Dict__c') && record.Audience_Type_Dict__c == null;
+                if (audienceMissing) {
+                    throwPathError('Select the audience type this activation path applies to.');
+                }
+            }
             Boolean makeDefault = false;
             if (subType == 'Locale') {
                 // Unset checkboxes read as false, so only fields the caller actually sent count.
@@ -1153,6 +1169,342 @@ public with sharing class MarketingDictionaryManagerController {
         } catch (Exception e) {
             throw new AuraHandledException(e.getMessage());
         }
+    }
+
+    /**
+     * Locale list for the Locales tab. Not cacheable so a save is always followed by fresh rows.
+     */
+    @AuraEnabled
+    public static List<Marketing_Dictionary__c> getLocales() {
+        return [
+            SELECT Id, Name, Topic_Description__c, Is_Active__c, Is_Default__c
+            FROM Marketing_Dictionary__c
+            WHERE RecordType.DeveloperName = 'Campaign'
+            AND Dictionary_Sub_Type__c = 'Locale'
+            ORDER BY Name ASC
+            LIMIT 500
+        ];
+    }
+
+    /**
+     * Toggling a Default switch. Every locale row is first set to not default, then (only when
+     * makeDefault is true) the chosen row is set to default and activated. Returns the saved list.
+     */
+    @AuraEnabled
+    public static List<Marketing_Dictionary__c> setDefaultLocale(Id recordId, Boolean makeDefault) {
+        try {
+            List<Marketing_Dictionary__c> locales = [
+                SELECT Id, Is_Default__c, Is_Active__c
+                FROM Marketing_Dictionary__c
+                WHERE RecordType.DeveloperName = 'Campaign'
+                AND Dictionary_Sub_Type__c = 'Locale'
+                FOR UPDATE
+            ];
+            Boolean found = false;
+            List<Marketing_Dictionary__c> changed = new List<Marketing_Dictionary__c>();
+            for (Marketing_Dictionary__c loc : locales) {
+                Boolean target = makeDefault == true && loc.Id == recordId;
+                if (target) {
+                    found = true;
+                }
+                Boolean needsActivation = target && loc.Is_Active__c != true;
+                if ((loc.Is_Default__c == true) != target || needsActivation) {
+                    loc.Is_Default__c = target;
+                    if (needsActivation) {
+                        loc.Is_Active__c = true;
+                    }
+                    changed.add(loc);
+                }
+            }
+            if (makeDefault == true && !found) {
+                throw new AuraHandledException('Locale was not found.');
+            }
+            if (!changed.isEmpty()) {
+                update changed;
+            }
+            return getLocales();
+        } catch (AuraHandledException ahe) {
+            ahe.setMessage(ahe.getMessage());
+            throw ahe;
+        } catch (Exception e) {
+            AuraHandledException ex = new AuraHandledException(e.getMessage());
+            ex.setMessage(e.getMessage());
+            throw ex;
+        }
+    }
+
+    /**
+     * Saves a Locale and returns the refreshed locale list in the same call.
+     */
+    @AuraEnabled
+    public static List<Marketing_Dictionary__c> saveLocale(Marketing_Dictionary__c record) {
+        record.Dictionary_Sub_Type__c = 'Locale';
+        if (record.isSet('Name')) {
+            String code = record.Name == null ? null : record.Name.trim();
+            if (!SalesforceLocaleController.isSupportedLocale(code)) {
+                throwLocaleError('"' + code + '" is not a Salesforce locale. Pick one from the list (e.g. pl_PL).');
+            }
+            Id currentId = record.Id;
+            Integer duplicates = [
+                SELECT COUNT()
+                FROM Marketing_Dictionary__c
+                WHERE RecordType.DeveloperName = 'Campaign'
+                AND Dictionary_Sub_Type__c = 'Locale'
+                AND Name = :code
+                AND Id != :currentId
+            ];
+            if (duplicates > 0) {
+                throwLocaleError('Locale ' + code + ' already exists.');
+            }
+            record.Name = code;
+        }
+        saveCampaignRecord(record);
+        return getLocales();
+    }
+
+    /**
+     * Creates one Locale dictionary row per Salesforce locale code. The description is shared.
+     * The first row becomes the default only when no default exists yet.
+     */
+    @AuraEnabled
+    public static List<Marketing_Dictionary__c> saveLocales(List<String> localeCodes, String description) {
+        try {
+            if (localeCodes == null || localeCodes.isEmpty()) {
+                throwLocaleError('Select at least one locale.');
+            }
+            List<String> codes = new List<String>();
+            Set<String> seen = new Set<String>();
+            for (String raw : localeCodes) {
+                String code = raw == null ? null : raw.trim();
+                if (!SalesforceLocaleController.isSupportedLocale(code)) {
+                    throwLocaleError('"' + code + '" is not a Salesforce locale. Pick one from the list (e.g. pl_PL).');
+                }
+                if (!seen.add(code)) {
+                    throwLocaleError('Locale ' + code + ' was selected more than once.');
+                }
+                codes.add(code);
+            }
+            List<Marketing_Dictionary__c> existing = [
+                SELECT Name
+                FROM Marketing_Dictionary__c
+                WHERE RecordType.DeveloperName = 'Campaign'
+                AND Dictionary_Sub_Type__c = 'Locale'
+                AND Name IN :seen
+            ];
+            if (!existing.isEmpty()) {
+                throwLocaleError('Locale ' + existing[0].Name + ' already exists.');
+            }
+            Boolean hasDefault = [
+                SELECT COUNT()
+                FROM Marketing_Dictionary__c
+                WHERE RecordType.DeveloperName = 'Campaign'
+                AND Dictionary_Sub_Type__c = 'Locale'
+                AND Is_Default__c = true
+            ] > 0;
+            Id campaignRecordTypeId = getRecordTypeId('Campaign');
+            List<Marketing_Dictionary__c> rows = new List<Marketing_Dictionary__c>();
+            for (Integer i = 0; i < codes.size(); i++) {
+                rows.add(new Marketing_Dictionary__c(
+                    Name = codes[i],
+                    RecordTypeId = campaignRecordTypeId,
+                    Dictionary_Sub_Type__c = 'Locale',
+                    Topic_Description__c = description,
+                    Is_Active__c = true,
+                    Is_Default__c = !hasDefault && i == 0
+                ));
+            }
+            insert rows;
+            return getLocales();
+        } catch (AuraHandledException ahe) {
+            ahe.setMessage(ahe.getMessage());
+            throw ahe;
+        } catch (Exception e) {
+            throwLocaleError(e.getMessage());
+            return null;
+        }
+    }
+
+    /** Updates descriptions only. Locale codes are left unchanged. */
+    @AuraEnabled
+    public static List<Marketing_Dictionary__c> updateLocaleDescriptions(List<Id> recordIds, String description) {
+        try {
+            List<Marketing_Dictionary__c> rows = [
+                SELECT Id
+                FROM Marketing_Dictionary__c
+                WHERE Id IN :recordIds
+                AND Dictionary_Sub_Type__c = 'Locale'
+            ];
+            for (Marketing_Dictionary__c row : rows) {
+                row.Topic_Description__c = description;
+            }
+            if (!rows.isEmpty()) {
+                update rows;
+            }
+            return getLocales();
+        } catch (Exception e) {
+            throwLocaleError(e.getMessage());
+            return null;
+        }
+    }
+
+    private static void throwLocaleError(String message) {
+        AuraHandledException ex = new AuraHandledException(message);
+        ex.setMessage(message);
+        throw ex;
+    }
+
+    /**
+     * Saves edits to existing Activation Paths (name, audience type, active flag, allocation) in one step and keeps
+     * the distribution consistent. After the change every path must have an audience type, and for each audience
+     * type the active paths must add up to exactly 100% (with at least one active path). Names must be filled in
+     * and unique, and an inactive path always carries 0%.
+     * The audience and allocation rules are only checked when the call changes an audience, an active flag or an
+     * allocation, so a rename never fails because of an older, unrelated distribution.
+     */
+    @AuraEnabled
+    public static void saveActivationPaths(List<Marketing_Dictionary__c> records) {
+        try {
+            if (records == null || records.isEmpty()) {
+                return;
+            }
+            Map<Id, Marketing_Dictionary__c> current = new Map<Id, Marketing_Dictionary__c>([
+                SELECT Id, Name, Is_Active__c, Distribution_Percent__c, Audience_Type_Dict__c
+                FROM Marketing_Dictionary__c
+                WHERE RecordType.DeveloperName = 'Campaign'
+                AND Dictionary_Sub_Type__c = 'Activation Path'
+                LIMIT 200
+            ]);
+            Map<Id, Marketing_Dictionary__c> next = new Map<Id, Marketing_Dictionary__c>();
+            for (Marketing_Dictionary__c path : current.values()) {
+                next.put(path.Id, path.clone(true, true, true, true));
+            }
+            Boolean allocationTouched = false;
+            Set<Id> audienceIds = new Set<Id>();
+            List<Marketing_Dictionary__c> changes = new List<Marketing_Dictionary__c>();
+            for (Marketing_Dictionary__c incoming : records) {
+                if (incoming.Id == null || !current.containsKey(incoming.Id)) {
+                    throwPathError('Only existing activation paths can be edited here.');
+                }
+                Marketing_Dictionary__c target = next.get(incoming.Id);
+                Marketing_Dictionary__c change = new Marketing_Dictionary__c(Id = incoming.Id);
+                if (incoming.isSet('Name')) {
+                    target.Name = incoming.Name == null ? null : incoming.Name.trim();
+                    change.Name = target.Name;
+                }
+                if (incoming.isSet('Path_Description__c')) {
+                    String description = incoming.Path_Description__c == null ? null : incoming.Path_Description__c.trim();
+                    if (String.isBlank(description)) {
+                        description = null;
+                    }
+                    if (description != null && description.length() > 255) {
+                        throwPathError('The description can have at most 255 characters.');
+                    }
+                    change.Path_Description__c = description;
+                }
+                if (incoming.isSet('Audience_Type_Dict__c')) {
+                    target.Audience_Type_Dict__c = incoming.Audience_Type_Dict__c;
+                    change.Audience_Type_Dict__c = target.Audience_Type_Dict__c;
+                    allocationTouched = true;
+                    if (target.Audience_Type_Dict__c != null) {
+                        audienceIds.add(target.Audience_Type_Dict__c);
+                    }
+                }
+                if (incoming.isSet('Is_Active__c')) {
+                    target.Is_Active__c = incoming.Is_Active__c == true;
+                    change.Is_Active__c = target.Is_Active__c;
+                    allocationTouched = true;
+                }
+                if (incoming.isSet('Distribution_Percent__c')) {
+                    target.Distribution_Percent__c = incoming.Distribution_Percent__c;
+                    allocationTouched = true;
+                }
+                if (target.Is_Active__c != true) {
+                    target.Distribution_Percent__c = 0;
+                }
+                if (allocationTouched) {
+                    change.Distribution_Percent__c = target.Distribution_Percent__c == null ? 0 : target.Distribution_Percent__c;
+                }
+                changes.add(change);
+            }
+
+            Set<String> names = new Set<String>();
+            for (Marketing_Dictionary__c path : next.values()) {
+                String name = path.Name == null ? '' : path.Name.trim();
+                if (String.isBlank(name)) {
+                    throwPathError('Every activation path needs a name.');
+                }
+                if (!names.add(name.toLowerCase())) {
+                    throwPathError('Activation path names must be unique. "' + name + '" is used more than once.');
+                }
+            }
+            if (allocationTouched) {
+                validateActivationPathDistribution(next.values(), audienceIds);
+            }
+            update changes;
+        } catch (AuraHandledException ahe) {
+            throw ahe;
+        } catch (Exception e) {
+            throwPathError(e.getMessage());
+        }
+    }
+
+    private static void validateActivationPathDistribution(
+        List<Marketing_Dictionary__c> paths,
+        Set<Id> audienceIdsToCheck
+    ) {
+        Set<Id> audienceIds = new Set<Id>();
+        for (Marketing_Dictionary__c path : paths) {
+            if (path.Audience_Type_Dict__c == null) {
+                throwPathError('Select an audience type for every activation path.');
+            }
+            audienceIds.add(path.Audience_Type_Dict__c);
+        }
+        Map<Id, Marketing_Dictionary__c> audiences = new Map<Id, Marketing_Dictionary__c>([
+            SELECT Id, Name
+            FROM Marketing_Dictionary__c
+            WHERE Id IN :audienceIds
+            AND Dictionary_Sub_Type__c = 'Audience Type'
+        ]);
+        for (Id audienceId : audienceIdsToCheck) {
+            if (!audiences.containsKey(audienceId)) {
+                throwPathError('The selected audience type does not exist. Pick one from the Person section.');
+            }
+        }
+        Map<Id, Decimal> totals = new Map<Id, Decimal>();
+        Map<Id, Integer> activeCounts = new Map<Id, Integer>();
+        for (Marketing_Dictionary__c path : paths) {
+            if (!totals.containsKey(path.Audience_Type_Dict__c)) {
+                totals.put(path.Audience_Type_Dict__c, 0);
+                activeCounts.put(path.Audience_Type_Dict__c, 0);
+            }
+            if (path.Is_Active__c != true) {
+                continue;
+            }
+            Decimal percent = path.Distribution_Percent__c == null ? 0 : path.Distribution_Percent__c;
+            if (percent < 0 || percent > 100) {
+                throwPathError('Allocations must be between 0 and 100%.');
+            }
+            totals.put(path.Audience_Type_Dict__c, totals.get(path.Audience_Type_Dict__c) + percent);
+            activeCounts.put(path.Audience_Type_Dict__c, activeCounts.get(path.Audience_Type_Dict__c) + 1);
+        }
+        for (Id audienceId : totals.keySet()) {
+            String label = audiences.containsKey(audienceId) ? audiences.get(audienceId).Name : String.valueOf(audienceId);
+            if (activeCounts.get(audienceId) == 0) {
+                throwPathError('Audience type "' + label + '" needs at least one active path.');
+            }
+            if (Math.abs(totals.get(audienceId) - 100) > 0.005) {
+                throwPathError(
+                    'The active paths of audience type "' + label + '" add up to ' + totals.get(audienceId).setScale(2)
+                    + '%. They must add up to exactly 100%.'
+                );
+            }
+        }
+    }
+
+    private static void throwPathError(String message) {
+        AuraHandledException ex = new AuraHandledException(message);
+        ex.setMessage(message);
+        throw ex;
     }
 
     @AuraEnabled
@@ -1858,6 +2210,23 @@ public with sharing class MarketingDictionaryManagerController {
         return String.join(resolvedIds, '; ');
     }
 
+    /** A Person filter must be valid before it is saved; a blank filter clears it. */
+    private static void validatePersonFilter(Marketing_Dictionary__c record) {
+        if (record == null || String.isBlank(record.Data360_Filter_JSON__c)) {
+            if (record != null) {
+                record.Data360_Filter_JSON__c = null;
+            }
+            return;
+        }
+        try {
+            Data360PersonFilterService.validate(record.Data360_Filter_JSON__c);
+        } catch (Data360PersonFilterService.FilterException e) {
+            AuraHandledException invalid = new AuraHandledException(e.getMessage());
+            invalid.setMessage(e.getMessage());
+            throw invalid;
+        }
+    }
+
     private static Id getRecordTypeId(String developerName) {
         return Schema.SObjectType.Marketing_Dictionary__c
             .getRecordTypeInfosByDeveloperName()
@@ -1912,18 +2281,25 @@ public with sharing class MarketingDictionaryManagerController {
                    Base_Score_Column__c, Base_Score_Formula_Mode__c, Base_Score_Factor__c, Base_Score_Formula__c,
                    Calibrated_Base_Score_Column__c, Calibrated_Score_Formula_Mode__c,
                    Calibrated_Score_Factor__c, Calibrated_Score_Formula__c,
-                   Model_From_Date__c, Model_To_Date__c
+                   Model_From_Date__c, Model_To_Date__c,
+                   Status__c, Activated_On__c, Historized_On__c, Scoring_Model__r.Is_Active__c
             FROM Scoring_Model_Setting__c
-            ORDER BY Scoring_Model__r.Name ASC NULLS LAST, Name ASC
+            ORDER BY Scoring_Model__r.Name ASC NULLS LAST, Status__c ASC, Model_From_Date__c DESC
             LIMIT 2000
         ];
     }
 
     @AuraEnabled
-    public static Id saveScoringModelSetting(Scoring_Model_Setting__c record) {
+    public static Id saveScoringModelSetting(Scoring_Model_Setting__c record, Boolean activateNow) {
         try {
             if (record == null || record.Scoring_Model__c == null) {
                 throw new AuraHandledException('Model ID is required.');
+            }
+            if (record.Id != null) {
+                String currentStatus = [SELECT Status__c FROM Scoring_Model_Setting__c WHERE Id = :record.Id LIMIT 1].Status__c;
+                if (currentStatus == 'Historized') {
+                    throw new AuraHandledException('A historized setting cannot be edited. Create a new setting instead.');
+                }
             }
             List<Marketing_Dictionary__c> models = [
                 SELECT Id, Name, Dictionary_Sub_Type__c
@@ -1983,17 +2359,6 @@ public with sharing class MarketingDictionaryManagerController {
                 throw new AuraHandledException('Model From Date must be on or before Model To Date.');
             }
 
-            List<Scoring_Model_Setting__c> dupes = [
-                SELECT Id
-                FROM Scoring_Model_Setting__c
-                WHERE Scoring_Model__c = :model.Id
-                AND Id != :record.Id
-                LIMIT 1
-            ];
-            if (!dupes.isEmpty()) {
-                throw new AuraHandledException('This model already has a setting. Edit the existing configuration.');
-            }
-
             String settingName = model.Name == null ? 'Model Setting' : model.Name.trim();
             if (settingName.length() > 80) {
                 settingName = settingName.substring(0, 80);
@@ -2017,16 +2382,43 @@ public with sharing class MarketingDictionaryManagerController {
                 Model_From_Date__c = record.Model_From_Date__c,
                 Model_To_Date__c = record.Model_To_Date__c
             );
+            if (record.Id == null) {
+                row.Status__c = activateNow == true ? 'Active' : 'Draft';
+            } else if (activateNow == true) {
+                row.Status__c = 'Active';
+            }
             upsert row;
             return row.Id;
         } catch (AuraHandledException ahe) {
             throw ahe;
         } catch (DmlException dml) {
-            String msg = dml.getDmlMessage(0);
-            if (msg != null && msg.toLowerCase().contains('duplicate')) {
-                throw new AuraHandledException('This model already has a setting. Edit the existing configuration.');
-            }
-            throw new AuraHandledException(msg);
+            throw new AuraHandledException(dml.getDmlMessage(0));
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static void activateScoringModelSetting(Id recordId) {
+        try {
+            ScoringModelSettingService.activateSetting(recordId);
+        } catch (AuraHandledException ahe) {
+            throw ahe;
+        } catch (DmlException dml) {
+            throw new AuraHandledException(dml.getDmlMessage(0));
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static void deactivateScoringModelSetting(Id recordId) {
+        try {
+            ScoringModelSettingService.deactivateSetting(recordId);
+        } catch (AuraHandledException ahe) {
+            throw ahe;
+        } catch (DmlException dml) {
+            throw new AuraHandledException(dml.getDmlMessage(0));
         } catch (Exception e) {
             throw new AuraHandledException(e.getMessage());
         }
@@ -2037,6 +2429,11 @@ public with sharing class MarketingDictionaryManagerController {
         try {
             if (recordId == null) {
                 throw new AuraHandledException('Model setting is required.');
+            }
+            for (Scoring_Model_Setting__c existing : [SELECT Status__c FROM Scoring_Model_Setting__c WHERE Id = :recordId LIMIT 1]) {
+                if (existing.Status__c == 'Active') {
+                    throw new AuraHandledException('The live setting cannot be deleted. Deactivate it first.');
+                }
             }
             delete [
                 SELECT Id

@@ -60,7 +60,7 @@
             <targetReference>Send_to_MCE</targetReference>
         </connector>
         <object>DMO_UC1_FunnelAbandonment_EXIT_UAT__dlm</object>
-        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <recordTriggerType>Create</recordTriggerType>
         <triggerType>DataCloudDataChange</triggerType>
     </start>
     <status>Draft</status>
