@@ -41,6 +41,18 @@ private class CampaignExclusionControllerTest {
     }
 
     @IsTest
+    static void searchDataCloudSources_shortTermEmptyAndNeverThrows() {
+        Test.startTest();
+        List<CampaignExclusionController.DataCloudObjectOption> shortHits =
+            CampaignExclusionController.searchDataCloudSources('dmo', 'a');
+        List<CampaignExclusionController.DataCloudObjectOption> dloHits =
+            CampaignExclusionController.searchDataCloudSources('dlo', 'Scores');
+        Test.stopTest();
+        System.assertEquals(0, shortHits.size());
+        System.assertNotEquals(null, dloHits);
+    }
+
+    @IsTest
     static void getExclusionRecordFieldOptions_campaignMemberShape() {
         Test.startTest();
         List<CampaignExclusionController.FieldOption> fields =

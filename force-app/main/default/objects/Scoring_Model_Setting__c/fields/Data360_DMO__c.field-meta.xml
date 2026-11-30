@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Data360_DMO__c</fullName>
-    <description>Qualified API name of the Data360 DMO (ends with __dlm) that supplies score columns.</description>
+    <description>API name of the Data360 DMO (__dlm) or DLO (__dll) that supplies score columns. See Data360 Object Type.</description>
     <externalId>false</externalId>
-    <label>Data360 DMO</label>
+    <label>Data360 Source Object</label>
     <length>255</length>
     <required>true</required>
     <trackTrending>false</trackTrending>
