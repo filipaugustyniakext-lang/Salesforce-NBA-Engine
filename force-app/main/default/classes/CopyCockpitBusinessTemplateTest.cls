@@ -18,7 +18,7 @@ private class CopyCockpitBusinessTemplateTest {
     static void saveAsBusinessTemplateCreatesASingleVariantTemplate() {
         CC_Message_Metadata__c source = insertMessage('BAN_PL_pl_Welcome_1', '{"bannerType":"Hero"}');
         Test.startTest();
-        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, '  Welcome hero  ');
+        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, '  Welcome hero  ').id;
         Test.stopTest();
 
         CC_Message_Metadata__c template = [
@@ -41,7 +41,7 @@ private class CopyCockpitBusinessTemplateTest {
     @IsTest
     static void templatesAndMessagesAreListedSeparately() {
         CC_Message_Metadata__c source = insertMessage('BAN_PL_pl_List_1', null);
-        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'List template');
+        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'List template').id;
 
         List<CC_Message_Metadata__c> templates = CopyCockpitController.getBusinessTemplates('Banner');
         System.assertEquals(1, templates.size());
@@ -59,7 +59,8 @@ private class CopyCockpitBusinessTemplateTest {
     @IsTest
     static void saveAsBusinessTemplateValidatesTheName() {
         CC_Message_Metadata__c source = insertMessage('BAN_PL_pl_Name_1', null);
-        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Taken');
+        CC_Message_Metadata__c other = insertMessage('BAN_PL_pl_Name_2', null);
+        Id templateId = CopyCockpitController.saveAsBusinessTemplate(other.Id, 'Taken').id;
 
         for (String badName : new List<String>{ '', '   ', 'Taken', 'x'.repeat(81) }) {
             try {
@@ -82,7 +83,7 @@ private class CopyCockpitBusinessTemplateTest {
     static void businessTemplatesHaveNoLifecycleAndAreNotPushed() {
         CC_Message_Metadata__c source = insertMessage('BAN_PL_pl_Life_1', null);
         Test.startTest();
-        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Life template');
+        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Life template').id;
         System.assertEquals(0, Limits.getFutureCalls(), 'A Business Template is never pushed to MCE');
         Test.stopTest();
 
@@ -110,7 +111,7 @@ private class CopyCockpitBusinessTemplateTest {
             'BAN_PL_pl_Preset_1',
             '{"bannerType":"Hero","placeholderIds":["a0X000000000001AAA"]}'
         );
-        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Preset template');
+        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Preset template').id;
 
         Id created = CopyCockpitController.createMessage(JSON.serialize(new Map<String, Object>{
             'messageName' => 'BAN_PL_pl_FromTemplate_1',
@@ -155,7 +156,7 @@ private class CopyCockpitBusinessTemplateTest {
     @IsTest
     static void businessTemplateOfAnotherChannelTypeIsRejected() {
         CC_Message_Metadata__c source = insertMessage('BAN_PL_pl_Other_1', null);
-        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Banner only');
+        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Banner only').id;
         try {
             CopyCockpitController.createMessage(JSON.serialize(new Map<String, Object>{
                 'messageName' => 'EML_PL_pl_Wrong_1',
@@ -175,9 +176,90 @@ private class CopyCockpitBusinessTemplateTest {
     @IsTest
     static void businessTemplatesCanBeDeleted() {
         CC_Message_Metadata__c source = insertMessage('BAN_PL_pl_Del_1', null);
-        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Delete me');
+        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Delete me').id;
         System.assertEquals(1, CopyCockpitController.deleteMessageVariants(new List<Id>{ templateId }));
         System.assertEquals(0, CopyCockpitController.getBusinessTemplates('Banner').size());
         System.assertEquals(1, [SELECT COUNT() FROM CC_Message_Metadata__c WHERE Id = :source.Id]);
+    }
+
+    private static Id createFromTemplate(Id templateId, String stem) {
+        return CopyCockpitController.createMessage(JSON.serialize(new Map<String, Object>{
+            'messageName' => stem + '_1',
+            'nameStem' => stem,
+            'version' => 1,
+            'channelName' => 'Banner',
+            'channelType' => 'Banner',
+            'language' => 'PL',
+            'businessTemplateId' => templateId
+        }));
+    }
+
+    @IsTest
+    static void businessTemplateUsedAsASourceCannotBeDeleted() {
+        CC_Message_Metadata__c source = insertMessage('BAN_PL_pl_Used_1', null);
+        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Used template').id;
+        Id messageId = createFromTemplate(templateId, 'BAN_PL_pl_UsesTemplate');
+        System.assertEquals(templateId, [SELECT Business_Template__c FROM CC_Message_Metadata__c WHERE Id = :messageId].Business_Template__c);
+        System.assertEquals(1, CopyCockpitController.getBusinessTemplateUsage('Banner').get(String.valueOf(templateId)));
+
+        try {
+            CopyCockpitController.deleteMessageVariants(new List<Id>{ templateId });
+            System.assert(false, 'A template used by a message cannot be deleted');
+        } catch (AuraHandledException e) {
+            System.assert(e.getMessage().contains('used as a source by 1 message'), e.getMessage());
+        }
+        System.assertEquals(1, [SELECT COUNT() FROM CC_Message_Metadata__c WHERE Id = :templateId]);
+
+        CopyCockpitController.deleteMessageVariants(new List<Id>{ messageId });
+        System.assertEquals(0, CopyCockpitController.getBusinessTemplateUsage('Banner').get(String.valueOf(templateId)));
+        System.assertEquals(1, CopyCockpitController.deleteMessageVariants(new List<Id>{ templateId }));
+    }
+
+    @IsTest
+    static void deletingTheTemplateTogetherWithItsMessagesIsAllowed() {
+        CC_Message_Metadata__c source = insertMessage('BAN_PL_pl_Together_1', null);
+        Id templateId = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Together template').id;
+        Id messageId = createFromTemplate(templateId, 'BAN_PL_pl_TogetherUses');
+        System.assertEquals(2, CopyCockpitController.deleteMessageVariants(new List<Id>{ templateId, messageId }));
+    }
+
+    @IsTest
+    static void savingAgainFromTheSameMessageUpdatesTheExistingTemplate() {
+        CC_Message_Metadata__c source = insertMessage('BAN_PL_pl_Upsert_1', '{"bannerType":"Hero"}');
+        System.assertEquals(null, CopyCockpitController.getExistingBusinessTemplate(source.Id));
+        CopyCockpitController.SaveBusinessTemplateResult first = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Upsert template');
+        System.assertEquals(false, first.updated);
+        System.assertEquals(first.id, CopyCockpitController.getExistingBusinessTemplate(source.Id).Id);
+        System.assertEquals(source.Id, [SELECT Source_Message__c FROM CC_Message_Metadata__c WHERE Id = :first.id].Source_Message__c);
+
+        update new CC_Message_Metadata__c(Id = source.Id, Subject__c = 'Changed', Message_Settings_JSON__c = '{"bannerType":"Compact"}');
+        CopyCockpitController.SaveBusinessTemplateResult second = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Upsert template');
+        System.assertEquals(true, second.updated);
+        System.assertEquals(first.id, second.id, 'The existing template is reused');
+        System.assertEquals(1, CopyCockpitController.getBusinessTemplates('Banner').size());
+        CC_Message_Metadata__c template = [
+            SELECT Subject__c, Message_Settings_JSON__c FROM CC_Message_Metadata__c WHERE Id = :first.id
+        ];
+        System.assertEquals('Changed', template.Subject__c);
+        System.assertEquals('{"bannerType":"Compact"}', template.Message_Settings_JSON__c);
+
+        CopyCockpitController.SaveBusinessTemplateResult renamed = CopyCockpitController.saveAsBusinessTemplate(source.Id, 'Renamed template');
+        System.assertEquals(first.id, renamed.id);
+        System.assertEquals('Renamed template', [SELECT Name FROM CC_Message_Metadata__c WHERE Id = :first.id].Name);
+    }
+
+    @IsTest
+    static void upsertKeepsOtherMessagesTemplatesApart() {
+        CC_Message_Metadata__c first = insertMessage('BAN_PL_pl_FirstSrc_1', null);
+        CC_Message_Metadata__c second = insertMessage('BAN_PL_pl_SecondSrc_1', null);
+        Id a = CopyCockpitController.saveAsBusinessTemplate(first.Id, 'Template A').id;
+        Id b = CopyCockpitController.saveAsBusinessTemplate(second.Id, 'Template B').id;
+        System.assertNotEquals(a, b);
+        try {
+            CopyCockpitController.saveAsBusinessTemplate(second.Id, 'Template A');
+            System.assert(false, 'The name of another template is still taken');
+        } catch (AuraHandledException e) {
+            System.assertNotEquals(null, e.getMessage());
+        }
     }
 }

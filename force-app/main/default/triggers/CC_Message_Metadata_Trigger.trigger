@@ -1,5 +1,9 @@
-trigger CC_Message_Metadata_Trigger on CC_Message_Metadata__c (before insert, before update, after delete, after update) {
-    if (Trigger.isBefore) {
+trigger CC_Message_Metadata_Trigger on CC_Message_Metadata__c (before insert, before update, before delete, after delete, after update) {
+    if (Trigger.isBefore && Trigger.isDelete) {
+        CcBusinessTemplate.blockDeleteWhenInUse(Trigger.old, Trigger.oldMap.keySet());
+    }
+
+    if (Trigger.isBefore && !Trigger.isDelete) {
         CcMessageLifecycleService.applyStatusDerivations(Trigger.new, Trigger.isUpdate ? Trigger.oldMap : null);
     }
 

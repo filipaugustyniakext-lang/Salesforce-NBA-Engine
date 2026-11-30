@@ -353,6 +353,17 @@ public with sharing class CcMessageLifecycleService {
     }
 
     public static Map<Id, TemplateCompatibility> changeSourceTemplates(Set<Id> messageIds, Id templateId) {
+        return changeSourceTemplates(messageIds, templateId, null, false);
+    }
+
+    /**
+     * Moves messages to another source template. businessTemplateId records which Business Template the new
+     * template came from (null clears the link). With allowUnsupported, blocks the new template cannot render are
+     * left untouched instead of rejecting the change: they stay in the message data and are not rendered.
+     */
+    public static Map<Id, TemplateCompatibility> changeSourceTemplates(
+        Set<Id> messageIds, Id templateId, Id businessTemplateId, Boolean allowUnsupported
+    ) {
         List<CC_Message_Metadata__c> messages = [
             SELECT Id, Name, Status__c, MessageVariantId__c, Message_Variant_Id__c, CurrentMessageVariantVersionId__c, Draft_Version_Id__c
             FROM CC_Message_Metadata__c WHERE Id IN :messageIds
@@ -367,7 +378,7 @@ public with sharing class CcMessageLifecycleService {
             issues.addAll(result.issues);
             mapping.putAll(result.blockMapping);
         }
-        if (!issues.isEmpty()) {
+        if (!issues.isEmpty() && allowUnsupported != true) {
             throw error('This template is not compatible with the message content:\n' + String.join(issues, '\n'));
         }
         Set<String> versions = new Set<String>();
@@ -377,6 +388,7 @@ public with sharing class CcMessageLifecycleService {
             if (message.Draft_Version_Id__c != null) versions.add(message.Draft_Version_Id__c);
             CC_Message_Metadata__c changes = CcMessageContentService.partialUpdate(message);
             changes.Source_Template__c = templateId;
+            changes.Business_Template__c = businessTemplateId;
             updates.add(changes);
         }
         List<CC_Message_Blocks__c> rows = [
@@ -386,6 +398,7 @@ public with sharing class CcMessageLifecycleService {
         ];
         for (CC_Message_Blocks__c row : rows) {
             String newId = mapping.get(row.BlockTemplateDefinitionId__c);
+            if (newId == null) continue;
             Map<String, Object> block = (Map<String, Object>) JSON.deserializeUntyped(CcMessageContentService.joinJson(row.ContentJson__c, row.ContentJsonPart2__c));
             block.put('blockTemplateDefinitionId', newId);
             row.BlockTemplateDefinitionId__c = newId;

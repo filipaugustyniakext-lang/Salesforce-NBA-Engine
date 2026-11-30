@@ -67,6 +67,7 @@ export default class CcTemplateWizard extends LightningElement {
     _annotated = { html: null, out: null };
     isLegacy = false;
     messageCount = 0;
+    liveMessageCount = 0;
 
     connectedCallback() {
         isolateNativeEvents(this);
@@ -99,6 +100,7 @@ export default class CcTemplateWizard extends LightningElement {
         this.status = detail.status;
         this.isLegacy = !detail.isV1;
         this.messageCount = detail.messageCount || 0;
+        this.liveMessageCount = detail.liveMessageCount || 0;
         this.basics = {
             slug: detail.slug || '',
             localeId: detail.localeId,
@@ -252,15 +254,30 @@ export default class CcTemplateWizard extends LightningElement {
         this.shell = { ...event.detail };
     }
 
-    async saveTemplateRecord(showToast = true) {
-        if (this.isActive && this.messageCount > 0) {
-            const confirmed = await LightningConfirm.open({
-                message: `This Active template is used by ${this.messageCount} message variant(s). Saving changes may affect how those messages render. Continue?`,
-                label: 'Update Active template',
-                theme: 'warning'
-            });
-            if (!confirmed) return false;
+    /**
+     * Warns before an edit that changes how live messages render. The live count is read again so the
+     * number in the warning is current, not the one loaded when the wizard opened.
+     */
+    async confirmLiveMessageImpact(label) {
+        if (!this.templateId) return true;
+        try {
+            const detail = await getTemplateDetail({ templateId: this.templateId });
+            this.liveMessageCount = detail.liveMessageCount || 0;
+            this.messageCount = detail.messageCount || 0;
+        } catch (error) {
+            // Fall back to the count loaded with the wizard.
         }
+        const count = this.liveMessageCount;
+        if (!count) return true;
+        return LightningConfirm.open({
+            message: `${count} active message${count === 1 ? ' is' : 's are'} using this template, this update may impact the final message preview rendering. Continue?`,
+            label,
+            theme: 'warning'
+        });
+    }
+
+    async saveTemplateRecord(showToast = true) {
+        if (!(await this.confirmLiveMessageImpact('Update template'))) return false;
         this.saving = true;
         try {
             const result = await saveTemplate({
@@ -362,14 +379,7 @@ export default class CcTemplateWizard extends LightningElement {
             this.toast('Block name is required', 'Give the content block a name.', 'warning');
             return;
         }
-        if (draft.status === 'Active') {
-            const confirmed = await LightningConfirm.open({
-                message: `This block is Active${draft.usageCount ? ` and used by ${draft.usageCount} message block(s)` : ''}. Changes may affect how existing messages render. Continue?`,
-                label: 'Update Active block',
-                theme: 'warning'
-            });
-            if (!confirmed) return;
-        }
+        if (!(await this.confirmLiveMessageImpact('Update block'))) return;
         this.saving = true;
         try {
             const result = await saveBlock({
@@ -396,6 +406,7 @@ export default class CcTemplateWizard extends LightningElement {
 
     async handleBlockStatus(event) {
         const { id, status } = event.currentTarget.dataset;
+        if (!(await this.confirmLiveMessageImpact('Change block status'))) return;
         try {
             await setBlockStatus({ blockId: id, status });
             await this.reloadBlocks();
@@ -408,6 +419,7 @@ export default class CcTemplateWizard extends LightningElement {
         const id = event.currentTarget.dataset.id;
         const confirmed = await LightningConfirm.open({ message: 'Delete this content block?', label: 'Delete block', theme: 'error' });
         if (!confirmed) return;
+        if (!(await this.confirmLiveMessageImpact('Delete block'))) return;
         try {
             await deleteBlock({ blockId: id });
             if (this.blockDraft?.id === id) this.blockDraft = null;

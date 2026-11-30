@@ -172,7 +172,8 @@ describe('c-copy-cockpit-add-modal', () => {
             productFamilyId: 'f1',
             productFamilyName: 'Cash Loan',
             offerId: 'o1',
-            sourceTemplateId: 't2'
+            sourceTemplateId: 't2',
+            businessTemplateId: null
         });
     });
 
@@ -345,12 +346,57 @@ describe('c-copy-cockpit-add-modal', () => {
             expect(byLabel(el, 'Save as Draft').disabled).toBe(true);
         });
 
-        it('edit mode has no creation method choice and does not load Business Templates', async () => {
+        it('edit mode shows the creation method, preselected from the current template', async () => {
             const el = build({ mode: 'edit', initialState: EDIT_STATE });
             await flush();
-            expect(radio(el)).toBeNull();
-            expect(getBusinessTemplates).not.toHaveBeenCalled();
+            expect(radio(el)).toBeTruthy();
+            expect(radio(el).value).toBe('master');
+            expect(radio(el).disabled).toBeFalsy();
+            expect(getBusinessTemplates).toHaveBeenCalledWith({ channelType: 'Banner' });
             expect(text(el)).toContain('Creation Method');
+        });
+
+        it('edit mode of a message created from a Business Template starts on that method', async () => {
+            const el = build({ mode: 'edit', initialState: { ...EDIT_STATE, businessTemplateId: 'b1' } });
+            const onSave = jest.fn();
+            el.addEventListener('save', onSave);
+            await flush();
+            await flush();
+            expect(radio(el).value).toBe('business');
+            expect(tiles(el).map(t => t.dataset.value)).toEqual(['b1']);
+            byLabel(el, 'Save Settings').click();
+            expect(onSave.mock.calls[0][0].detail.businessTemplateId).toBe('b1');
+        });
+
+        it('edit mode switches to a Business Template without touching the family or placeholders', async () => {
+            const el = build({ mode: 'edit', initialState: { ...EDIT_STATE, productFamilyId: 'f2', productFamilyName: 'Mortgage' } });
+            const onSave = jest.fn();
+            el.addEventListener('save', onSave);
+            await flush();
+            await pick(el, 'business');
+            expect(byLabel(el, 'Save Settings').disabled).toBe(true);
+            tiles(el)[0].click();
+            await flush();
+            byLabel(el, 'Save Settings').click();
+            const detail = onSave.mock.calls[0][0].detail;
+            expect(detail.businessTemplateId).toBe('b1');
+            expect(detail.sourceTemplateId).toBe('t2');
+            expect(detail.productFamilyId).toBe('f2');
+        });
+
+        it('locks the creation method and the tiles while the message is Live', async () => {
+            const el = build({ mode: 'edit', initialState: EDIT_STATE, templateChangeLocked: true });
+            const onSave = jest.fn();
+            el.addEventListener('save', onSave);
+            await flush();
+            expect(radio(el).disabled).toBe(true);
+            expect(text(el)).toContain('A Live message cannot change its template');
+            const tile = tiles(el).find(t => t.dataset.value === 't1');
+            expect(tile.className).toContain('add-modal-tile_disabled');
+            tile.click();
+            await flush();
+            byLabel(el, 'Save Settings').click();
+            expect(onSave.mock.calls[0][0].detail.sourceTemplateId).toBe('t2');
         });
     });
 });

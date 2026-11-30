@@ -159,6 +159,8 @@
                                             label="Change Source Template"
                                             icon-name="utility:insert_template"
                                             onclick={handleBulkChangeSourceTemplate}
+                                            disabled={bulkTemplateChangeDisabled}
+                                            title="Live variants must be set to Inactive before changing their template"
                                         ></lightning-button>
                                         <lightning-button
                                             label="Sync with MCE"
@@ -312,7 +314,9 @@
                                                         icon-name="utility:delete" 
                                                         variant="border-filled" 
                                                         onclick={handleMasterDelete} 
-                                                        alternative-text="Delete Message" 
+                                                        alternative-text={grp.deleteTitle}
+                                                        title={grp.deleteTitle}
+                                                        disabled={grp.deleteBlocked}
                                                         data-name={grp.messageName}
                                                         size="small" >    
                                                     </lightning-button-icon>
@@ -557,11 +561,21 @@
                     <h2 id="save-template-title" class="slds-modal__title">Save as Business Template</h2>
                 </header>
                 <div class="slds-modal__content slds-p-around_medium">
-                    <p class="slds-text-color_weak slds-m-bottom_small">
-                        A new Business Template is created from <strong>{saveTemplateSource}</strong>. It keeps the source
-                        template, product family, offer, placeholders and content, has no status and is never used by the
-                        NBA engine.
-                    </p>
+                    <template lwc:if={saveTemplateIsUpdate}>
+                        <p class="slds-text-color_weak slds-m-bottom_small">
+                            A Business Template from <strong>{saveTemplateSource}</strong> already exists:
+                            <strong>{saveTemplateExistingName}</strong>. Saving updates it with the current source template,
+                            product family, offer, placeholders and content of this message instead of creating a new one.
+                            Messages already created from it keep their own content.
+                        </p>
+                    </template>
+                    <template lwc:else>
+                        <p class="slds-text-color_weak slds-m-bottom_small">
+                            A new Business Template is created from <strong>{saveTemplateSource}</strong>. It keeps the source
+                            template, product family, offer, placeholders and content, has no status and is never used by the
+                            NBA engine.
+                        </p>
+                    </template>
                     <lightning-input
                         label="Business Template name"
                         value={saveTemplateName}
@@ -576,7 +590,7 @@
                 <footer class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={handleSaveTemplateCancel} disabled={saveTemplateSaving}></lightning-button>
                     <lightning-button
-                        label="Save as Business Template"
+                        label={saveTemplateConfirmLabel}
                         variant="brand"
                         class="slds-m-left_x-small"
                         onclick={handleSaveTemplateConfirm}
@@ -602,26 +616,6 @@
                 <footer class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={handleStatusConfirmCancel} class="slds-m-right_x-small"></lightning-button>
                     <lightning-button label={statusConfirmProceedLabel} variant="brand" onclick={handleStatusConfirmProceed}></lightning-button>
-                </footer>
-            </div>
-        </section>
-        <div class="slds-backdrop slds-backdrop_open"></div>
-    </template>
-
-    <!-- Source template replace confirmation -->
-    <template lwc:if={isTemplateReplaceConfirmOpen}>
-        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="template-replace-confirm-title" class="slds-modal slds-fade-in-open">
-            <div class="slds-modal__container">
-                <header class="slds-modal__header slds-theme_warning slds-theme_alert-texture">
-                    <lightning-icon icon-name="utility:warning" size="small" class="slds-m-right_x-small"></lightning-icon>
-                    <h2 id="template-replace-confirm-title" class="slds-modal__title">Change source template?</h2>
-                </header>
-                <div class="slds-modal__content slds-p-around_medium">
-                    <p>{templateReplaceConfirmMessage}</p>
-                </div>
-                <footer class="slds-modal__footer">
-                    <lightning-button label="Cancel" onclick={handleTemplateReplaceConfirmCancel} class="slds-m-right_x-small"></lightning-button>
-                    <lightning-button label="Change template" variant="brand" onclick={handleTemplateReplaceConfirmProceed}></lightning-button>
                 </footer>
             </div>
         </section>
@@ -858,6 +852,7 @@
             channel-name={activeChannelName}
             channel-type={activeChannelType}
             initial-state={masterEditInitialState}
+            template-change-locked={masterEditModal.templateChangeLocked}
             saving={masterEditModal.isSaving}
             error-message={masterEditNamingError}
             onclose={handleMasterEditCancel}
@@ -879,7 +874,28 @@
                 </header>
                 <div class="slds-modal__content slds-p-around_medium">
                     <p class="slds-text-body_regular slds-m-bottom_medium">{sourceTemplateModal.subtitle}</p>
-                    <template lwc:if={selectableTemplatesLoading}>
+                    <lightning-radio-group
+                        name="sourceTemplateMethod"
+                        label="Creation Method"
+                        variant="label-hidden"
+                        type="radio"
+                        options={sourceTemplateMethodOptions}
+                        value={sourceTemplateModal.method}
+                        class="slds-m-bottom_small"
+                        onchange={handleSourceTemplateMethodChange}
+                    ></lightning-radio-group>
+                    <template lwc:if={isSourceTemplateBusinessMethod}>
+                        <lightning-combobox
+                            label="Business Template"
+                            placeholder="Select a Business Template..."
+                            value={sourceTemplateModal.selectedBusinessTemplateId}
+                            options={sourceTemplateBusinessOptions}
+                            required
+                            field-level-help="Only the template and the link to the Business Template change. Message content stays as it is."
+                            onchange={handleSourceBusinessTemplateChange}
+                        ></lightning-combobox>
+                    </template>
+                    <template lwc:elseif={selectableTemplatesLoading}>
                         <lightning-spinner size="small" alternative-text="Loading templates..."></lightning-spinner>
                     </template>
                     <template lwc:else>
@@ -896,11 +912,49 @@
                 </div>
                 <footer class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={handleSourceTemplateModalCancel} class="slds-m-right_x-small" disabled={sourceTemplateModal.isSaving}></lightning-button>
-                    <lightning-button label="Apply Template" variant="brand" onclick={handleSourceTemplateModalSave} disabled={sourceTemplateModal.isSaving}></lightning-button>
+                    <lightning-button label="Apply Template" variant="brand" onclick={handleSourceTemplateModalSave} disabled={sourceTemplateApplyDisabled}></lightning-button>
                 </footer>
             </div>
         </section>
         <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- Source / Business template change confirmation (two steps) -->
+    <template lwc:if={isTemplateChangeConfirmOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="template-change-confirm-title" class="slds-modal slds-fade-in-open" style="z-index: 9100;">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header slds-theme_warning slds-theme_alert-texture">
+                    <lightning-icon icon-name="utility:warning" size="small" class="slds-m-right_x-small"></lightning-icon>
+                    <h2 id="template-change-confirm-title" class="slds-modal__title">{templateChangeConfirmTitle}</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <template lwc:if={isTemplateChangeUnsupportedStep}>
+                        <p class="slds-m-bottom_small">
+                            The new template does not support some blocks of the selected message(s). These blocks stay in the
+                            message but will not be rendered for production send.
+                        </p>
+                        <ul class="slds-list_dotted slds-m-bottom_small">
+                            <template for:each={templateChangeIssues} for:item="issue">
+                                <li key={issue.key}>{issue.text}</li>
+                            </template>
+                        </ul>
+                        <p>Are you sure you want to proceed?</p>
+                    </template>
+                    <template lwc:else>
+                        <p>
+                            Updating the template on existing messages can impact their rendering. Make sure the new template is
+                            compatible with the message data, otherwise the message may not be rendered correctly.
+                        </p>
+                        <p class="slds-m-top_small">Are you sure you want to proceed?</p>
+                    </template>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleTemplateChangeConfirmCancel} class="slds-m-right_x-small"></lightning-button>
+                    <lightning-button label={templateChangeConfirmLabel} variant="brand" onclick={handleTemplateChangeConfirmProceed}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" style="z-index: 9099;"></div>
     </template>
 
     </div>
