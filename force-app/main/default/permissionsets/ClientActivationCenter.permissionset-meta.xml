@@ -138,6 +138,16 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>CC_Message_Metadata__c.Business_Template__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>CC_Message_Metadata__c.Source_Message__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>CC_Message_Metadata__c.Message_Settings_JSON__c</field>
         <readable>true</readable>
     </fieldPermissions>

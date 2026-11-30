@@ -90,8 +90,13 @@ export default class CcTemplateManager extends LightningElement {
 
     async handleArchive(event) {
         const id = event.currentTarget.dataset.id;
+        const row = this.rows.find(item => item.id === id);
+        const live = row?.liveMessageCount || 0;
+        const liveWarning = live
+            ? ` ${live} active message${live === 1 ? ' is' : 's are'} using this template, this update may impact the final message preview rendering.`
+            : '';
         const confirmed = await LightningConfirm.open({
-            message: 'Archive this template? Marketers can no longer select it for new messages.',
+            message: `Archive this template? Marketers can no longer select it for new messages.${liveWarning}`,
             label: 'Archive template',
             theme: 'warning'
         });

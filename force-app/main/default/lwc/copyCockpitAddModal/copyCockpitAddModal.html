@@ -170,9 +170,13 @@
                         type="radio"
                         options={creationMethodOptions}
                         value={creationMethod}
+                        disabled={isTemplateLocked}
                         class="add-modal-creation-method"
                         onchange={handleCreationMethodChange}
                     ></lightning-radio-group>
+                </template>
+                <template lwc:if={isTemplateLocked}>
+                    <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">{templateLockedHint}</p>
                 </template>
                 <template lwc:if={isBusinessMethod}>
                     <template lwc:if={_businessTemplatesLoading}>

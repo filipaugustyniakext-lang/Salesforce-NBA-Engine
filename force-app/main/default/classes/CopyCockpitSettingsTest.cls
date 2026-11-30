@@ -86,7 +86,9 @@ private class CopyCockpitSettingsTest {
         try {
             CopyCockpitController.updateMessageSourceTemplates(
                 new List<Id>{ variant.Id },
-                draftTemplateId
+                draftTemplateId,
+                null,
+                false
             );
         } catch (Exception e) {
             threw = true;
