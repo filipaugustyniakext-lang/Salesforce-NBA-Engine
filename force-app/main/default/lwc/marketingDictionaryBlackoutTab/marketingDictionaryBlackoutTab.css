@@ -169,3 +169,50 @@
     align-items: center;
     min-width: 0;
 }
+
+/* Publish Schedule (Data360-style) */
+.bo-schedule {
+    border: 1px solid var(--md-color-border, #e0e5ee);
+    border-radius: 0.25rem;
+    padding: 0.75rem 1rem 0.25rem;
+    background: var(--md-color-surface, #ffffff);
+}
+.bo-seg-btn {
+    min-width: 5.5rem;
+}
+.bo-seg-btn_active,
+.bo-day-btn_active {
+    --slds-c-button-color-background: var(--md-color-accent-container, #006375);
+    --slds-c-button-text-color: var(--md-color-on-accent, #ffffff);
+    --slds-c-button-color-border: var(--md-color-accent-container, #006375);
+}
+.bo-run-every {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.bo-run-every__unit {
+    color: var(--md-color-text-muted, #706e6b);
+    white-space: nowrap;
+}
+.bo-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+}
+.bo-stepper__input {
+    width: 3.5rem;
+    text-align: center;
+}
+.bo-day-button-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+}
+.bo-month-day {
+    width: 5rem;
+}
+.bo-monthly-mode {
+    min-width: 11rem;
+}
+.bo-col-date { min-width: 14rem; width: auto; max-width: 22rem; }

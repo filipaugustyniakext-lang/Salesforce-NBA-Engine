@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Schedule_End_Type__c</fullName>
+    <description>When the recurring blockout schedule stops: Never, or On a date (Blackout End Date).</description>
+    <externalId>false</externalId>
+    <label>Schedule End Type</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Never</fullName><default>true</default><label>Never</label></value>
+            <value><fullName>OnDate</fullName><default>false</default><label>On</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
