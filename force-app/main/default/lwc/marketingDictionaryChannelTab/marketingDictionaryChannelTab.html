@@ -6,16 +6,13 @@
                 <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{channelCount}</span>
             </h2>
         </div>
-        <div class="slds-col slds-no-flex">
-            <lightning-button label="New Channel" icon-name="utility:add" variant="brand" onclick={handleNewChannel}></lightning-button>
-        </div>
     </div>
 
     <template lwc:if={isLoading}>
         <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
     </template>
 
-    <template lwc:elseif={hasChannels}>
+    <template lwc:else>
         <div class="ch-layout">
 
             <!-- Vertical channel list -->
@@ -45,6 +42,13 @@
                         <span class={ch.statusClass}>{ch.statusLabel}</span>
                     </button>
                 </template>
+                <button type="button"
+                    class="ch-sidebar__add"
+                    title="New Channel"
+                    aria-label="New Channel"
+                    onclick={handleNewChannel}>
+                    <lightning-icon icon-name="utility:add" size="x-small" alternative-text="New Channel"></lightning-icon>
+                </button>
             </div>
 
             <!-- Detail panel -->
@@ -462,15 +466,14 @@
                     </div>
 
                 </template>
+                <template lwc:else>
+                    <div class="slds-p-around_medium">
+                        <p class="slds-text-body_small slds-text-color_weak">{emptyChannelsMessage}</p>
+                    </div>
+                </template>
             </div>
 
         </div>
-    </template>
-
-    <template lwc:else>
-        <template lwc:if={isEmpty}>
-            <p class="slds-text-body_small slds-text-color_weak">No channels defined yet.</p>
-        </template>
     </template>
 
     <!-- Channel modal -->

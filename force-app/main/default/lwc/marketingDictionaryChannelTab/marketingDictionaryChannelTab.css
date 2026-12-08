@@ -72,6 +72,27 @@
     background: var(--md-color-surface-hover, var(--slds-g-color-surface-container-2, #eaf0f8));
 }
 
+.ch-sidebar__add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    border-bottom: 1px solid var(--md-color-border-subtle, var(--slds-g-color-border-base-2, #e8ecf0));
+    background: transparent;
+    cursor: pointer;
+    color: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+    transition: background 0.1s;
+}
+.ch-sidebar__add:hover {
+    background: var(--md-color-surface-hover, var(--slds-g-color-surface-container-2, #eaf0f8));
+}
+.ch-sidebar__add lightning-icon {
+    --sds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+}
+
 .ch-sidebar__item_active {
     background: var(--md-color-surface-hover, var(--slds-g-color-surface-container-2, #eaf0f8));
     border-left: 3px solid var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
