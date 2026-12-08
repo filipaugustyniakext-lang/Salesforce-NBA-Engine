@@ -350,6 +350,10 @@ export default class CopyCockpitEditor extends LightningElement {
 
     get recordStatus() { return this._record?.Status__c || 'Draft'; }
 
+    /** Business Templates have no status, schedule or activation; they are only edited and saved. */
+    get isBusinessTemplate() { return this._record?.Is_Business_Template__c === true; }
+    get hasLifecycle() { return !this.isBusinessTemplate; }
+
     get statusOptions() {
         const current = this.recordStatus;
         return STATUS_OPTIONS.map(opt => ({ ...opt, selected: opt.value === current }));

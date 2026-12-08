@@ -209,6 +209,129 @@ private class CcMessageLifecycleServiceTest {
         System.assert(blocked);
     }
 
+    private static void activateTemplateB() {
+        Test.startTest();
+        update new Channel_Template__c(Id = templateId('TEMP_B'), Status__c = 'Active');
+        Test.stopTest();
+    }
+
+    private static void makeBlockUnsupported(Id id) {
+        update new CC_Message_Blocks__c(
+            Id = [SELECT Id FROM CC_Message_Blocks__c WHERE Message_Metadata__c = :id].Id,
+            BlockTemplateDefinitionName__c = 'Hero block'
+        );
+    }
+
+    @IsTest
+    static void previewListsUnsupportedBlocksWithoutChangingAnything() {
+        Test.setMock(HttpCalloutMock.class, new MCE_HttpMockFactory());
+        Id id = messageId();
+        CcMessageContentService.saveMessageContent(id, blocks('Open'), null);
+        makeBlockUnsupported(id);
+        activateTemplateB();
+
+        CopyCockpitController.TemplateChangePreview preview =
+            CopyCockpitController.previewTemplateChange(new List<Id>{ id }, templateId('TEMP_B'), null);
+        System.assertEquals(false, preview.compatible);
+        System.assertEquals(1, preview.changedCount);
+        System.assertEquals(1, preview.issues.size());
+        System.assert(preview.issues[0].contains('Hero block'));
+        System.assertEquals(templateId('TEMP_A'), reload().Source_Template__c, 'The preview changes nothing');
+    }
+
+    @IsTest
+    static void unsupportedBlocksStayUntouchedWhenTheChangeIsAllowed() {
+        Test.setMock(HttpCalloutMock.class, new MCE_HttpMockFactory());
+        Id id = messageId();
+        CcMessageContentService.saveMessageContent(id, blocks('Open'), null);
+        makeBlockUnsupported(id);
+        activateTemplateB();
+        Id oldDefinition = blockDefinitionId('TEMP_A');
+
+        try {
+            CopyCockpitController.updateMessageSourceTemplates(new List<Id>{ id }, templateId('TEMP_B'), null, false);
+            System.assert(false, 'Without the flag an incompatible template is rejected');
+        } catch (AuraHandledException e) {
+            System.assert(e.getMessage().contains('not compatible'), e.getMessage());
+        }
+        System.assertEquals(templateId('TEMP_A'), reload().Source_Template__c);
+
+        System.assertEquals(1, CopyCockpitController.updateMessageSourceTemplates(new List<Id>{ id }, templateId('TEMP_B'), null, true));
+        System.assertEquals(templateId('TEMP_B'), reload().Source_Template__c);
+        System.assertEquals(
+            oldDefinition,
+            [SELECT BlockTemplateDefinitionId__c FROM CC_Message_Blocks__c WHERE Message_Metadata__c = :id].BlockTemplateDefinitionId__c,
+            'The unsupported block keeps its data'
+        );
+    }
+
+    @IsTest
+    static void businessTemplateChangeLinksTheMessageAndAClearedLinkFollowsAMasterChange() {
+        Test.setMock(HttpCalloutMock.class, new MCE_HttpMockFactory());
+        Id id = messageId();
+        CcMessageContentService.saveMessageContent(id, blocks('Open'), null);
+        activateTemplateB();
+        CC_Message_Metadata__c businessTemplate = new CC_Message_Metadata__c(
+            Name = 'Spring template', MessageName__c = 'Spring template', Channel_Type__c = 'Email', Status__c = 'Draft',
+            Is_Business_Template__c = true, Source_Template__c = templateId('TEMP_B'), MessageVariantId__c = 'bt-1',
+            Message_Variant_Id__c = 'bt-1', MessageVariant__c = 1, Version__c = 1
+        );
+        insert businessTemplate;
+
+        CopyCockpitController.TemplateChangePreview preview =
+            CopyCockpitController.previewTemplateChange(new List<Id>{ id }, null, businessTemplate.Id);
+        System.assertEquals(true, preview.compatible);
+        System.assertEquals(1, preview.changedCount);
+        CopyCockpitController.updateMessageSourceTemplates(new List<Id>{ id }, null, businessTemplate.Id, true);
+        CC_Message_Metadata__c linked = [SELECT Source_Template__c, Business_Template__c FROM CC_Message_Metadata__c WHERE Id = :id];
+        System.assertEquals(templateId('TEMP_B'), linked.Source_Template__c);
+        System.assertEquals(businessTemplate.Id, linked.Business_Template__c);
+        System.assertEquals(
+            0,
+            CopyCockpitController.previewTemplateChange(new List<Id>{ id }, null, businessTemplate.Id).changedCount,
+            'Already linked'
+        );
+        try {
+            CopyCockpitController.deleteMessageVariants(new List<Id>{ businessTemplate.Id });
+            System.assert(false, 'The Business Template is in use');
+        } catch (AuraHandledException e) {
+            System.assert(e.getMessage().contains('cannot be deleted'), e.getMessage());
+        }
+
+        System.assertEquals(1, CcMessageLifecycleService.changeSourceTemplates(new Set<Id>{ id }, templateId('TEMP_B'), null, false).size());
+        System.assertEquals(null, [SELECT Business_Template__c FROM CC_Message_Metadata__c WHERE Id = :id].Business_Template__c);
+        System.assertEquals(1, CopyCockpitController.deleteMessageVariants(new List<Id>{ businessTemplate.Id }));
+    }
+
+    @IsTest
+    static void liveMessagesCannotChangeTemplateThroughSettingsOrPreview() {
+        Test.setMock(HttpCalloutMock.class, new MCE_HttpMockFactory());
+        Id id = messageId();
+        activateTemplateB();
+        update new CC_Message_Metadata__c(Id = id, Status__c = 'Live');
+
+        try {
+            CopyCockpitController.previewTemplateChange(new List<Id>{ id }, templateId('TEMP_B'), null);
+            System.assert(false, 'Live messages are rejected');
+        } catch (AuraHandledException e) {
+            System.assert(e.getMessage().contains('Live'), e.getMessage());
+        }
+        try {
+            CopyCockpitController.saveMasterRowSettings(JSON.serialize(new Map<String, Object>{
+                'sourceTemplateId' => templateId('TEMP_B'),
+                'variantIds' => new List<Object>{ id }
+            }));
+            System.assert(false, 'Live messages are rejected');
+        } catch (AuraHandledException e) {
+            System.assert(e.getMessage().contains('Live'), e.getMessage());
+        }
+        System.assertEquals(templateId('TEMP_A'), [SELECT Source_Template__c FROM CC_Message_Metadata__c WHERE Id = :id].Source_Template__c);
+
+        CopyCockpitController.saveMasterRowSettings(JSON.serialize(new Map<String, Object>{
+            'variantIds' => new List<Object>{ id }
+        }));
+    }
+
     @IsTest
     static void schedulesRunAndUpdateTheMessage() {
         Test.setMock(HttpCalloutMock.class, new MCE_HttpMockFactory());

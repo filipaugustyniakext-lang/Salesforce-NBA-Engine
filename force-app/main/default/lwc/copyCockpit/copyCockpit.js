@@ -16,6 +16,11 @@ import cloneMessage from '@salesforce/apex/CopyCockpitController.cloneMessage';
 import updateMessageMaster from '@salesforce/apex/CopyCockpitController.updateMessageMaster';
 import saveMasterRowSettings from '@salesforce/apex/CopyCockpitController.saveMasterRowSettings';
 import getMessagePlaceholderIds from '@salesforce/apex/CopyCockpitController.getMessagePlaceholderIds';
+import getBusinessTemplates from '@salesforce/apex/CopyCockpitController.getBusinessTemplates';
+import saveAsBusinessTemplate from '@salesforce/apex/CopyCockpitController.saveAsBusinessTemplate';
+import getBusinessTemplateUsage from '@salesforce/apex/CopyCockpitController.getBusinessTemplateUsage';
+import getExistingBusinessTemplate from '@salesforce/apex/CopyCockpitController.getExistingBusinessTemplate';
+import previewTemplateChange from '@salesforce/apex/CopyCockpitController.previewTemplateChange';
 import updateMessageSourceTemplates from '@salesforce/apex/CopyCockpitController.updateMessageSourceTemplates';
 import saveVariantDisplayWeight from '@salesforce/apex/CopyCockpitController.saveVariantDisplayWeight';
 import getSelectableTemplates from '@salesforce/apex/ChannelTemplateController.getSelectableTemplates';
@@ -319,12 +324,25 @@ function buildScheduleBadge(record) {
     };
 }
 
-function buildVariantQuickActions(v, isSyncingMCE = false) {
+function buildVariantQuickActions(v, isSyncingMCE = false, isTemplate = false) {
     const isPublished = (v.Status__c || '').toLowerCase() === 'live';
-    const items = [
+    const items = isTemplate ? [
+        { key: 'edit', title: 'Edit', icon: 'utility:edit' },
+        {
+            key: 'delete',
+            title: v.templateUsageCount > 0
+                ? `Delete (used by ${v.templateUsageCount} message${v.templateUsageCount === 1 ? '' : 's'})`
+                : 'Delete',
+            icon: 'utility:delete',
+            isDestructive: true,
+            prefixDivider: true,
+            isDisabled: v.templateUsageCount > 0,
+        },
+    ] : [
         { key: 'edit', title: 'Edit', icon: 'utility:edit' },
         { key: 'clone', title: 'Clone as new Variant', icon: 'utility:copy' },
         { key: 'clone-message', title: 'Clone as new Message', icon: 'utility:copy' },
+        { key: 'save-as-template', title: 'Save as Business Template', icon: 'utility:save' },
         {
             key: 'template',
             title: 'Change Source Template',
@@ -380,7 +398,9 @@ function buildGroups(
     editingWeightId,
     isSyncingMCE = false,
     syncingVariantIds = null,
-    activeVariantMenu = null
+    activeVariantMenu = null,
+    isTemplate = false,
+    templateUsage = null
 ) {
     const map = new Map();
     for (const r of records) {
@@ -434,11 +454,13 @@ function buildGroups(
                 variantBadgeTitle:  variantNum > 0
                     ? `Variant ${variantNum}${v.Block_Count__c ? ` · ${v.Block_Count__c} block(s)` : ''}`
                     : 'Variant',
+                templateUsageCount: templateUsage?.[v.Id] || 0,
                 ...buildVariantQuickActions({
                     Id: v.Id,
                     Status__c: v.Status__c,
                     canSyncFromMCE: !!mceVariantKey,
-                }, isSyncingMCE),
+                    templateUsageCount: templateUsage?.[v.Id] || 0,
+                }, isSyncingMCE, isTemplate),
                 versionCount:       versionCounts?.[v.Id] || null,
                 lastModifiedFmt:    fmtDateTime(v.MCE_Updated_At__c || v.LastModifiedDate),
                 lastModifiedBy:     modBy,
@@ -462,6 +484,8 @@ function buildGroups(
         const language = parsed.language || variants[0]?.Language__c || null;
         const displayName = stem;
         const masterStatus = buildMasterStatusSummary(variants);
+        const usedTemplateMessages = variants.reduce((sum, v) => sum + (templateUsage?.[v.Id] || 0), 0);
+        const deleteBlocked = isTemplate && usedTemplateMessages > 0;
 
         return {
             messageName:          stem,
@@ -489,6 +513,10 @@ function buildGroups(
             masterCheckboxLabel:  `Select all variants of ${displayName}`,
             masterStatusSummary:      masterStatus.masterStatusSummary,
             masterStatusSummaryClass: masterStatus.masterStatusSummaryClass,
+            deleteBlocked,
+            deleteTitle:          deleteBlocked
+                ? `Used as a source by ${usedTemplateMessages} message${usedTemplateMessages === 1 ? '' : 's'}; it cannot be deleted`
+                : 'Delete Message',
             variants:             enrichedVariants,
         };
     });
@@ -507,6 +535,10 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
     @track _allExpanded = false;
     @track _selectedIds = new Set();
     @track _versionCounts = {};
+
+    @track _activeTab = 'messages';
+    @track _saveTemplateModal = null;
+    @track _templateUsage = {};
 
     @track isAddModalOpen = false;
     @track _addChannelName = '';
@@ -552,7 +584,7 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
 
     @track _masterEditModal = null;
     @track _sourceTemplateModal = null;
-    @track _templateReplaceConfirm = null;
+    @track _templateChangeConfirm = null;
 
     @track _editingWeightId = null;
     @track _weightEditValue = '';
@@ -725,7 +757,106 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             this.isSyncingMCE,
             this._syncingVariantIds,
             this._activeVariantMenu,
+            this.isTemplatesTab,
+            this._templateUsage,
         );
+    }
+
+    // ── tabs: Messages | Business Templates ───────────────────────────────
+
+    get isTemplatesTab() { return this._activeTab === 'templates'; }
+    get isMessagesTab() { return !this.isTemplatesTab; }
+    get messagesTabClass() {
+        return `slds-tabs_default__item${this.isMessagesTab ? ' slds-is-active' : ''}`;
+    }
+    get templatesTabClass() {
+        return `slds-tabs_default__item${this.isTemplatesTab ? ' slds-is-active' : ''}`;
+    }
+    get messagesTabSelected() { return this.isMessagesTab ? 'true' : 'false'; }
+    get templatesTabSelected() { return this.isTemplatesTab ? 'true' : 'false'; }
+    get nameColumnLabel() { return this.isTemplatesTab ? 'Business Template' : 'Message / Variant'; }
+    get listEmptyTitle() { return this.isTemplatesTab ? 'No Business Templates yet' : 'No messages yet'; }
+
+    handleSelectTab(e) {
+        const tab = e.currentTarget.dataset.tab;
+        if (!tab || tab === this._activeTab) return;
+        this._activeTab = tab;
+        this._searchTerm = '';
+        this._statusFilter = 'All';
+        this._expandedGroups = new Set();
+        this._allExpanded = false;
+        this._selectedIds = new Set();
+        this._cancelWeightEdit();
+        this._reloadActiveChannelMessages();
+    }
+
+    // ── save as Business Template ─────────────────────────────────────────
+
+    get isSaveTemplateOpen() { return !!this._saveTemplateModal; }
+    get saveTemplateName() { return this._saveTemplateModal?.name || ''; }
+    get saveTemplateError() { return this._saveTemplateModal?.error || ''; }
+    get saveTemplateSaving() { return !!this._saveTemplateModal?.isSaving; }
+    get saveTemplateSource() { return this._saveTemplateModal?.sourceName || ''; }
+    get saveTemplateExistingName() { return this._saveTemplateModal?.existingName || ''; }
+    get saveTemplateIsUpdate() { return !!this._saveTemplateModal?.existingName; }
+    get saveTemplateConfirmLabel() { return this.saveTemplateIsUpdate ? 'Update Business Template' : 'Save as Business Template'; }
+    get saveTemplateDisabled() {
+        return this.saveTemplateSaving || !(this.saveTemplateName || '').trim();
+    }
+
+    _openSaveTemplateModal(recordId) {
+        const row = this._messageRecordById(recordId);
+        if (!row) return;
+        const stem = masterGroupKey(row);
+        this._saveTemplateModal = {
+            sourceId: recordId,
+            sourceName: row.Name,
+            name: `${stem}_Template`.substring(0, 80),
+            existingName: '',
+            error: '',
+            isSaving: false,
+        };
+        getExistingBusinessTemplate({ sourceId: recordId })
+            .then(existing => {
+                if (!existing || this._saveTemplateModal?.sourceId !== recordId) return;
+                const existingName = existing.MessageName__c || existing.Name;
+                this._saveTemplateModal = { ...this._saveTemplateModal, name: existingName, existingName };
+            })
+            .catch(() => {});
+    }
+
+    handleSaveTemplateNameChange(e) {
+        this._saveTemplateModal = { ...this._saveTemplateModal, name: e.target.value, error: '' };
+    }
+
+    handleSaveTemplateCancel() {
+        if (this.saveTemplateSaving) return;
+        this._saveTemplateModal = null;
+    }
+
+    handleSaveTemplateConfirm() {
+        const modal = this._saveTemplateModal;
+        const name = (modal?.name || '').trim();
+        if (!modal || modal.isSaving || !name) return;
+        this._saveTemplateModal = { ...modal, isSaving: true, error: '' };
+        saveAsBusinessTemplate({ sourceId: modal.sourceId, templateName: name })
+            .then(result => {
+                this._saveTemplateModal = null;
+                this._showToast(
+                    'Business Template',
+                    result?.updated
+                        ? `"${name}" was updated from the message.`
+                        : `"${name}" was saved under the Business Templates tab.`,
+                    'success'
+                );
+            })
+            .catch(err => {
+                this._saveTemplateModal = {
+                    ...this._saveTemplateModal,
+                    isSaving: false,
+                    error: err?.body?.message || 'Saving the Business Template failed.',
+                };
+            });
     }
 
     _variantIdFromMenu(menuElement) {
@@ -881,10 +1012,11 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
     get messageGroupCountLabel() {
         const total = this.allGroups.length;
         const shown = this.filteredGroups.length;
+        const noun = this.isTemplatesTab ? 'template' : 'message';
         if (this._searchTerm || this._statusFilter !== 'All') {
-            return `${shown} of ${total} message${total !== 1 ? 's' : ''}`;
+            return `${shown} of ${total} ${noun}${total !== 1 ? 's' : ''}`;
         }
-        return `${total} message${total !== 1 ? 's' : ''}`;
+        return `${total} ${noun}${total !== 1 ? 's' : ''}`;
     }
 
     get cloneProposedName() {
@@ -927,27 +1059,14 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         return this._sourceTemplateModal || {};
     }
 
-    get isTemplateReplaceConfirmOpen() {
-        return !!this._templateReplaceConfirm;
-    }
-
-    get templateReplaceConfirmMessage() {
-        const names = this._templateReplaceConfirm?.messageNames || [];
-        const list = names.length ? names.join(', ') : 'selected messages';
-        const masterNote =
-            this._templateReplaceConfirm?.context === 'masterEdit'
-                ? ' This updates the source template on every variant in this master message.'
-                : '';
-        return (
-            `Are you sure you want to change source templates for these messages: ${list}?${masterNote} ` +
-            'If message copy data is missing data expected by the template, messages might not ' +
-            'be rendered correctly or fail to send at all.'
-        );
-    }
-
     // ── selection ──────────────────────────────────────────────────────────
 
     get hasSelection() { return this._selectedIds.size > 0; }
+
+    get bulkTemplateChangeDisabled() {
+        const ids = Array.from(this._selectedIds);
+        return ids.length > 0 && ids.every(id => (this._messageRecordById(id)?.Status__c || '').toLowerCase() === 'live');
+    }
 
     get selectionCountLabel() {
         const n = this._selectedIds.size;
@@ -1507,25 +1626,6 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         );
     }
 
-    _replaceTemplateMessageNames(variantIds, newTemplateId) {
-        return (variantIds || [])
-            .map(id => {
-                const row = this._messageRecordById(id);
-                if (!row?.Source_Template__c) {
-                    return null;
-                }
-                if (newTemplateId && row.Source_Template__c === newTemplateId) {
-                    return null;
-                }
-                return this._messageVariantLabel(row);
-            })
-            .filter(Boolean);
-    }
-
-    _needsTemplateReplaceConfirm(variantIds, newTemplateId) {
-        return this._replaceTemplateMessageNames(variantIds, newTemplateId).length > 0;
-    }
-
     handleBulkChangeSourceTemplate() {
         const ids = Array.from(this._selectedIds);
         if (!ids.length) {
@@ -1541,9 +1641,10 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         }
         this._openSourceTemplateModal({
             title: 'Change Source Template',
-            subtitle: `Assign an active channel template to ${eligible.length} selected variant(s).`,
+            subtitle: `Assign a template to ${eligible.length} selected variant(s).`,
             variantIds: eligible,
-            selectedTemplateId: ''
+            selectedTemplateId: '',
+            selectedBusinessTemplateId: ''
         });
     }
 
@@ -1560,21 +1661,66 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         }
         this._openSourceTemplateModal({
             title: 'Change Source Template',
-            subtitle: 'Assign an active channel template to this variant.',
+            subtitle: 'Assign a template to this variant.',
             variantIds: [recordId],
-            selectedTemplateId: row?.Source_Template__c || ''
+            selectedTemplateId: row?.Source_Template__c || '',
+            selectedBusinessTemplateId: row?.Business_Template__c || ''
         });
     }
 
-    _openSourceTemplateModal({ title, subtitle, variantIds, selectedTemplateId }) {
+    _openSourceTemplateModal({ title, subtitle, variantIds, selectedTemplateId, selectedBusinessTemplateId }) {
         this._sourceTemplateModal = {
             title,
             subtitle,
             variantIds: variantIds || [],
-            selectedTemplateId: selectedTemplateId || '',
-            isSaving: false,
-            replaceConfirmed: false
+            method: selectedBusinessTemplateId ? 'business' : 'master',
+            selectedTemplateId: selectedBusinessTemplateId ? '' : selectedTemplateId || '',
+            selectedBusinessTemplateId: selectedBusinessTemplateId || '',
+            initialTemplateId: selectedTemplateId || '',
+            initialBusinessTemplateId: selectedBusinessTemplateId || '',
+            businessTemplates: [],
+            isSaving: false
         };
+        const channelType = getChannelTypeKey(this.activeChannel);
+        if (channelType) {
+            getBusinessTemplates({ channelType })
+                .then(rows => {
+                    if (!this._sourceTemplateModal) return;
+                    this._sourceTemplateModal = { ...this._sourceTemplateModal, businessTemplates: rows || [] };
+                })
+                .catch(() => {});
+        }
+    }
+
+    get sourceTemplateMethodOptions() {
+        return [
+            { label: 'From Master Template', value: 'master' },
+            { label: 'From Business Template', value: 'business' }
+        ];
+    }
+
+    get isSourceTemplateBusinessMethod() {
+        return this._sourceTemplateModal?.method === 'business';
+    }
+
+    get sourceTemplateBusinessOptions() {
+        return (this._sourceTemplateModal?.businessTemplates || []).map(t => ({
+            value: t.Id,
+            label: t.Source_Template__r?.Name
+                ? `${t.MessageName__c || t.Name} (${t.Source_Template__r.Name})`
+                : t.MessageName__c || t.Name
+        }));
+    }
+
+    get sourceTemplateApplyDisabled() {
+        const modal = this._sourceTemplateModal;
+        if (!modal || modal.isSaving) return true;
+        return modal.method === 'business' ? !modal.selectedBusinessTemplateId : !modal.selectedTemplateId;
+    }
+
+    handleSourceTemplateMethodChange(event) {
+        if (!this._sourceTemplateModal) return;
+        this._sourceTemplateModal = { ...this._sourceTemplateModal, method: event.detail.value || 'master' };
     }
 
     handleSourceTemplateModalChange(event) {
@@ -1585,14 +1731,32 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         };
     }
 
+    handleSourceBusinessTemplateChange(event) {
+        if (!this._sourceTemplateModal) return;
+        this._sourceTemplateModal = {
+            ...this._sourceTemplateModal,
+            selectedBusinessTemplateId: event.detail.value || ''
+        };
+    }
+
     handleSourceTemplateModalCancel() {
         this._sourceTemplateModal = null;
     }
 
+    _sourceModalSelection(modal) {
+        return modal.method === 'business'
+            ? { sourceTemplateId: null, businessTemplateId: modal.selectedBusinessTemplateId }
+            : { sourceTemplateId: modal.selectedTemplateId, businessTemplateId: null };
+    }
+
     handleSourceTemplateModalSave() {
         const modal = this._sourceTemplateModal;
-        if (!modal?.selectedTemplateId) {
-            this._showToast('Change Source Template', 'Select a source template.', 'warning');
+        if (!modal || this.sourceTemplateApplyDisabled) {
+            this._showToast(
+                'Change Source Template',
+                modal?.method === 'business' ? 'Select a Business Template.' : 'Select a source template.',
+                'warning'
+            );
             return;
         }
         const ids = modal.variantIds || [];
@@ -1600,14 +1764,50 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             this._showToast('Change Source Template', 'No variants to update.', 'warning');
             return;
         }
-        if (!modal.replaceConfirmed && this._needsTemplateReplaceConfirm(ids, modal.selectedTemplateId)) {
-            this._templateReplaceConfirm = {
-                context: 'sourceModal',
-                messageNames: this._replaceTemplateMessageNames(ids, modal.selectedTemplateId)
-            };
+        this._startTemplateChange('sourceModal', ids, this._sourceModalSelection(modal));
+    }
+
+    /**
+     * Checks what the new template would not support, then asks for confirmation: first about unsupported blocks
+     * (only when there are any), always about the rendering impact of changing a template on existing messages.
+     */
+    _setTemplateChangeBusy(context, isSaving) {
+        if (context === 'sourceModal' && this._sourceTemplateModal) {
+            this._sourceTemplateModal = { ...this._sourceTemplateModal, isSaving };
+        } else if (context === 'masterEdit' && this._masterEditModal) {
+            this._masterEditModal = { ...this._masterEditModal, isSaving };
+        }
+    }
+
+    _startTemplateChange(context, variantIds, selection) {
+        this._setTemplateChangeBusy(context, true);
+        previewTemplateChange({ messageIds: variantIds, ...selection })
+            .then(preview => {
+                this._setTemplateChangeBusy(context, false);
+                if (!preview?.changedCount) {
+                    this._finishWithoutTemplateChange(context);
+                    return;
+                }
+                const issues = preview.issues || [];
+                this._templateChangeConfirm = {
+                    context,
+                    step: issues.length ? 'unsupported' : 'impact',
+                    issues
+                };
+            })
+            .catch(err => {
+                this._setTemplateChangeBusy(context, false);
+                this._showToast('Error', err?.body?.message || 'Could not check the template change.', 'error');
+            });
+    }
+
+    _finishWithoutTemplateChange(context) {
+        if (context === 'masterEdit' && this._masterEditModal) {
+            this._commitMasterEditSave({ ...this._masterEditModal }, false);
             return;
         }
-        this._executeSourceTemplateUpdate(modal);
+        this._sourceTemplateModal = null;
+        this._showToast('Source template', 'The selected template is already assigned.', 'info');
     }
 
     _executeSourceTemplateUpdate(modal) {
@@ -1615,11 +1815,12 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         this._sourceTemplateModal = { ...modal, isSaving: true };
         updateMessageSourceTemplates({
             messageIds: ids,
-            sourceTemplateId: modal.selectedTemplateId
+            ...this._sourceModalSelection(modal),
+            allowUnsupported: true
         })
             .then(count => {
                 this._sourceTemplateModal = null;
-                this._templateReplaceConfirm = null;
+                this._templateChangeConfirm = null;
                 this._showToast(
                     'Source template updated',
                     `Updated ${count} variant${count !== 1 ? 's' : ''}.`,
@@ -1634,23 +1835,44 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             });
     }
 
-    handleTemplateReplaceConfirmCancel() {
-        this._templateReplaceConfirm = null;
+    get isTemplateChangeConfirmOpen() {
+        return !!this._templateChangeConfirm;
     }
 
-    handleTemplateReplaceConfirmProceed() {
-        const ctx = this._templateReplaceConfirm?.context;
-        this._templateReplaceConfirm = null;
-        if (ctx === 'sourceModal' && this._sourceTemplateModal) {
-            const modal = { ...this._sourceTemplateModal, replaceConfirmed: true };
-            this._sourceTemplateModal = modal;
-            this._executeSourceTemplateUpdate(modal);
+    get isTemplateChangeUnsupportedStep() {
+        return this._templateChangeConfirm?.step === 'unsupported';
+    }
+
+    get templateChangeIssues() {
+        return (this._templateChangeConfirm?.issues || []).map((text, index) => ({ key: `issue-${index}`, text }));
+    }
+
+    get templateChangeConfirmTitle() {
+        return this.isTemplateChangeUnsupportedStep ? 'Unsupported blocks' : 'Change template?';
+    }
+
+    get templateChangeConfirmLabel() {
+        return this.isTemplateChangeUnsupportedStep ? 'Continue' : 'Change template';
+    }
+
+    handleTemplateChangeConfirmCancel() {
+        this._templateChangeConfirm = null;
+    }
+
+    handleTemplateChangeConfirmProceed() {
+        const confirm = this._templateChangeConfirm;
+        if (!confirm) return;
+        if (confirm.step === 'unsupported') {
+            this._templateChangeConfirm = { ...confirm, step: 'impact' };
             return;
         }
-        if (ctx === 'masterEdit' && this._masterEditModal) {
-            const modal = { ...this._masterEditModal, templateReplaceConfirmed: true };
-            this._masterEditModal = modal;
-            this._commitMasterEditSave(modal);
+        this._templateChangeConfirm = null;
+        if (confirm.context === 'sourceModal' && this._sourceTemplateModal) {
+            this._executeSourceTemplateUpdate(this._sourceTemplateModal);
+            return;
+        }
+        if (confirm.context === 'masterEdit' && this._masterEditModal) {
+            this._commitMasterEditSave({ ...this._masterEditModal }, true);
         }
     }
 
@@ -1704,6 +1926,9 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
                 this.isCloneModalOpen = true;
                 break;
             }
+            case 'save-as-template':
+                this._openSaveTemplateModal(recordId);
+                break;
             case 'clone-message': {
                 const row = this._messageRecordById(recordId);
                 if (!row) return;
@@ -2154,7 +2379,12 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             return;
         }
         this.isMasterDeleteSaving = true;
-        deleteMasterMessageGroup({ masterStem: stem, channelType })
+        const deleteGroup = this.isTemplatesTab
+            ? deleteMessageVariants({
+                metadataIds: this._messages.filter(m => recordBelongsToMasterGroup(m, stem)).map(m => m.Id),
+            })
+            : deleteMasterMessageGroup({ masterStem: stem, channelType });
+        deleteGroup
             .then(count => {
                 this._messages = this._messages.filter(m => !recordBelongsToMasterGroup(m, stem));
                 this._selectedIds = new Set(
@@ -2217,6 +2447,7 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             offerId: offerSource.Offer__c || null,
             offerName: offerSource.Offer__r?.Name || null,
             sourceTemplateId: templateSource?.Source_Template__c || '',
+            businessTemplateId: templateSource?.Business_Template__c || '',
             placeholderIds: [],
         };
 
@@ -2240,9 +2471,12 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             productFamilyId: initialState.productFamilyId,
             offerId: initialState.offerId,
             sourceTemplateId: initialState.sourceTemplateId,
+            businessTemplateId: initialState.businessTemplateId,
             initialState,
             isSaving: false,
-            templateReplaceConfirmed: false,
+            templateChangeLocked: variantIds.some(
+                id => (this._messageRecordById(id)?.Status__c || '').toLowerCase() === 'live'
+            ),
             variantIds,
         };
     }
@@ -2304,8 +2538,8 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             productFamilyId: d.productFamilyId || null,
             offerId: d.offerId || null,
             sourceTemplateId: d.sourceTemplateId || '',
+            businessTemplateId: d.businessTemplateId || '',
             placeholderIds: Array.isArray(d.placeholderIds) ? d.placeholderIds : undefined,
-            templateReplaceConfirmed: false,
         };
         this._masterEditModal = modal;
         const namingCheck = this._validateMasterNaming(modal);
@@ -2314,27 +2548,22 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             return;
         }
         const variantIds = modal.variantIds || [];
-        if (modal.sourceTemplateId) {
-            const { publishedLabels } = this._splitEligibleForTemplateChange(variantIds);
-            if (publishedLabels.length) {
-                this._toastPublishedTemplateBlock(publishedLabels);
-                return;
-            }
-            if (
-                !modal.templateReplaceConfirmed
-                && this._needsTemplateReplaceConfirm(variantIds, modal.sourceTemplateId)
-            ) {
-                this._templateReplaceConfirm = {
-                    context: 'masterEdit',
-                    messageNames: this._replaceTemplateMessageNames(variantIds, modal.sourceTemplateId)
-                };
-                return;
-            }
+        const initial = current.initialState || {};
+        const templateChanged =
+            !modal.templateChangeLocked
+            && ((modal.sourceTemplateId || '') !== (initial.sourceTemplateId || '')
+                || (modal.businessTemplateId || '') !== (initial.businessTemplateId || ''));
+        if (templateChanged) {
+            this._startTemplateChange('masterEdit', variantIds, {
+                sourceTemplateId: modal.businessTemplateId ? null : modal.sourceTemplateId,
+                businessTemplateId: modal.businessTemplateId || null
+            });
+            return;
         }
-        this._commitMasterEditSave(modal);
+        this._commitMasterEditSave(modal, false);
     }
 
-    _commitMasterEditSave(modal) {
+    _commitMasterEditSave(modal, templateChanged) {
         this._masterEditModal = { ...modal, isSaving: true, namingError: '' };
         const namingCheck = this._validateMasterNaming(modal);
         const namingPromise =
@@ -2351,7 +2580,13 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         const settingsJson = JSON.stringify({
             offerId: modal.offerId || null,
             productFamilyId: modal.productFamilyId || null,
-            sourceTemplateId: modal.sourceTemplateId || null,
+            ...(templateChanged
+                ? {
+                    sourceTemplateId: modal.businessTemplateId ? null : modal.sourceTemplateId || null,
+                    businessTemplateId: modal.businessTemplateId || null,
+                    allowUnsupported: true
+                }
+                : {}),
             variantIds: modal.variantIds || [],
             ...(Array.isArray(modal.placeholderIds) ? { placeholderIds: modal.placeholderIds } : {}),
         });
@@ -2360,7 +2595,7 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             .then(() => saveMasterRowSettings({ settingsJson }))
             .then(() => {
                 this._masterEditModal = null;
-                this._templateReplaceConfirm = null;
+                this._templateChangeConfirm = null;
                 const label = namingCheck.newStem || modal.messageName;
                 this._showToast('Saved', `Settings for "${label}" saved.`, 'success');
                 this._reloadActiveChannelMessages();
@@ -2594,7 +2829,16 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
         this._messages = [];
         this._selectedIds = new Set();
         this._versionCounts = {};
-        getMessagesForDictionaryChannel({ channelName, channelType })
+        this._templateUsage = {};
+        if (this.isTemplatesTab) {
+            getBusinessTemplateUsage({ channelType })
+                .then(usage => { this._templateUsage = usage || {}; })
+                .catch(() => { this._templateUsage = {}; });
+        }
+        const request = this.isTemplatesTab
+            ? getBusinessTemplates({ channelType })
+            : getMessagesForDictionaryChannel({ channelName, channelType });
+        request
             .then(data => {
                 this._messages = data || [];
                 const ids = this._messages.map(m => m.Id);
