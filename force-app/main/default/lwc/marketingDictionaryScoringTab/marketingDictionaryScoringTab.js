@@ -85,6 +85,7 @@ const OFFERING_TYPES = [
 
 export default class MarketingDictionaryScoringTab extends LightningElement {
     @track activeSubTab = 'definitions';
+    @track selectedModelGroupId = null;
     @track isLoading = true;
     @track isSaving = false;
     @track isScoringModalOpen = false;
@@ -156,8 +157,12 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
     wiredCampaign(result) {
         this._wiredCampaignResult = result;
         this.isLoading = false;
-        if (result.data) this._allRecords = result.data;
-        else if (result.error) this._showToast('Error', 'Failed to load scoring records.', 'error');
+        if (result.data) {
+            this._allRecords = result.data;
+            this._ensureSelectedModelGroup();
+        } else if (result.error) {
+            this._showToast('Error', 'Failed to load scoring records.', 'error');
+        }
     }
 
     @wire(getScoringModelSettings)
@@ -365,6 +370,60 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         return this.editModelGroup.Id ? 'Edit Model Group' : 'Add Model Group';
     }
 
+    get selectedModelGroup() {
+        return this.scoringModelGroups.find(g => g.Id === this.selectedModelGroupId) || null;
+    }
+
+    get hasSelectedModelGroup() {
+        return !!this.selectedModelGroup;
+    }
+
+    get scoringCountInGroup() {
+        return this._filteredScoringVersions.length;
+    }
+
+    get emptyScoringMessage() {
+        if (!this.hasScoringModelGroups) {
+            return 'No model groups yet. Use + to create a group, then add model definitions.';
+        }
+        return 'No model definitions in this group yet.';
+    }
+
+    get modelGroupTabs() {
+        const counts = {};
+        this.allScorings.forEach(r => {
+            const gid = r.Scoring_Model_Group_Dict__c;
+            if (gid) counts[gid] = (counts[gid] || 0) + 1;
+        });
+        return this.scoringModelGroups.map(g => {
+            const selected = g.Id === this.selectedModelGroupId;
+            return {
+                id: g.Id,
+                name: g.Name,
+                count: counts[g.Id] || 0,
+                selected,
+                tabClass: selected
+                    ? 'slds-tabs_default__item slds-is-active'
+                    : 'slds-tabs_default__item'
+            };
+        });
+    }
+
+    get showModelGroupColumn() {
+        return false;
+    }
+
+    _ensureSelectedModelGroup() {
+        const groups = this.scoringModelGroups;
+        if (!groups.length) {
+            if (this.selectedModelGroupId) this.selectedModelGroupId = null;
+            return;
+        }
+        if (!groups.some(g => g.Id === this.selectedModelGroupId)) {
+            this.selectedModelGroupId = groups[0].Id;
+        }
+    }
+
     get allScorings() {
         return this._allRecords.filter(r => r.Dictionary_Sub_Type__c === 'Scoring Model');
     }
@@ -374,7 +433,9 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
     /** Flat filtered version rows (search only). */
     get _filteredScoringVersions() {
         const q = (this.scoringSearch || '').toLowerCase();
-        const rows = this.allScorings.map(r => this._formatScoringRow(r));
+        let rows = this.allScorings
+            .filter(r => !this.selectedModelGroupId || r.Scoring_Model_Group_Dict__c === this.selectedModelGroupId)
+            .map(r => this._formatScoringRow(r));
         if (!q) return rows;
         return rows.filter(r =>
             (r.Name || '').toLowerCase().includes(q) ||
@@ -502,7 +563,6 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         const cols = [
             { field: 'Name', label: 'Model Name', sortable: true, widthClass: 'scoring-col-name' },
             { field: 'ModelId', label: 'Model ID', sortable: true, widthClass: 'scoring-col-modelid' },
-            { field: 'Group', label: 'Group', sortable: true, widthClass: 'scoring-col-group' },
             { field: 'Topic', label: 'Topic', sortable: true, widthClass: 'scoring-col-topic' },
             { field: 'Offering', label: 'Offering', sortable: true, widthClass: 'scoring-col-offering' },
             { field: 'Expires', label: 'Expires', sortable: true, widthClass: 'scoring-col-expires' },
@@ -834,13 +894,21 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         this.selectAllFamilyOfNeeds = this.familyOfNeedsOptions.length > 0
             && this.familyOfNeedsOptions.every(o => o.checked);
     }
-    handleNewModelGroup() {
+    handleModelGroupTabClick(e) {
+        e.preventDefault();
+        const id = e.currentTarget.dataset.id;
+        if (id) this.selectedModelGroupId = id;
+    }
+
+    handleNewModelGroup(e) {
+        if (e) e.preventDefault();
         this.editModelGroup = EMPTY_MODEL_GROUP();
         this.isModelGroupModalOpen = true;
     }
     closeModelGroupModal() { this.isModelGroupModalOpen = false; }
     handleEditModelGroup(e) {
-        const rec = this._allRecords.find(r => r.Id === e.currentTarget.dataset.id);
+        const id = e?.currentTarget?.dataset?.id || this.selectedModelGroupId;
+        const rec = this._allRecords.find(r => r.Id === id);
         if (rec) { this.editModelGroup = { ...rec }; this.isModelGroupModalOpen = true; }
     }
     handleModelGroupFieldChange(e) {
@@ -851,10 +919,21 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
             this._showToast('Validation', 'Group Name is required.', 'warning');
             return;
         }
-        await this._saveCampaignRecord(this.editModelGroup, () => { this.isModelGroupModalOpen = false; });
+        const wasNew = !this.editModelGroup.Id;
+        const name = this.editModelGroup.Name.trim();
+        await this._saveCampaignRecord(this.editModelGroup, () => {
+            this.isModelGroupModalOpen = false;
+        });
+        if (wasNew) {
+            const created = this.scoringModelGroups.find(g => g.Name === name);
+            if (created) this.selectedModelGroupId = created.Id;
+        }
     }
     handleDeleteModelGroup(e) {
-        this._openDeleteModal(e.currentTarget.dataset.id, e.currentTarget.dataset.name, 'campaignRecord');
+        const id = e?.currentTarget?.dataset?.id || this.selectedModelGroupId;
+        const name = e?.currentTarget?.dataset?.name || this.selectedModelGroup?.Name;
+        if (!id) return;
+        this._openDeleteModal(id, name, 'campaignRecord');
     }
 
     handleScoringSearch(e) {
@@ -965,7 +1044,10 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
     handleNewScoring() {
         this.scoringAsNewMaster = true;
         this.scoringNameLocked = false;
-        this.editScoring = EMPTY_SCORING();
+        this.editScoring = {
+            ...EMPTY_SCORING(),
+            Scoring_Model_Group_Dict__c: this.selectedModelGroupId || null
+        };
         this._loadOfferingOptions();
         this.isScoringModalOpen = true;
         this._syncOfferingTypeAvailability();

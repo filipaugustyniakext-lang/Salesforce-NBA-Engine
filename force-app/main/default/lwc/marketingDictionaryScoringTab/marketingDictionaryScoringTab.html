@@ -15,41 +15,48 @@
         <div class="vtab-content" role="tabpanel">
             <template lwc:if={isDefinitions}>
             <div class="slds-p-around_small">
-                <!-- Model Groups -->
-                <div class="cd-section-header slds-m-bottom_x-small">
-                    <h3 class="slds-text-title_caps slds-text-color_weak">Model Groups</h3>
-                    <lightning-button label="Add Model Group" icon-name="utility:add" variant="neutral"
-                        onclick={handleNewModelGroup}>
-                    </lightning-button>
-                </div>
-                <template lwc:if={hasScoringModelGroups}>
-                    <div class="slds-m-bottom_medium cd-badge-row">
-                        <template for:each={scoringModelGroups} for:item="grp">
-                            <span key={grp.Id} class="slds-badge cd-group-badge slds-m-right_xx-small slds-m-bottom_xx-small">
-                                {grp.Name}<c-marketing-dictionary-value-id record-id={grp.Id}></c-marketing-dictionary-value-id>
-                                <lightning-button-icon icon-name="utility:edit" variant="bare" size="x-small"
-                                    alternative-text="Edit" title="Edit" class="slds-m-left_xx-small"
-                                    data-id={grp.Id} onclick={handleEditModelGroup}>
-                                </lightning-button-icon>
-                                <lightning-button-icon icon-name="utility:close" variant="bare" size="x-small"
-                                    alternative-text="Delete" title="Delete"
-                                    data-id={grp.Id} data-name={grp.Name} onclick={handleDeleteModelGroup}>
-                                </lightning-button-icon>
-                            </span>
+                <!-- Model group list tabs -->
+                <div class="slds-tabs_default slds-m-bottom_small">
+                    <ul class="slds-tabs_default__nav" role="tablist">
+                        <template for:each={modelGroupTabs} for:item="tab">
+                            <li key={tab.id} class={tab.tabClass} title={tab.name} role="presentation">
+                                <a class="slds-tabs_default__link" href="javascript:void(0);" role="tab"
+                                   tabindex="0" data-id={tab.id} onclick={handleModelGroupTabClick}
+                                   aria-selected={tab.selected}>{tab.name}
+                                    <span class="slds-badge slds-badge_lightest slds-m-left_xx-small">{tab.count}</span>
+                                </a>
+                            </li>
                         </template>
-                    </div>
-                </template>
-                <template lwc:else>
-                    <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_medium">No model groups yet. Add a group before creating scoring models.</p>
-                </template>
+                        <li class="slds-tabs_default__item" role="presentation">
+                            <a class="slds-tabs_default__link md-tab-add" href="javascript:void(0);" role="tab"
+                               tabindex="0" onclick={handleNewModelGroup} title="Add Model Group"
+                               aria-label="Add Model Group">
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text="Add Model Group"></lightning-icon>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
 
                 <!-- Scoring Models list -->
                 <div class="cd-toolbar slds-m-bottom_small">
                     <h2 class="slds-text-heading_small">
-                        Model Definitions
-                        <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{scoringsCount}</span>
+                        <template lwc:if={hasSelectedModelGroup}>{selectedModelGroup.Name}</template>
+                        <template lwc:else>Model Definitions</template>
+                        <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{scoringCountInGroup}</span>
                     </h2>
                     <div class="slds-grid slds-gutters_x-small slds-grid_vertical-align-center">
+                        <template lwc:if={hasSelectedModelGroup}>
+                            <div class="slds-col slds-no-flex">
+                                <lightning-button label="Edit Group" icon-name="utility:edit" variant="neutral"
+                                    data-id={selectedModelGroup.Id} onclick={handleEditModelGroup}
+                                    class="slds-m-right_xx-small">
+                                </lightning-button>
+                                <lightning-button label="Delete Group" icon-name="utility:delete" variant="destructive-text"
+                                    data-id={selectedModelGroup.Id} data-name={selectedModelGroup.Name}
+                                    onclick={handleDeleteModelGroup}>
+                                </lightning-button>
+                            </div>
+                        </template>
                         <template lwc:if={hasScoringSelection}>
                             <div class="slds-col slds-no-flex">
                                 <span class="slds-text-body_small slds-m-right_x-small">
@@ -131,9 +138,6 @@
                                     <td class="scoring-col-modelid">
                                         <code class="slds-truncate scoring-model-id" title={row.Model_Id__c}>{row.Model_Id__c}</code>
                                     </td>
-                                    <td class="scoring-col-group">
-                                        <span class="slds-badge cd-group-badge-sm slds-truncate" title={row.groupName}>{row.groupName}</span>
-                                    </td>
                                     <td class="scoring-col-topic">
                                         <span class="slds-truncate" title={row.topicName}>{row.topicName}</span>
                                     </td>
@@ -167,7 +171,7 @@
                     <p class="slds-text-body_small slds-text-color_weak slds-m-top_x-small">{scoringCountLabel}</p>
                 </template>
                 <template lwc:else>
-                    <p class="slds-text-body_small slds-text-color_weak">No scoring models defined yet.</p>
+                    <p class="slds-text-body_small slds-text-color_weak">{emptyScoringMessage}</p>
                 </template>
             </div>
             </template>
