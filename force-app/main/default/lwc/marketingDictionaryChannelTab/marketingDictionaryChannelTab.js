@@ -311,8 +311,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         const tabs = this._settingsTabDefinitions(ch, displayName);
         if (isBannerChannel(ch)) {
             tabs.push(
-                { value: 'placements', label: 'Placeholders', iconName: 'utility:drag' },
-                { value: 'intents', label: 'Intents', iconName: 'utility:target' }
+                { value: 'placements', label: 'Placeholders', iconName: 'utility:drag' }
             );
         }
         return tabs.map(tab => ({
@@ -481,9 +480,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     }
     get isChannelTabPlacements() {
         return this.activeChannel?.activeTab === 'placements';
-    }
-    get isChannelTabIntents() {
-        return this.activeChannel?.activeTab === 'intents';
     }
     get showTabScrollPrev() {
         return this._showTabScrollPrev;

@@ -13,6 +13,7 @@ const TAB_LOADERS = {
     campaign: () => import('c/marketingDictionaryCampaignTab'),
     scoring: () => import('c/marketingDictionaryScoringTab'),
     channel: () => import('c/marketingDictionaryChannelTab'),
+    app: () => import('c/marketingDictionaryAppTab'),
     blackout: () => import('c/marketingDictionaryBlackoutTab'),
     locale: () => import('c/marketingDictionaryLocaleTab')
 };

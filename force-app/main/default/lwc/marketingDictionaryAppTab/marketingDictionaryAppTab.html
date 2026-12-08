@@ -1,0 +1,301 @@
+<template>
+    <div class="vtab-layout">
+        <nav class="vtab-sidebar" role="tablist" aria-orientation="vertical">
+            <button role="tab" class={vtabClass.intents} data-tab="intents" onclick={handleSubTabClick}
+                aria-selected={vtabSelected.intents}>
+                <lightning-icon icon-name="utility:target" size="x-small" class="vtab-icon" alternative-text=""></lightning-icon>
+                Intents
+            </button>
+        </nav>
+
+        <div class="vtab-content" role="tabpanel">
+            <template lwc:if={isTab.intents}>
+                <div class="slds-p-around_small">
+                    <template lwc:if={isLoading}>
+                        <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                    </template>
+                    <template lwc:else>
+                        <div class="slds-tabs_default slds-m-bottom_small">
+                            <ul class="slds-tabs_default__nav" role="tablist">
+                                <template for:each={targetTabs} for:item="tab">
+                                    <li key={tab.id} class={tab.tabClass} title={tab.name} role="presentation">
+                                        <a class="slds-tabs_default__link" href="javascript:void(0);" role="tab"
+                                           tabindex="0" data-id={tab.id} onclick={handleTargetTabClick}
+                                           aria-selected={tab.selected}>{tab.name}
+                                            <span class="slds-badge slds-badge_lightest slds-m-left_xx-small">{tab.count}</span>
+                                        </a>
+                                    </li>
+                                </template>
+                                <li class="slds-tabs_default__item" role="presentation">
+                                    <a class="slds-tabs_default__link md-tab-add" href="javascript:void(0);" role="tab"
+                                       tabindex="0" onclick={handleNewTarget} title="Add Intent Target"
+                                       aria-label="Add Intent Target">
+                                        <lightning-icon icon-name="utility:add" size="xx-small" alternative-text="Add Intent Target"></lightning-icon>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="cd-toolbar slds-m-bottom_small">
+                            <h2 class="slds-text-heading_small">
+                                <template lwc:if={hasSelectedTarget}>{selectedTarget.Name}</template>
+                                <template lwc:else>Intents</template>
+                                <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{intentCountInTarget}</span>
+                            </h2>
+                            <div class="slds-grid slds-gutters_x-small slds-grid_vertical-align-center">
+                                <template lwc:if={hasSelectedTarget}>
+                                    <div class="slds-col slds-no-flex">
+                                        <lightning-button label="Edit Target" icon-name="utility:edit" variant="neutral"
+                                            onclick={handleEditTarget} class="slds-m-right_xx-small">
+                                        </lightning-button>
+                                        <lightning-button label="Delete Target" icon-name="utility:delete" variant="destructive-text"
+                                            onclick={handleDeleteTarget}>
+                                        </lightning-button>
+                                    </div>
+                                </template>
+                                <div class="slds-col slds-no-flex">
+                                    <lightning-input type="search" label="Filter" variant="label-hidden"
+                                        placeholder="Search intents..." value={intentSearch}
+                                        onchange={handleIntentSearch} class="cd-search-input">
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-no-flex">
+                                    <lightning-button label="Edit All" icon-name="utility:edit" variant="neutral"
+                                        onclick={handleEditAllIntents} class="slds-m-right_xx-small">
+                                    </lightning-button>
+                                    <lightning-button label="Add Intents" icon-name="utility:add" variant="brand"
+                                        onclick={handleNewIntent}>
+                                    </lightning-button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <template lwc:if={hasIntents}>
+                            <div class="intent-scroll">
+                                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_fixed-layout">
+                                    <thead>
+                                        <tr class="slds-line-height_reset">
+                                            <th class="sortable-col" data-col="Name" onclick={handleIntentSort}>
+                                                <div class="slds-grid slds-grid_vertical-align-center">
+                                                    <span class="slds-truncate">Intent Value</span>
+                                                    <lightning-icon icon-name={intentSortIconValue} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
+                                                </div>
+                                            </th>
+                                            <th class="action-col"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template for:each={filteredIntents} for:item="intent">
+                                            <tr key={intent.Id}>
+                                                <td>
+                                                    <div class="vid-row">
+                                                        <div class="slds-truncate slds-text-body_small" title={intent.Name}>{intent.Name}</div>
+                                                        <c-marketing-dictionary-value-id record-id={intent.Id}></c-marketing-dictionary-value-id>
+                                                    </div>
+                                                </td>
+                                                <td class="action-col">
+                                                    <lightning-button-icon icon-name="utility:edit" variant="border-filled" size="x-small"
+                                                        alternative-text="Edit" title="Edit"
+                                                        data-intentid={intent.Id}
+                                                        onclick={handleEditIntent} class="slds-m-right_xx-small">
+                                                    </lightning-button-icon>
+                                                    <lightning-button-icon icon-name="utility:delete" variant="border-filled" size="x-small"
+                                                        alternative-text="Delete" title="Delete"
+                                                        data-intentid={intent.Id} data-name={intent.Name}
+                                                        onclick={handleDeleteIntent}>
+                                                    </lightning-button-icon>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-top_x-small">{intentCountLabel}</p>
+                        </template>
+                        <template lwc:else>
+                            <p class="slds-text-body_small slds-text-color_weak">{emptyIntentsMessage}</p>
+                        </template>
+                    </template>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- Add Intent Targets modal -->
+    <template lwc:if={isIntentTargetModalOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true"
+                 aria-labelledby="it-modal-heading" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                            title="Close" onclick={handleCloseIntentTargetModal}>
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
+                    </button>
+                    <h2 id="it-modal-heading" class="slds-modal__title">Add Intent Targets</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+                        Enter one target app view name per row (e.g. Dashboard/Home, Settings, Payment).
+                    </p>
+                    <template for:each={intentTargetRows} for:item="row">
+                        <div key={row.key} class="slds-grid slds-gutters_x-small slds-m-bottom_x-small slds-grid_vertical-align-end">
+                            <div class="slds-col">
+                                <lightning-input label={row.label} value={row.name}
+                                    placeholder="e.g. Dashboard/Home"
+                                    data-key={row.key} onchange={handleIntentTargetRowChange}>
+                                </lightning-input>
+                            </div>
+                            <div class="slds-col slds-no-flex slds-p-bottom_xx-small">
+                                <lightning-button-icon icon-name="utility:close" variant="bare"
+                                    alternative-text="Remove" title="Remove"
+                                    data-key={row.key} onclick={handleRemoveIntentTargetRow}
+                                    disabled={isSingleIntentTargetRow}>
+                                </lightning-button-icon>
+                            </div>
+                        </div>
+                    </template>
+                    <lightning-button label="Add another" icon-name="utility:add" variant="neutral"
+                        onclick={handleAddIntentTargetRow} class="slds-m-top_x-small">
+                    </lightning-button>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCloseIntentTargetModal}></lightning-button>
+                    <lightning-button variant="brand" label={intentTargetSaveLabel} disabled={isSaving}
+                        onclick={handleSaveIntentTargets} class="slds-m-left_x-small">
+                    </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+
+    <!-- Edit Target modal -->
+    <template lwc:if={isEditTargetModalOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true"
+                 aria-labelledby="edit-target-heading" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                            title="Close" onclick={closeEditTargetModal}>
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
+                    </button>
+                    <h2 id="edit-target-heading" class="slds-modal__title">Edit Intent Target</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <lightning-input label="Target Name" value={editTarget.Name}
+                        onchange={handleEditTargetNameChange}>
+                    </lightning-input>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={closeEditTargetModal}></lightning-button>
+                    <lightning-button variant="brand" label="Save" disabled={isSaving}
+                        onclick={handleSaveEditTarget} class="slds-m-left_x-small">
+                    </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+
+    <!-- Intent modal -->
+    <template lwc:if={isIntentModalOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true"
+                 aria-labelledby="intent-modal-heading" class="slds-modal slds-fade-in-open slds-modal_large">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                            title="Close" onclick={handleCloseIntentModal}>
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
+                    </button>
+                    <h2 id="intent-modal-heading" class="slds-modal__title">{intentModalTitle}</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <template lwc:if={isAddIntentMode}>
+                        <div class="slds-grid slds-gutters_small slds-wrap slds-m-bottom_small">
+                            <div class="slds-col slds-size_1-of-2">
+                                <lightning-combobox label="Intent Target (applies to all intents below)"
+                                    value={intentPasteTargetId}
+                                    options={targetOptions}
+                                    placeholder="Select target..."
+                                    onchange={handleIntentPasteTargetChange}>
+                                </lightning-combobox>
+                            </div>
+                        </div>
+                        <lightning-textarea label="Intent Values"
+                            value={intentPasteText}
+                            placeholder="Paste one intent per line, e.g.:&#10;SHOW_DASHBOARD&#10;SHOW_HISTORY&#10;SHOW_CARDS"
+                            max-length="10000"
+                            class="intent-paste-textarea"
+                            onchange={handleIntentPasteTextChange}>
+                        </lightning-textarea>
+                        <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
+                            Each line becomes one intent record mapped to the target above.
+                        </p>
+                    </template>
+                    <template lwc:else>
+                        <template for:each={intentRows} for:item="row">
+                            <div key={row.key} class="slds-grid slds-gutters_x-small slds-m-bottom_x-small slds-grid_vertical-align-end">
+                                <div class="slds-col slds-size_5-of-12">
+                                    <lightning-input label="Intent Value" value={row.intentValue}
+                                        placeholder="e.g. SHOW_DASHBOARD"
+                                        data-key={row.key} data-rowfield="intentValue"
+                                        onchange={handleIntentRowChange}>
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_5-of-12">
+                                    <lightning-combobox label="Intent Target" value={row.intentTargetId}
+                                        options={targetOptions} placeholder="Select target..."
+                                        data-key={row.key} data-rowfield="intentTargetId"
+                                        onchange={handleIntentRowChange}>
+                                    </lightning-combobox>
+                                </div>
+                                <div class="slds-col slds-no-flex slds-p-bottom_xx-small">
+                                    <lightning-button-icon icon-name="utility:close" variant="bare"
+                                        alternative-text="Remove" title="Remove"
+                                        data-key={row.key} onclick={handleRemoveIntentRow}
+                                        disabled={isSingleIntentRow}>
+                                    </lightning-button-icon>
+                                </div>
+                            </div>
+                        </template>
+                        <lightning-button label="Add row" icon-name="utility:add" variant="neutral"
+                            onclick={handleAddIntentRow} class="slds-m-top_x-small">
+                        </lightning-button>
+                    </template>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCloseIntentModal}></lightning-button>
+                    <lightning-button variant="brand" label={intentSaveLabel} disabled={isSaving}
+                        onclick={handleSaveIntents} class="slds-m-left_x-small">
+                    </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+
+    <!-- Delete confirmation -->
+    <template lwc:if={isDeleteModalOpen}>
+        <section role="alertdialog" tabindex="-1" aria-modal="true" aria-label="Delete confirmation"
+                 class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header slds-theme_warning">
+                    <lightning-icon icon-name="utility:warning" variant="inverse" size="small"
+                        class="slds-m-right_x-small" alternative-text="Warning">
+                    </lightning-icon>
+                    <h2 class="slds-modal__title">Delete {pendingDeleteName}?</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <p>{deleteConfirmMessage}</p>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCancelDelete}></lightning-button>
+                    <lightning-button variant="destructive" label="Delete" onclick={handleConfirmDelete}
+                        class="slds-m-left_x-small">
+                    </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+</template>

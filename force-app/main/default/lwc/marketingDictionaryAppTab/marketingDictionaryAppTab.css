@@ -1,0 +1,100 @@
+:host {
+    --md-color-surface: var(--slds-g-color-surface-container-1, #ffffff);
+    --md-color-surface-hover: var(--slds-g-color-surface-container-2, #eaf0f8);
+    --md-color-border: var(--slds-g-color-border-base-1, #e0e5ee);
+    --md-color-border-subtle: var(--slds-g-color-border-base-2, #e8ecf0);
+    --md-color-text: var(--slds-g-color-on-surface-1, #181818);
+    --md-color-text-muted: var(--slds-g-color-on-surface-2, #706e6b);
+    --md-color-text-default: var(--slds-g-color-on-surface-1, #3e3e3c);
+    --md-color-accent: var(--slds-g-color-accent-2, #007A91);
+    --md-color-accent-strong: var(--slds-g-color-accent-1, #006375);
+    --md-color-on-accent: var(--slds-g-color-on-accent-1, #ffffff);
+    --md-color-error: var(--slds-g-color-error-1, #c23934);
+}
+
+.vtab-layout {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
+    border-radius: 0.25rem;
+    background: transparent;
+    min-height: 400px;
+}
+.vtab-sidebar {
+    flex: 0 0 200px;
+    border-right: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    border-radius: 0.25rem 0 0 0.25rem;
+    overflow-y: auto;
+}
+.vtab-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border: none;
+    border-bottom: 1px solid var(--md-color-border-subtle, var(--slds-g-color-border-base-2, #e8ecf0));
+    border-left: 3px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    font-size: 0.8125rem;
+    color: var(--md-color-text-default, var(--slds-g-color-on-surface-1, #3e3e3c));
+    transition: background 0.1s;
+}
+.vtab-item:hover { background: var(--md-color-surface-hover, var(--slds-g-color-surface-container-2, #eaf0f8)); }
+.vtab-item_active {
+    background: transparent;
+    border-left-color: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+    padding-left: calc(0.75rem - 3px);
+    font-weight: 600;
+    color: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+}
+.vtab-icon { flex-shrink: 0; --sds-c-icon-color-foreground-default: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #706e6b)); }
+.vtab-item_active .vtab-icon { --sds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3)); }
+.vtab-content { flex: 1; min-width: 0; }
+
+.md-tab-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+}
+.md-tab-add lightning-icon {
+    --sds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+}
+
+.cd-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.cd-search-input {
+    min-width: 12rem;
+}
+.intent-scroll {
+    max-height: calc(100vh - 320px);
+    overflow: auto;
+}
+.action-col {
+    width: 5.5rem;
+    text-align: right;
+}
+.sortable-col {
+    cursor: pointer;
+}
+.vid-row {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+}
+.intent-paste-textarea textarea {
+    min-height: 10rem;
+}
