@@ -4,8 +4,9 @@ import { refreshApex } from '@salesforce/apex';
 import getPersonRecords from '@salesforce/apex/MarketingDictionaryManagerController.getPersonRecords';
 import saveProductRecord from '@salesforce/apex/MarketingDictionaryManagerController.saveProductRecord';
 import saveProductRecordsBulk from '@salesforce/apex/MarketingDictionaryManagerController.saveProductRecordsBulk';
-import getFilterCount from '@salesforce/apex/PersonFilterCountController.getFilterCount';
-import getTotalCount from '@salesforce/apex/PersonFilterCountController.getTotalCount';
+import getFilterCountAndStore from '@salesforce/apex/PersonFilterCountController.getFilterCountAndStore';
+import getTotalCountAndStore from '@salesforce/apex/PersonFilterCountController.getTotalCountAndStore';
+import getStoredTotal from '@salesforce/apex/PersonFilterCountController.getStoredTotal';
 import deleteDictionaryRecord from '@salesforce/apex/MarketingDictionaryManagerController.deleteDictionaryRecord';
 import { confirmDictionaryRenameIfNeeded } from 'c/marketingDictionaryRenamePrompt';
 import {
@@ -21,6 +22,8 @@ const newRow = (i) => ({ key: newKey(), name: '', label: `Name ${i}` });
 const EMPTY_RECORD = () => ({ Name: '', Dictionary_Sub_Type__c: '' });
 const COUNT_CONCURRENCY = 4;
 const RESTART_GUARD_MS = 2000;
+const STALE_AFTER_MS = 12 * 60 * 60 * 1000;
+const asOfFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const numberFormat = new Intl.NumberFormat();
 
 export default class MarketingDictionaryPersonTab extends LightningElement {
@@ -60,7 +63,8 @@ export default class MarketingDictionaryPersonTab extends LightningElement {
         this.isLoading = false;
         if (result.data) {
             this._allRecords = result.data;
-            this.startCounting();
+            this._seedStoredCounts();
+            this._storedTotalReady.then(() => this.startCounting({ onlyStale: true }));
         } else if (result.error) {
             this._showToast('Error', result.error.body?.message || 'Failed to load records', 'error');
         }
@@ -73,14 +77,29 @@ export default class MarketingDictionaryPersonTab extends LightningElement {
     get hasCustomerTypes()  { return !this.isLoading && this.customerTypes.length > 0; }
     get hasAudienceTypes()  { return !this.isLoading && this.audienceTypes.length > 0; }
 
-    // ─── Live Data360 counts ─────────────────────────────────────────────────
-    // Every value that has a filter is counted in its own call, at most COUNT_CONCURRENCY at a time, so the list
-    // fills in as results arrive. Counts are never stored; they run whenever the tab opens or Refresh is pressed.
+    // ─── Data360 counts ──────────────────────────────────────────────────────
+    // The last counts are stored on the records (and the total in a custom setting) and shown right away.
+    // Values with no stored count, or one older than STALE_AFTER_MS, are recounted in the background, at most
+    // COUNT_CONCURRENCY at a time. Refresh counts recounts everything.
 
     @track counts = {};
     total = null;
+    totalRefreshedOn = null;
+    isCountingTotal = false;
     _countRun = 0;
     _countStartedAt = 0;
+    _storedTotalReady = Promise.resolve();
+
+    connectedCallback() {
+        this._storedTotalReady = getStoredTotal()
+            .then(stored => {
+                if (stored && stored.total !== null && stored.total !== undefined && this.total === null) {
+                    this.total = stored.total;
+                    this.totalRefreshedOn = stored.refreshedOn || null;
+                }
+            })
+            .catch(() => {});
+    }
 
     disconnectedCallback() {
         this._countRun += 1;
@@ -90,15 +109,15 @@ export default class MarketingDictionaryPersonTab extends LightningElement {
     @api
     refreshCounts() {
         if (!this._allRecords.length || Date.now() - this._countStartedAt < RESTART_GUARD_MS) return;
-        this.startCounting();
+        this.startCounting({ onlyStale: true });
     }
 
     handleRefreshCounts() {
-        this.startCounting();
+        this.startCounting({ onlyStale: false });
     }
 
     get isCounting() {
-        return Object.values(this.counts).some(entry => entry.status === 'loading');
+        return this.isCountingTotal || Object.values(this.counts).some(entry => entry.status === 'loading' || entry.refreshing);
     }
 
     get hasTotal() {
@@ -110,7 +129,20 @@ export default class MarketingDictionaryPersonTab extends LightningElement {
     }
 
     get totalText() {
-        return this.hasTotal ? `${numberFormat.format(this.total)} unified individuals in total` : '';
+        if (!this.hasTotal) return '';
+        const asOf = this.countsAsOf;
+        return `${numberFormat.format(this.total)} unified individuals in total${asOf ? ` (${asOf})` : ''}`;
+    }
+
+    /** Oldest refresh time among the shown counts, so the label never overstates freshness. */
+    get countsAsOf() {
+        const times = Object.values(this.counts)
+            .filter(entry => entry.status === 'ok' && entry.refreshedOn)
+            .map(entry => new Date(entry.refreshedOn).getTime());
+        if (this.hasTotal && this.totalRefreshedOn) times.push(new Date(this.totalRefreshedOn).getTime());
+        const valid = times.filter(t => !Number.isNaN(t));
+        if (!valid.length) return '';
+        return `as of ${asOfFormat.format(new Date(Math.min(...valid)))}`;
     }
 
     withCounts(records) {
@@ -121,7 +153,7 @@ export default class MarketingDictionaryPersonTab extends LightningElement {
                 : null;
             return {
                 ...rec,
-                isLoadingCount: entry.status === 'loading',
+                isLoadingCount: entry.status === 'loading' || !!entry.refreshing,
                 hasCount: entry.status === 'ok',
                 hasNoFilter: entry.status === 'none',
                 hasCountError: entry.status === 'error',
@@ -135,40 +167,82 @@ export default class MarketingDictionaryPersonTab extends LightningElement {
         });
     }
 
-    startCounting() {
-        const run = ++this._countRun;
-        this._countStartedAt = Date.now();
+    _seedStoredCounts() {
         const next = {};
-        const queue = [];
         this._allRecords.forEach(rec => {
-            if (rec.Data360_Filter_JSON__c) {
-                next[rec.Id] = { status: 'loading' };
-                queue.push(rec);
-            } else {
+            const live = this.counts[rec.Id];
+            if (!rec.Data360_Filter_JSON__c) {
                 next[rec.Id] = { status: 'none' };
+            } else if (rec.Data360_Last_Count__c !== null && rec.Data360_Last_Count__c !== undefined) {
+                next[rec.Id] = { status: 'ok', count: rec.Data360_Last_Count__c, refreshedOn: rec.Data360_Count_Refreshed_On__c || null };
+            } else if (live && live.status === 'ok' && live.filter === rec.Data360_Filter_JSON__c) {
+                next[rec.Id] = live;
+            } else {
+                next[rec.Id] = { status: 'loading' };
             }
         });
         this.counts = next;
-        if (!queue.length) {
+    }
+
+    _isStale(refreshedOn) {
+        if (!refreshedOn) return true;
+        const at = new Date(refreshedOn).getTime();
+        return Number.isNaN(at) || Date.now() - at > STALE_AFTER_MS;
+    }
+
+    startCounting({ onlyStale = false } = {}) {
+        const run = ++this._countRun;
+        this._countStartedAt = Date.now();
+        const next = { ...this.counts };
+        const queue = [];
+        this._allRecords.forEach(rec => {
+            if (!rec.Data360_Filter_JSON__c) {
+                next[rec.Id] = { status: 'none' };
+                return;
+            }
+            const current = next[rec.Id];
+            const hasValue = current && current.status === 'ok';
+            if (onlyStale && hasValue && !this._isStale(current.refreshedOn)) {
+                return;
+            }
+            next[rec.Id] = hasValue ? { ...current, refreshing: true } : { status: 'loading' };
+            queue.push(rec);
+        });
+        this.counts = next;
+        const hasFilters = this._allRecords.some(rec => rec.Data360_Filter_JSON__c);
+        if (!hasFilters) {
             this.total = null;
+            this.totalRefreshedOn = null;
             return;
         }
-        getTotalCount()
-            .then(total => {
-                if (run === this._countRun) this.total = total;
-            })
-            .catch(() => {
-                if (run === this._countRun) this.total = null;
-            });
+        if (!onlyStale || !this.hasTotal || this._isStale(this.totalRefreshedOn)) {
+            this.isCountingTotal = true;
+            getTotalCountAndStore()
+                .then(total => {
+                    if (run !== this._countRun) return;
+                    this.total = total;
+                    this.totalRefreshedOn = new Date(Date.now()).toISOString();
+                })
+                .catch(() => {
+                    if (run === this._countRun && !this.hasTotal) this.total = null;
+                })
+                .finally(() => {
+                    if (run === this._countRun) this.isCountingTotal = false;
+                });
+        }
         const worker = async () => {
             while (queue.length && run === this._countRun) {
                 const rec = queue.shift();
+                const previous = this.counts[rec.Id];
                 let entry;
                 try {
-                    const count = await getFilterCount({ filterJson: rec.Data360_Filter_JSON__c });
-                    entry = { status: 'ok', count };
+                    const count = await getFilterCountAndStore({ recordId: rec.Id });
+                    entry = { status: 'ok', count, refreshedOn: new Date(Date.now()).toISOString(), filter: rec.Data360_Filter_JSON__c };
                 } catch (error) {
-                    entry = { status: 'error', error: error?.body?.message || error?.message || 'The count failed.' };
+                    const message = error?.body?.message || error?.message || 'The count failed.';
+                    entry = previous && previous.status === 'ok'
+                        ? { ...previous, refreshing: false }
+                        : { status: 'error', error: message };
                 }
                 if (run !== this._countRun) return;
                 this.counts = { ...this.counts, [rec.Id]: entry };
@@ -238,7 +312,12 @@ export default class MarketingDictionaryPersonTab extends LightningElement {
         this._activeSubtype = e.currentTarget.dataset.subtype;
         this._isEditMode = true;
         const found = this._allRecords.find(r => r.Id === id);
-        this.editRecord = found ? { ...found } : EMPTY_RECORD();
+        if (found) {
+            const { Data360_Last_Count__c, Data360_Count_Refreshed_On__c, ...editable } = found;
+            this.editRecord = editable;
+        } else {
+            this.editRecord = EMPTY_RECORD();
+        }
         this._editOriginalName = this.editRecord.Name || '';
         this.filterError = '';
         this.isModalOpen = true;

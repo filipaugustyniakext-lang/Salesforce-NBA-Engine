@@ -45,3 +45,7 @@
     --slds-c-tabs-item-color-border-active: var(--md-color-accent);
     --slds-c-tabs-item-text-color-active: var(--md-color-accent);
 }
+.md-tab-loading {
+    position: relative;
+    min-height: 6rem;
+}

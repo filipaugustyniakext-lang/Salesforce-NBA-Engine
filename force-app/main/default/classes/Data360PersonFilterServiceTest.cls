@@ -283,6 +283,90 @@ private class Data360PersonFilterServiceTest {
         System.assert(message.contains('not valid JSON'));
     }
 
+    private static Marketing_Dictionary__c personValue(String name, String filterJson) {
+        Marketing_Dictionary__c rec = new Marketing_Dictionary__c(
+            Name = name,
+            RecordTypeId = Schema.SObjectType.Marketing_Dictionary__c.getRecordTypeInfosByDeveloperName().get('Product').getRecordTypeId(),
+            Dictionary_Sub_Type__c = 'Customer Type',
+            Data360_Filter_JSON__c = filterJson
+        );
+        insert rec;
+        return rec;
+    }
+
+    @IsTest
+    static void storesFilterCountsOnTheRecordAndTheTotalInTheSetting() {
+        StubExecutor stub = new StubExecutor();
+        Data360PersonFilterService.executor = stub;
+        Marketing_Dictionary__c rec = personValue('Retail', filter(new List<Object>{ cond('Profile_Type__c', 'text', 'eq', 'B2C') }, 'AND'));
+
+        System.assertEquals(null, PersonFilterCountController.getStoredTotal().get('total'));
+        System.assertEquals(42, PersonFilterCountController.getFilterCountAndStore(rec.Id));
+        Marketing_Dictionary__c stored = [SELECT Data360_Last_Count__c, Data360_Count_Refreshed_On__c FROM Marketing_Dictionary__c WHERE Id = :rec.Id];
+        System.assertEquals(42, stored.Data360_Last_Count__c);
+        System.assertNotEquals(null, stored.Data360_Count_Refreshed_On__c);
+
+        stub.result = 1000;
+        System.assertEquals(1000, PersonFilterCountController.getTotalCountAndStore());
+        stub.result = 1001;
+        System.assertEquals(1001, PersonFilterCountController.getTotalCountAndStore());
+        System.assertEquals(1, [SELECT COUNT() FROM Data360_Total_Count__c]);
+        Map<String, Object> total = PersonFilterCountController.getStoredTotal();
+        System.assertEquals(1001, (Decimal) total.get('total'));
+        System.assertNotEquals(null, total.get('refreshedOn'));
+
+        List<Marketing_Dictionary__c> rows = MarketingDictionaryManagerController.getPersonRecords();
+        System.assertEquals(42, rows[0].Data360_Last_Count__c);
+        System.assertNotEquals(null, rows[0].Data360_Count_Refreshed_On__c);
+    }
+
+    @IsTest
+    static void refusesToStoreACountWithoutAFilterAndKeepsTheOldCountOnFailure() {
+        StubExecutor stub = new StubExecutor();
+        Data360PersonFilterService.executor = stub;
+        Marketing_Dictionary__c empty = personValue('Empty', null);
+        String message;
+        try {
+            PersonFilterCountController.getFilterCountAndStore(empty.Id);
+        } catch (AuraHandledException e) {
+            message = e.getMessage();
+        }
+        System.assert(message.contains('No filter is defined'), message);
+
+        Marketing_Dictionary__c rec = personValue('Retail', filter(new List<Object>{ cond('Profile_Type__c', 'text', 'eq', 'B2C') }, 'AND'));
+        PersonFilterCountController.getFilterCountAndStore(rec.Id);
+        stub.failWith = 'Data360 is down';
+        message = null;
+        try {
+            PersonFilterCountController.getFilterCountAndStore(rec.Id);
+        } catch (AuraHandledException e) {
+            message = e.getMessage();
+        }
+        System.assertEquals('Data360 is down', message);
+        System.assertEquals(42, [SELECT Data360_Last_Count__c FROM Marketing_Dictionary__c WHERE Id = :rec.Id].Data360_Last_Count__c);
+    }
+
+    @IsTest
+    static void clearsTheStoredCountOnlyWhenTheFilterChanges() {
+        Data360PersonFilterService.executor = new StubExecutor();
+        String b2c = filter(new List<Object>{ cond('Profile_Type__c', 'text', 'eq', 'B2C') }, 'AND');
+        Marketing_Dictionary__c rec = personValue('Retail', b2c);
+        PersonFilterCountController.getFilterCountAndStore(rec.Id);
+
+        MarketingDictionaryManagerController.saveProductRecord(new Marketing_Dictionary__c(
+            Id = rec.Id, Name = 'Retail', Dictionary_Sub_Type__c = 'Customer Type', Data360_Filter_JSON__c = b2c
+        ));
+        System.assertEquals(42, [SELECT Data360_Last_Count__c FROM Marketing_Dictionary__c WHERE Id = :rec.Id].Data360_Last_Count__c);
+
+        MarketingDictionaryManagerController.saveProductRecord(new Marketing_Dictionary__c(
+            Id = rec.Id, Name = 'Retail', Dictionary_Sub_Type__c = 'Customer Type',
+            Data360_Filter_JSON__c = filter(new List<Object>{ cond('Profile_Type__c', 'text', 'eq', 'B2B') }, 'AND')
+        ));
+        Marketing_Dictionary__c changed = [SELECT Data360_Last_Count__c, Data360_Count_Refreshed_On__c FROM Marketing_Dictionary__c WHERE Id = :rec.Id];
+        System.assertEquals(null, changed.Data360_Last_Count__c);
+        System.assertEquals(null, changed.Data360_Count_Refreshed_On__c);
+    }
+
     @IsTest
     static void readsDataCloudErrors() {
         String wrapped = '{"timestamp":"2026-11-23","error":"400 BAD_REQUEST","message":"INVALID_ARGUMENT: unknown column \'nope__c\' [TraceId:abc]","path":"x"}';
