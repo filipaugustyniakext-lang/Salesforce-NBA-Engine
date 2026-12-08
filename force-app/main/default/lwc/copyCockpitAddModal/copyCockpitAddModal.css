@@ -225,3 +225,6 @@
     display: flex;
     gap: 0.5rem;
 }
+.add-modal-name-lock {
+    align-self: flex-end;
+}

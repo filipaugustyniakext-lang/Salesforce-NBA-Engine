@@ -4,8 +4,11 @@
 
             <!-- Header -->
             <header class="slds-modal__header">
-                <lightning-icon icon-name="utility:add" size="small" class="slds-m-right_x-small add-modal-header-icon"></lightning-icon>
+                <lightning-icon icon-name={headerIcon} size="small" class="slds-m-right_x-small add-modal-header-icon"></lightning-icon>
                 <h2 id="add-modal-title" class="slds-modal__title">{modalTitle}</h2>
+                <template lwc:if={isEdit}>
+                    <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">{modalSubtitle}</p>
+                </template>
             </header>
 
             <!-- Body -->
@@ -26,7 +29,7 @@
                                 placeholder="Select locale…"
                                 value={localeToken}
                                 options={localeOptions}
-                                required
+                                required={requiredMark}
                                 disabled={isLocaleLocked}
                                 field-level-help={localeHelp}
                                 onchange={handleLocaleChange}
@@ -37,7 +40,8 @@
                                 placeholder="CashLoan_Welcome"
                                 value={messageName}
                                 class="add-modal-name-part"
-                                required
+                                required={requiredMark}
+                                disabled={isNameLocked}
                                 onkeyup={handleMessageNameChange}
                                 onchange={handleMessageNameChange}
                             ></lightning-input>
@@ -48,7 +52,20 @@
                                 disabled
                                 field-level-help={variantHint}
                             ></lightning-input>
+                            <template lwc:if={isEdit}>
+                                <lightning-button-icon
+                                    icon-name={nameLockIcon}
+                                    variant="border-filled"
+                                    alternative-text={nameLockTitle}
+                                    title={nameLockTitle}
+                                    onclick={handleToggleNameLock}
+                                    class="add-modal-name-lock"
+                                ></lightning-button-icon>
+                            </template>
                         </div>
+                        <template lwc:if={displayedError}>
+                            <div class="slds-text-color_error slds-m-top_x-small slds-text-body_small">{displayedError}</div>
+                        </template>
                         <template lwc:if={localesLoading}>
                             <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">Loading locales…</p>
                         </template>
@@ -66,7 +83,7 @@
                     <div class="add-modal-section-header">
                         <h3 class="add-modal-section-title">
                             Product &amp; Template
-                            <abbr class="slds-required" title="required">*</abbr>
+                            <template lwc:if={requiredMark}><abbr class="slds-required" title="required">*</abbr></template>
                         </h3>
                     </div>
                     <div class="add-modal-two-col">
@@ -76,7 +93,7 @@
                                 placeholder="Select a validated template…"
                                 value={sourceTemplateId}
                                 options={templateOptions}
-                                required
+                                required={requiredMark}
                                 disabled={templatesLoading}
                                 field-level-help="Active, validated templates for this channel. The editor preview uses this shell."
                                 onchange={handleSourceTemplateChange}>
@@ -103,7 +120,7 @@
                                     placeholder="Select a product family…"
                                     value={productFamilyId}
                                     options={familyOptions}
-                                    required
+                                    required={requiredMark}
                                     onchange={handleFamilyChange}
                                 ></lightning-combobox>
                             </template>
@@ -136,7 +153,7 @@
                     <div class="add-modal-section-header">
                         <h3 class="add-modal-section-title">
                             Product
-                            <abbr class="slds-required" title="required">*</abbr>
+                            <template lwc:if={requiredMark}><abbr class="slds-required" title="required">*</abbr></template>
                         </h3>
                     </div>
                     <div class="add-modal-fields">
@@ -153,7 +170,7 @@
                                     placeholder="Select a product family…"
                                     value={productFamilyId}
                                     options={familyOptions}
-                                    required
+                                    required={requiredMark}
                                     onchange={handleFamilyChange}
                                 ></lightning-combobox>
                             </template>
@@ -181,12 +198,12 @@
                 </template>
 
                 <!-- ── Section: Banner Placeholders ───────────────────────── -->
-                <template lwc:if={isBannerChannel}>
+                <template lwc:if={showPlaceholders}>
                     <div class="add-modal-section-divider"></div>
                     <div class="add-modal-section-header">
                         <h3 class="add-modal-section-title">
                             Placeholders
-                            <abbr class="slds-required" title="required">*</abbr>
+                            <template lwc:if={requiredMark}><abbr class="slds-required" title="required">*</abbr></template>
                         </h3>
                         <template lwc:if={placeholderMissing}>
                             <span class="add-modal-subtype-required">Select at least one placeholder.</span>
@@ -212,7 +229,7 @@
                     <div class="add-modal-section-header">
                         <h3 class="add-modal-section-title">
                             {subtypeLabel}
-                            <abbr class="slds-required" title="required">*</abbr>
+                            <template lwc:if={requiredMark}><abbr class="slds-required" title="required">*</abbr></template>
                         </h3>
                         <template lwc:if={subtypeValidationMsg}>
                             <span class="add-modal-subtype-required">{subtypeValidationMsg}</span>
@@ -259,23 +276,33 @@
                 <lightning-button
                     label="Cancel"
                     onclick={handleCancel}
-                    disabled={isSaving}
+                    disabled={isBusy}
                 ></lightning-button>
                 <div class="add-modal-footer-actions">
-                    <lightning-button
-                        label="Save as Draft"
-                        variant="neutral"
-                        onclick={handleSaveDraft}
-                        disabled={saveDisabled}
-                    ></lightning-button>
-                    <lightning-button
-                        label="Create &amp; Edit"
-                        variant="brand"
-                        icon-name="utility:edit"
-                        icon-position="right"
-                        onclick={handleSaveAndEdit}
-                        disabled={saveAndEditDisabled}
-                    ></lightning-button>
+                    <template lwc:if={isEdit}>
+                        <lightning-button
+                            label="Save Settings"
+                            variant="brand"
+                            onclick={handleSaveSettings}
+                            disabled={saveDisabled}
+                        ></lightning-button>
+                    </template>
+                    <template lwc:else>
+                        <lightning-button
+                            label="Save as Draft"
+                            variant="neutral"
+                            onclick={handleSaveDraft}
+                            disabled={saveDisabled}
+                        ></lightning-button>
+                        <lightning-button
+                            label="Create &amp; Edit"
+                            variant="brand"
+                            icon-name="utility:edit"
+                            icon-position="right"
+                            onclick={handleSaveAndEdit}
+                            disabled={saveAndEditDisabled}
+                        ></lightning-button>
+                    </template>
                 </div>
             </footer>
 
