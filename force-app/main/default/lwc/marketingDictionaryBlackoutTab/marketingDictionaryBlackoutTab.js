@@ -45,6 +45,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
     @track blackoutSortAsc = true;
     @track channelGroups = [];
     @track selectAllChannels = false;
+    @track activeListTab = 'recurring';
 
     _wiredBlackoutsResult;
     _rawBlackouts = [];
@@ -58,7 +59,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
         if (result.data) {
             this._rawBlackouts = result.data;
         } else if (result.error) {
-            this._showToast('Error', 'Failed to load blackout dates.', 'error');
+            this._showToast('Error', 'Failed to load blockout dates.', 'error');
         }
     }
 
@@ -74,7 +75,8 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
                 this._rebuildChannelGroups([]);
             }
         } else if (error) {
-            console.error('Error loading channels for blackout form', error);
+            // eslint-disable-next-line no-console
+            console.error('Error loading channels for blockout form', error);
         }
     }
 
@@ -87,24 +89,64 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
         this._rebuildChannelGroups(selectedNames);
     }
 
+    get listTabClass() {
+        return {
+            recurring: this._listTabClass('recurring'),
+            oneTime: this._listTabClass('oneTime')
+        };
+    }
+
+    get listTabSelected() {
+        return {
+            recurring: this.activeListTab === 'recurring',
+            oneTime: this.activeListTab === 'oneTime'
+        };
+    }
+
+    _listTabClass(tab) {
+        return this.activeListTab === tab
+            ? 'slds-tabs_default__item slds-is-active'
+            : 'slds-tabs_default__item';
+    }
+
+    get recurringCount() {
+        return this._rawBlackouts.filter(b => b.Is_Recurring_Annually__c).length;
+    }
+
+    get oneTimeCount() {
+        return this._rawBlackouts.filter(b => !b.Is_Recurring_Annually__c).length;
+    }
+
     get hasBlackouts() {
         return this.filteredBlackouts.length > 0;
     }
 
+    get emptyListMessage() {
+        if (this.blackoutSearch) {
+            return `No ${this.activeListTab === 'recurring' ? 'recurring' : 'one-time'} blockout dates match "${this.blackoutSearch}".`;
+        }
+        return this.activeListTab === 'recurring'
+            ? 'No recurring blockout dates defined. Add the first one.'
+            : 'No one-time blockout dates defined. Add the first one.';
+    }
+
     get filteredBlackouts() {
         const q = this.blackoutSearch.toLowerCase();
-        let list = q
-            ? this._rawBlackouts.filter(b =>
+        const recurringOnly = this.activeListTab === 'recurring';
+        let list = this._rawBlackouts.filter(b => !!b.Is_Recurring_Annually__c === recurringOnly);
+
+        if (q) {
+            list = list.filter(b =>
                 (b.Name || '').toLowerCase().includes(q) ||
                 (b.Blackout_Date__c || '').toLowerCase().includes(q) ||
                 (b.Blackout_Type__c || '').toLowerCase().includes(q) ||
                 (b.Assigned_Channels__c || '').toLowerCase().includes(q) ||
-                formatDate(b.Blackout_Date__c).toLowerCase().includes(q))
-            : [...this._rawBlackouts];
+                formatDate(b.Blackout_Date__c).toLowerCase().includes(q));
+        }
 
         const col = this.blackoutSortCol;
         const asc = this.blackoutSortAsc ? 1 : -1;
-        list.sort((a, b) => {
+        list = [...list].sort((a, b) => {
             const va = (a[col] || '').toString().toLowerCase();
             const vb = (b[col] || '').toString().toLowerCase();
             return va < vb ? -asc : va > vb ? asc : 0;
@@ -136,9 +178,10 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
 
     get blackoutCountLabel() {
         const f = this.filteredBlackouts.length;
-        const t = this._rawBlackouts.length;
-        if (f === t) return `${t} date${t !== 1 ? 's' : ''}`;
-        return `Showing ${f} of ${t} matching "${this.blackoutSearch}"`;
+        const t = this.activeListTab === 'recurring' ? this.recurringCount : this.oneTimeCount;
+        const kind = this.activeListTab === 'recurring' ? 'recurring' : 'one-time';
+        if (f === t) return `${t} ${kind} date${t !== 1 ? 's' : ''}`;
+        return `Showing ${f} of ${t} ${kind} matching "${this.blackoutSearch}"`;
     }
 
     get blackoutSortIcons() {
@@ -163,7 +206,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
     }
 
     get blackoutModalTitle() {
-        return this.editBlackout.Id ? 'Edit Blackout' : 'Add Blackout';
+        return this.editBlackout.Id ? 'Edit Blockout' : 'Add Blockout';
     }
 
     get hasChannelCatalogue() {
@@ -176,7 +219,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
         );
     }
 
-    /** Active dictionary channels — default selection for new blackout dates. */
+    /** Active dictionary channels — default selection for new blockout dates. */
     _allEnabledChannelNames() {
         return (this._channelCatalogue || [])
             .filter(ch => ch.Is_Active__c !== false)
@@ -226,6 +269,14 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
         this.blackoutSearch = event.target.value;
     }
 
+    handleListTabClick(event) {
+        event.preventDefault();
+        const next = event.currentTarget.dataset.tab;
+        if (next === 'recurring' || next === 'oneTime') {
+            this.activeListTab = next;
+        }
+    }
+
     handleSortBlackout(event) {
         const col = event.currentTarget.dataset.col;
         if (this.blackoutSortCol === col) {
@@ -237,7 +288,10 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
     }
 
     handleNewBlackout() {
-        this.editBlackout = EMPTY_BLACKOUT();
+        this.editBlackout = {
+            ...EMPTY_BLACKOUT(),
+            Is_Recurring_Annually__c: this.activeListTab === 'recurring'
+        };
         this._rebuildChannelGroups(this._allEnabledChannelNames());
         this.isBlackoutModalOpen = true;
     }
@@ -321,7 +375,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
         }
         const channels = this._selectedChannelNames();
         if (!channels.length) {
-            this._showToast('Validation', 'Select at least one channel for this blackout date.', 'warning');
+            this._showToast('Validation', 'Select at least one channel for this blockout date.', 'warning');
             return;
         }
         this.isLoading = true;
@@ -331,7 +385,8 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
                 Assigned_Channels__c: channels.join(';')
             };
             await saveBlackoutWindow({ record });
-            this._showToast('Success', 'Blackout saved.', 'success');
+            this.activeListTab = record.Is_Recurring_Annually__c ? 'recurring' : 'oneTime';
+            this._showToast('Success', 'Blockout saved.', 'success');
             this.isBlackoutModalOpen = false;
             await refreshApex(this._wiredBlackoutsResult);
         } catch (e) {
@@ -356,7 +411,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
         this.isDeleteModalOpen = false;
         try {
             await deleteBlackoutWindow({ recordId: this._deleteId });
-            this._showToast('Success', 'Blackout deleted.', 'success');
+            this._showToast('Success', 'Blockout deleted.', 'success');
             await refreshApex(this._wiredBlackoutsResult);
         } catch (e) {
             this._showToast('Error', e.body?.message || 'Delete failed.', 'error');
