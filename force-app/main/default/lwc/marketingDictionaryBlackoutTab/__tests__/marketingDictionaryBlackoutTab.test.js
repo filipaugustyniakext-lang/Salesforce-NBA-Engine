@@ -87,6 +87,7 @@ describe('c-marketing-dictionary-blackout-tab', () => {
         all(element, 'lightning-button').find(btn => btn.label === 'Add Blockout Date').click();
         await flush();
         expect(q(element, '.bo-schedule')).not.toBeNull();
+        expect(q(element, 'section.slds-modal').classList.contains('slds-modal_medium')).toBe(true);
         expect(element.shadowRoot.textContent).toContain('Publish Schedule');
         expect(element.shadowRoot.textContent).toContain('Scheduled Day(s)');
         expect(q(element, 'lightning-button-group.bo-day-button-group')).not.toBeNull();
