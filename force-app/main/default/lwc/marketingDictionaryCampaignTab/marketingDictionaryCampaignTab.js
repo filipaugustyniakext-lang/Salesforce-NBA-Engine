@@ -158,6 +158,7 @@ export default class MarketingDictionaryCampaignTab extends LightningElement {
     fonCustomerTypes = {};
 
     @track topicSearch = '';
+    @track selectedTopicGroupId = null;
     @track selectedTopicIds = [];
     @track isTopicBulkModalOpen = false;
     @track bulkTopicGroup = BULK_KEEP_GROUP;
@@ -402,6 +403,7 @@ export default class MarketingDictionaryCampaignTab extends LightningElement {
         if (result.data) {
             this._allRecords = result.data;
             this._syncLocalPaths();
+            this._ensureSelectedTopicGroup();
         } else if (result.error) {
             this._showToast('Error', 'Failed to load campaign records.', 'error');
         }
@@ -1029,6 +1031,51 @@ export default class MarketingDictionaryCampaignTab extends LightningElement {
         return [{ label: '— None —', value: '' }, ...opts];
     }
 
+    get selectedTopicGroup() {
+        return this.topicGroups.find(g => g.Id === this.selectedTopicGroupId) || null;
+    }
+    get hasSelectedTopicGroup() {
+        return !!this.selectedTopicGroup;
+    }
+    get topicGroupTabs() {
+        const counts = {};
+        this.allTopics.forEach(t => {
+            const gid = t.Topic_Group_Dict__c;
+            if (gid) counts[gid] = (counts[gid] || 0) + 1;
+        });
+        return this.topicGroups.map(g => {
+            const selected = g.Id === this.selectedTopicGroupId;
+            return {
+                id: g.Id,
+                name: g.Name,
+                count: counts[g.Id] || 0,
+                selected,
+                tabClass: selected
+                    ? 'slds-tabs_default__item slds-is-active'
+                    : 'slds-tabs_default__item'
+            };
+        });
+    }
+    get topicCountInGroup() {
+        return this.filteredTopics.length;
+    }
+    get emptyTopicsMessage() {
+        if (!this.hasTopicGroups) {
+            return 'No topic groups yet. Use + to create a group, then add topics.';
+        }
+        return 'No topics in this group yet.';
+    }
+    _ensureSelectedTopicGroup() {
+        const groups = this.topicGroups;
+        if (!groups.length) {
+            if (this.selectedTopicGroupId) this.selectedTopicGroupId = null;
+            return;
+        }
+        if (!groups.some(g => g.Id === this.selectedTopicGroupId)) {
+            this.selectedTopicGroupId = groups[0].Id;
+        }
+    }
+
     get allTopics() { return this._allRecords.filter(r => r.Dictionary_Sub_Type__c === 'Topic'); }
     get topicOptions() {
         return this.allTopics.map(t => ({ label: t.Name, value: t.Id }));
@@ -1037,12 +1084,15 @@ export default class MarketingDictionaryCampaignTab extends LightningElement {
     get hasTopics() { return this.filteredTopics.length > 0; }
     get filteredTopics() {
         const q = (this.topicSearch || '').toLowerCase();
-        const topics = q
-            ? this.allTopics.filter(t =>
+        let topics = this.allTopics.filter(t =>
+            !this.selectedTopicGroupId || t.Topic_Group_Dict__c === this.selectedTopicGroupId
+        );
+        if (q) {
+            topics = topics.filter(t =>
                 (t.Name || '').toLowerCase().includes(q) ||
                 (t.Topic_Group_Dict__r?.Name || '').toLowerCase().includes(q) ||
-                (t.Topic_Description__c || '').toLowerCase().includes(q))
-            : this.allTopics;
+                (t.Topic_Description__c || '').toLowerCase().includes(q));
+        }
         return topics.map(topic => {
             const isSelected = this.selectedTopicIds.includes(topic.Id);
             return {
@@ -1654,10 +1704,20 @@ export default class MarketingDictionaryCampaignTab extends LightningElement {
     }
     handleDeleteTier(e) { this._openDeleteModal(e.currentTarget.dataset.id, `Tier ${e.currentTarget.dataset.num}`, 'tier'); }
 
-    handleNewTopicGroup() { this.editTopicGroup = EMPTY_TOPIC_GROUP(); this.isTopicGroupModalOpen = true; }
+    handleTopicGroupTabClick(e) {
+        e.preventDefault();
+        const id = e.currentTarget.dataset.id;
+        if (id) this.selectedTopicGroupId = id;
+    }
+    handleNewTopicGroup(e) {
+        if (e) e.preventDefault();
+        this.editTopicGroup = EMPTY_TOPIC_GROUP();
+        this.isTopicGroupModalOpen = true;
+    }
     closeTopicGroupModal() { this.isTopicGroupModalOpen = false; }
     handleEditTopicGroup(e) {
-        const rec = this._allRecords.find(r => r.Id === e.currentTarget.dataset.id);
+        const id = e?.currentTarget?.dataset?.id || this.selectedTopicGroupId;
+        const rec = this._allRecords.find(r => r.Id === id);
         if (rec) { this.editTopicGroup = { ...rec }; this.isTopicGroupModalOpen = true; }
     }
     handleTopicGroupFieldChange(e) {
@@ -1665,12 +1725,29 @@ export default class MarketingDictionaryCampaignTab extends LightningElement {
     }
     async handleSaveTopicGroup() {
         if (!this.editTopicGroup.Name?.trim()) { this._showToast('Validation', 'Name is required.', 'warning'); return; }
+        const wasNew = !this.editTopicGroup.Id;
+        const name = this.editTopicGroup.Name.trim();
         await this._saveCampaignRecord(this.editTopicGroup, () => { this.isTopicGroupModalOpen = false; });
+        if (wasNew) {
+            const created = this.topicGroups.find(g => g.Name === name);
+            if (created) this.selectedTopicGroupId = created.Id;
+        }
     }
-    handleDeleteTopicGroup(e) { this._openDeleteModal(e.currentTarget.dataset.id, e.currentTarget.dataset.name, 'campaignRecord'); }
+    handleDeleteTopicGroup(e) {
+        const id = e?.currentTarget?.dataset?.id || this.selectedTopicGroupId;
+        const name = e?.currentTarget?.dataset?.name || this.selectedTopicGroup?.Name;
+        if (!id) return;
+        this._openDeleteModal(id, name, 'campaignRecord');
+    }
 
     handleTopicSearch(e) { this.topicSearch = e.target.value; }
-    handleNewTopic() { this.editTopic = EMPTY_TOPIC(); this.isTopicModalOpen = true; }
+    handleNewTopic() {
+        this.editTopic = {
+            ...EMPTY_TOPIC(),
+            Topic_Group_Dict__c: this.selectedTopicGroupId || null
+        };
+        this.isTopicModalOpen = true;
+    }
     closeTopicModal() { this.isTopicModalOpen = false; }
     handleEditTopic(e) {
         const rec = this._allRecords.find(r => r.Id === e.currentTarget.dataset.id);

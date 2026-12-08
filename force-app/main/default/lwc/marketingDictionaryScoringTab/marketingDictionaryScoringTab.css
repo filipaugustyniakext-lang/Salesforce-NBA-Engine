@@ -466,3 +466,13 @@
 .score-test-message_error {
     color: #ba0517;
 }
+
+.md-tab-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+}
+.md-tab-add lightning-icon {
+    --sds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+}
