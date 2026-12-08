@@ -205,13 +205,9 @@
     width: 3.5rem;
     text-align: center;
 }
-.bo-day-group {
-    display: flex;
+.bo-day-button-group {
+    display: inline-flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
-}
-.bo-day-btn {
-    font-size: 0.75rem;
 }
 .bo-month-day {
     width: 5rem;

@@ -337,9 +337,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
             label: day,
             short: day.slice(0, 3),
             selected: selected.has(day),
-            buttonClass: selected.has(day)
-                ? 'slds-button slds-button_neutral bo-day-btn bo-day-btn_active'
-                : 'slds-button slds-button_neutral bo-day-btn'
+            variant: selected.has(day) ? 'brand' : 'neutral'
         }));
     }
 

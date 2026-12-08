@@ -236,13 +236,17 @@
                                             <abbr class="slds-required" title="required">*</abbr> Scheduled Day(s)
                                         </label>
                                         <div class="slds-form-element__control">
-                                            <div class="bo-day-group" role="group">
+                                            <lightning-button-group class="bo-day-button-group">
                                                 <template for:each={weekdayButtons} for:item="day">
-                                                    <button key={day.value} type="button" class={day.buttonClass}
-                                                        data-day={day.value} onclick={handleWeekdayToggle}
-                                                        aria-pressed={day.selected}>{day.label}</button>
+                                                    <lightning-button key={day.value}
+                                                        label={day.label}
+                                                        variant={day.variant}
+                                                        data-day={day.value}
+                                                        onclick={handleWeekdayToggle}
+                                                        aria-pressed={day.selected}>
+                                                    </lightning-button>
                                                 </template>
-                                            </div>
+                                            </lightning-button-group>
                                         </div>
                                     </div>
                                 </template>

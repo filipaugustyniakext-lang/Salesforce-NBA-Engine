@@ -89,6 +89,8 @@ describe('c-marketing-dictionary-blackout-tab', () => {
         expect(q(element, '.bo-schedule')).not.toBeNull();
         expect(element.shadowRoot.textContent).toContain('Publish Schedule');
         expect(element.shadowRoot.textContent).toContain('Scheduled Day(s)');
+        expect(q(element, 'lightning-button-group.bo-day-button-group')).not.toBeNull();
+        expect(all(element, 'lightning-button-group.bo-day-button-group lightning-button')).toHaveLength(7);
         all(element, 'lightning-button').find(btn => btn.label === 'Cancel').click();
         await flush();
 
