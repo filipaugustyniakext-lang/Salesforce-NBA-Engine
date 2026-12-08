@@ -86,13 +86,18 @@ public with sharing class MarketingDictionaryManagerController {
             String oldName = null;
             if (record.Id != null) {
                 List<Marketing_Dictionary__c> existing = [
-                    SELECT Id, Name, Dictionary_Sub_Type__c
+                    SELECT Id, Name, Dictionary_Sub_Type__c, Data360_Filter_JSON__c
                     FROM Marketing_Dictionary__c
                     WHERE Id = :record.Id
                     LIMIT 1
                 ];
                 if (!existing.isEmpty()) {
                     oldName = existing[0].Name;
+                    if (record.isSet('Data360_Filter_JSON__c')
+                        && record.Data360_Filter_JSON__c != existing[0].Data360_Filter_JSON__c) {
+                        record.Data360_Last_Count__c = null;
+                        record.Data360_Count_Refreshed_On__c = null;
+                    }
                     if (String.isBlank(record.Dictionary_Sub_Type__c)) {
                         record.Dictionary_Sub_Type__c = existing[0].Dictionary_Sub_Type__c;
                     }
@@ -245,7 +250,8 @@ public with sharing class MarketingDictionaryManagerController {
     @AuraEnabled(cacheable=true)
     public static List<Marketing_Dictionary__c> getPersonRecords() {
         return [
-            SELECT Id, Name, Dictionary_Sub_Type__c, Data360_Filter_JSON__c
+            SELECT Id, Name, Dictionary_Sub_Type__c, Data360_Filter_JSON__c,
+                   Data360_Last_Count__c, Data360_Count_Refreshed_On__c
             FROM Marketing_Dictionary__c
             WHERE RecordType.DeveloperName = 'Product'
             AND Dictionary_Sub_Type__c IN ('Customer Type', 'Audience Type')
@@ -753,7 +759,37 @@ public with sharing class MarketingDictionaryManagerController {
         }
     }
 
+    private static final String DATA_SPACE_CACHE_KEY = 'mdDataSpaceApiNames';
+    private static final Integer DATA_SPACE_CACHE_SECONDS = 3600;
+    @TestVisible private static List<String> dataSpaceNamesMemo;
+
+    /** Data space API names, kept for an hour in the org cache when a default partition exists, else per transaction. */
     public static List<String> dataSpaceApiNames() {
+        if (dataSpaceNamesMemo == null) {
+            dataSpaceNamesMemo = cachedDataSpaceApiNames();
+        }
+        return new List<String>(dataSpaceNamesMemo);
+    }
+
+    private static List<String> cachedDataSpaceApiNames() {
+        try {
+            Object cached = Cache.Org.get(DATA_SPACE_CACHE_KEY);
+            if (cached instanceof List<String>) {
+                return (List<String>) cached;
+            }
+        } catch (Exception e) {
+            return loadDataSpaceApiNames();
+        }
+        List<String> names = loadDataSpaceApiNames();
+        try {
+            Cache.Org.put(DATA_SPACE_CACHE_KEY, names, DATA_SPACE_CACHE_SECONDS);
+        } catch (Exception e) {
+            // No usable default org partition; the per-transaction memo still applies.
+        }
+        return names;
+    }
+
+    private static List<String> loadDataSpaceApiNames() {
         List<String> names = new List<String>();
         Set<String> seen = new Set<String>();
         try {
@@ -783,7 +819,11 @@ public with sharing class MarketingDictionaryManagerController {
             seen.clear();
         }
         if (!seen.contains('default')) {
-            names.add(0, null);
+            if (names.isEmpty()) {
+                names.add(null);
+            } else {
+                names.add(0, null);
+            }
         }
         return names;
     }

@@ -31,6 +31,9 @@
                             <span class="person-total slds-m-right_small" title={totalText}>
                                 <span class="person-total__value">{totalNumber}</span>
                                 <span class="person-total__label">unified individuals in total</span>
+                                <template lwc:if={countsAsOf}>
+                                    <span class="person-total__as-of">{countsAsOf}</span>
+                                </template>
                             </span>
                         </template>
                         <lightning-button label="Refresh counts" icon-name="utility:refresh" variant="neutral"
@@ -105,6 +108,9 @@
                             <span class="person-total slds-m-right_small" title={totalText}>
                                 <span class="person-total__value">{totalNumber}</span>
                                 <span class="person-total__label">unified individuals in total</span>
+                                <template lwc:if={countsAsOf}>
+                                    <span class="person-total__as-of">{countsAsOf}</span>
+                                </template>
                             </span>
                         </template>
                         <lightning-button label="Refresh counts" icon-name="utility:refresh" variant="neutral"

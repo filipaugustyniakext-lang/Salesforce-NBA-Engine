@@ -700,4 +700,17 @@ private class MarketingDictionaryManagerControllerTest {
         }
         System.assertNotEquals(null, message, 'A topic is not a product family');
     }
+
+    @IsTest
+    static void loadsDataSpacesOncePerTransactionAndHandsOutCopies() {
+        List<String> first = MarketingDictionaryManagerController.dataSpaceApiNames();
+        System.assertNotEquals(null, MarketingDictionaryManagerController.dataSpaceNamesMemo);
+        first.add('mutated');
+        List<String> second = MarketingDictionaryManagerController.dataSpaceApiNames();
+        System.assert(!second.contains('mutated'), 'Callers must not change the memo.');
+        System.assertEquals(MarketingDictionaryManagerController.dataSpaceNamesMemo, second);
+
+        MarketingDictionaryManagerController.dataSpaceNamesMemo = new List<String>{ 'cached_space' };
+        System.assertEquals(new List<String>{ 'cached_space' }, MarketingDictionaryManagerController.dataSpaceApiNames());
+    }
 }

@@ -113,3 +113,7 @@
 .person-total__label {
     color: var(--md-color-text-default, var(--slds-g-color-on-surface-1, #3e3e3c));
 }
+.person-total__as-of {
+    color: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #706e6b));
+    font-size: 0.75rem;
+}
