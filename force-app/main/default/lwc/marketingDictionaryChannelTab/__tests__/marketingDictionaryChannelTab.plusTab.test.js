@@ -66,6 +66,8 @@ describe('c-marketing-dictionary-channel-tab plus tab', () => {
 
         const plus = element.shadowRoot.querySelector('.ch-sidebar__add');
         expect(plus).not.toBeNull();
+        expect(plus.textContent).toContain('Add Channel Definition +');
+        expect(element.shadowRoot.querySelector('.ch-sidebar__list')).not.toBeNull();
         plus.click();
         await flush();
 

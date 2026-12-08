@@ -17,37 +17,39 @@
 
             <!-- Vertical channel list -->
             <div class="ch-sidebar">
-                <template for:each={channels} for:item="ch">
-                    <button key={ch.Id}
-                        class={ch.sidebarClass}
-                        data-id={ch.Id}
-                        title={ch.statusLabel}
-                        onclick={handleSelectChannel}>
-                        <template lwc:if={ch.Channel_Icon__c}>
-                            <lightning-icon icon-name={ch.Channel_Icon__c} size="x-small"
-                                alternative-text={ch.Name} class="slds-m-right_x-small">
-                            </lightning-icon>
-                        </template>
-                        <div class="ch-sidebar__name-row">
-                            <span class="ch-sidebar__name">{ch.displayName}</span>
-                            <span class="ch-sidebar__comm-badges">
-                                <template for:each={ch.commBadges} for:item="badge">
-                                    <span key={badge.key} class="slds-badge ch-sidebar__comm-badge">{badge.label}</span>
-                                </template>
-                            </span>
-                        </div>
-                        <template lwc:if={ch.mainChannelBadge}>
-                            <span class="slds-badge slds-badge_lightest ch-sidebar__main-badge">{ch.mainChannelBadge}</span>
-                        </template>
-                        <span class={ch.statusClass}>{ch.statusLabel}</span>
-                    </button>
-                </template>
+                <div class="ch-sidebar__list">
+                    <template for:each={channels} for:item="ch">
+                        <button key={ch.Id}
+                            class={ch.sidebarClass}
+                            data-id={ch.Id}
+                            title={ch.statusLabel}
+                            onclick={handleSelectChannel}>
+                            <template lwc:if={ch.Channel_Icon__c}>
+                                <lightning-icon icon-name={ch.Channel_Icon__c} size="x-small"
+                                    alternative-text={ch.Name} class="slds-m-right_x-small">
+                                </lightning-icon>
+                            </template>
+                            <div class="ch-sidebar__name-row">
+                                <span class="ch-sidebar__name">{ch.displayName}</span>
+                                <span class="ch-sidebar__comm-badges">
+                                    <template for:each={ch.commBadges} for:item="badge">
+                                        <span key={badge.key} class="slds-badge ch-sidebar__comm-badge">{badge.label}</span>
+                                    </template>
+                                </span>
+                            </div>
+                            <template lwc:if={ch.mainChannelBadge}>
+                                <span class="slds-badge slds-badge_lightest ch-sidebar__main-badge">{ch.mainChannelBadge}</span>
+                            </template>
+                            <span class={ch.statusClass}>{ch.statusLabel}</span>
+                        </button>
+                    </template>
+                </div>
                 <button type="button"
                     class="ch-sidebar__add"
-                    title="New Channel"
-                    aria-label="New Channel"
+                    title="Add Channel Definition +"
+                    aria-label="Add Channel Definition +"
                     onclick={handleNewChannel}>
-                    <lightning-icon icon-name="utility:add" size="x-small" alternative-text="New Channel"></lightning-icon>
+                    <span class="ch-sidebar__add-label">Add Channel Definition +</span>
                 </button>
             </div>
 
