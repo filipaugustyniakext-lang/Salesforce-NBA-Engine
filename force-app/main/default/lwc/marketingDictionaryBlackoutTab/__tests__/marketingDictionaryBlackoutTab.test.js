@@ -25,7 +25,10 @@ const records = [
     {
         Id: '1', Name: 'New Year', Blackout_Date__c: '2026-01-01', Blackout_End_Date__c: null,
         Blackout_Type__c: 'Public Holiday', Is_Recurring_Annually__c: true,
-        Description__c: 'Holiday', Assigned_Channels__c: 'Email'
+        Description__c: 'Holiday', Assigned_Channels__c: 'Email',
+        Schedule_Frequency__c: 'Monthly', Schedule_Interval__c: 12, Schedule_Start_Time__c: '00:00:00.000',
+        Schedule_Days_Of_Week__c: null, Schedule_Monthly_Mode__c: 'OnDay', Schedule_Month_Day__c: 1,
+        Schedule_End_Type__c: 'Never'
     },
     {
         Id: '2', Name: 'Maintenance', Blackout_Date__c: '2026-03-15', Blackout_End_Date__c: '2026-03-16',
@@ -64,6 +67,7 @@ describe('c-marketing-dictionary-blackout-tab', () => {
         ]);
         expect(tabs[0].getAttribute('aria-selected')).toBe('true');
         expect(element.shadowRoot.textContent).toContain('New Year');
+        expect(element.shadowRoot.textContent).toContain('Every 12 months on day 1');
         expect(element.shadowRoot.textContent).not.toContain('Maintenance');
         expect(all(element, 'th').map(th => th.textContent.trim()).join(' ')).not.toContain('Recurring');
     });
@@ -78,12 +82,13 @@ describe('c-marketing-dictionary-blackout-tab', () => {
             .toContain('1 one-time date');
     });
 
-    it('defaults Add to Recurring Annually from the Recurring tab, and not from One-Time', async () => {
+    it('opens the Publish Schedule form from Recurring, and a date range form from One-Time', async () => {
         const element = await mount();
         all(element, 'lightning-button').find(btn => btn.label === 'Add Blockout Date').click();
         await flush();
-        expect(q(element, 'lightning-input[data-field="Is_Recurring_Annually__c"]').checked).toBe(true);
-        q(element, 'lightning-button').click(); // Cancel via first footer Cancel — use onclick on Cancel label
+        expect(q(element, '.bo-schedule')).not.toBeNull();
+        expect(element.shadowRoot.textContent).toContain('Publish Schedule');
+        expect(element.shadowRoot.textContent).toContain('Scheduled Day(s)');
         all(element, 'lightning-button').find(btn => btn.label === 'Cancel').click();
         await flush();
 
@@ -91,7 +96,20 @@ describe('c-marketing-dictionary-blackout-tab', () => {
         await flush();
         all(element, 'lightning-button').find(btn => btn.label === 'Add Blockout Date').click();
         await flush();
-        expect(q(element, 'lightning-input[data-field="Is_Recurring_Annually__c"]').checked).toBe(false);
+        expect(q(element, '.bo-schedule')).toBeNull();
+        expect(q(element, 'lightning-input[data-field="Blackout_Date__c"]')).not.toBeNull();
+    });
+
+    it('switches Frequency to Monthly and shows On day controls', async () => {
+        const element = await mount();
+        all(element, 'lightning-button').find(btn => btn.label === 'Add Blockout Date').click();
+        await flush();
+        all(element, 'button[data-frequency="Monthly"]').find(Boolean).click();
+        await flush();
+        expect(element.shadowRoot.textContent).toContain('Month(s)');
+        expect(element.shadowRoot.textContent).not.toContain('Scheduled Day(s)');
+        expect(q(element, 'lightning-radio-group.bo-monthly-mode')).not.toBeNull();
+        expect(q(element, 'lightning-combobox.bo-month-day')).not.toBeNull();
     });
 
     it('after saving from the One-Time tab, stays on One-Time', async () => {

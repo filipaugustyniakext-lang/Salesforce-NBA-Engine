@@ -55,7 +55,7 @@
                     <thead>
                         <tr class="slds-line-height_reset">
                             <th class="bo-col-date" onclick={handleSortBlackout} data-col="Blackout_Date__c">
-                                <span>Date</span>
+                                <span>{dateColumnLabel}</span>
                                 <lightning-icon icon-name={blackoutSortIcons.date} size="xx-small"
                                     class="slds-m-left_xx-small" alternative-text="sort"></lightning-icon>
                             </th>
@@ -86,10 +86,10 @@
                                         </template>
                                         {bw.formattedDate}
                                     </span>
-                                    <template lwc:if={bw.Is_Recurring_Annually__c}>
+                                    <template lwc:if={bw.isRecurring}>
                                         <lightning-icon icon-name="utility:refresh" size="xx-small"
-                                            title="Recurring annually" class="slds-m-left_xx-small bo-icon-recurring"
-                                            alternative-text="Recurring annually">
+                                            title="Recurring schedule" class="slds-m-left_xx-small bo-icon-recurring"
+                                            alternative-text="Recurring schedule">
                                         </lightning-icon>
                                     </template>
                                 </td>
@@ -146,21 +146,127 @@
                         <lightning-input type="text" label="Name" required value={editBlackout.Name}
                             data-field="Name" onchange={handleBlackoutFieldChange}>
                         </lightning-input>
-                        <lightning-input type="date" label="Start Date" required value={editBlackout.Blackout_Date__c}
-                            data-field="Blackout_Date__c" onchange={handleBlackoutFieldChange}>
-                        </lightning-input>
-                        <lightning-input type="date" label="End Date (optional — leave blank for single day)"
-                            value={editBlackout.Blackout_End_Date__c}
-                            data-field="Blackout_End_Date__c" onchange={handleBlackoutFieldChange}>
-                        </lightning-input>
                         <lightning-combobox label="Type" value={editBlackout.Blackout_Type__c}
                             options={blackoutTypeOptions} data-field="Blackout_Type__c"
                             onchange={handleBlackoutFieldChange}>
                         </lightning-combobox>
-                        <lightning-input type="checkbox" label="Recurring Annually"
-                            checked={editBlackout.Is_Recurring_Annually__c}
-                            data-field="Is_Recurring_Annually__c" onchange={handleBlackoutCheckboxChange}>
-                        </lightning-input>
+
+                        <template lwc:if={isEditingOneTime}>
+                            <lightning-input type="date" label="Start Date" required value={editBlackout.Blackout_Date__c}
+                                data-field="Blackout_Date__c" onchange={handleBlackoutFieldChange}>
+                            </lightning-input>
+                            <lightning-input type="date" label="End Date (optional — leave blank for single day)"
+                                value={editBlackout.Blackout_End_Date__c}
+                                data-field="Blackout_End_Date__c" onchange={handleBlackoutFieldChange}>
+                            </lightning-input>
+                        </template>
+
+                        <template lwc:if={isEditingRecurring}>
+                            <div class="bo-schedule slds-m-top_small">
+                                <h3 class="slds-text-heading_small slds-m-bottom_small">Publish Schedule</h3>
+
+                                <div class="slds-form-element slds-m-bottom_small">
+                                    <label class="slds-form-element__label">
+                                        <abbr class="slds-required" title="required">*</abbr> Frequency
+                                    </label>
+                                    <div class="slds-form-element__control">
+                                        <div class="slds-button-group" role="group">
+                                            <button type="button" class={frequencyButtonClass.daily}
+                                                data-frequency="Daily" onclick={handleFrequencySelect}>Daily</button>
+                                            <button type="button" class={frequencyButtonClass.weekly}
+                                                data-frequency="Weekly" onclick={handleFrequencySelect}>Weekly</button>
+                                            <button type="button" class={frequencyButtonClass.monthly}
+                                                data-frequency="Monthly" onclick={handleFrequencySelect}>Monthly</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="slds-form-element slds-m-bottom_small">
+                                    <label class="slds-form-element__label">
+                                        <abbr class="slds-required" title="required">*</abbr> Run Every
+                                    </label>
+                                    <div class="slds-form-element__control bo-run-every">
+                                        <div class="bo-stepper">
+                                            <button type="button" class="slds-button slds-button_icon slds-button_icon-border"
+                                                data-delta="-1" onclick={handleIntervalStep} title="Decrease">
+                                                <lightning-icon icon-name="utility:dash" size="xx-small" alternative-text="Decrease"></lightning-icon>
+                                            </button>
+                                            <input class="slds-input bo-stepper__input" type="number" min="1" step="1"
+                                                value={editBlackout.Schedule_Interval__c} onchange={handleIntervalChange}>
+                                            <button type="button" class="slds-button slds-button_icon slds-button_icon-border"
+                                                data-delta="1" onclick={handleIntervalStep} title="Increase">
+                                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text="Increase"></lightning-icon>
+                                            </button>
+                                        </div>
+                                        <span class="bo-run-every__unit">{scheduleIntervalUnit}</span>
+                                        <template lwc:if={showMonthlyOptions}>
+                                            <lightning-radio-group class="bo-monthly-mode slds-m-left_small"
+                                                name="monthlyMode" label="Month day" variant="label-hidden"
+                                                options={monthlyModeOptions} value={scheduleMonthlyMode}
+                                                type="radio" onchange={handleMonthlyModeChange}>
+                                            </lightning-radio-group>
+                                            <template lwc:if={monthlyModeOnDay}>
+                                                <lightning-combobox class="bo-month-day" label="Day" variant="label-hidden"
+                                                    value={scheduleMonthDayValue} options={monthDayOptions}
+                                                    onchange={handleMonthDayChange}>
+                                                </lightning-combobox>
+                                            </template>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <div class="slds-grid slds-gutters_small slds-m-bottom_small">
+                                    <div class="slds-col slds-size_1-of-2">
+                                        <lightning-input type="date" label="Start Date" required
+                                            value={editBlackout.Blackout_Date__c}
+                                            data-field="Blackout_Date__c" onchange={handleBlackoutFieldChange}>
+                                        </lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-2">
+                                        <lightning-input type="time" label="Start Time" required
+                                            value={scheduleStartTime}
+                                            data-field="Schedule_Start_Time__c" onchange={handleBlackoutFieldChange}>
+                                        </lightning-input>
+                                    </div>
+                                </div>
+
+                                <template lwc:if={showScheduledDays}>
+                                    <div class="slds-form-element slds-m-bottom_small">
+                                        <label class="slds-form-element__label">
+                                            <abbr class="slds-required" title="required">*</abbr> Scheduled Day(s)
+                                        </label>
+                                        <div class="slds-form-element__control">
+                                            <div class="bo-day-group" role="group">
+                                                <template for:each={weekdayButtons} for:item="day">
+                                                    <button key={day.value} type="button" class={day.buttonClass}
+                                                        data-day={day.value} onclick={handleWeekdayToggle}
+                                                        aria-pressed={day.selected}>{day.label}</button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <div class="slds-grid slds-gutters_small slds-m-bottom_small slds-grid_vertical-align-end">
+                                    <div class="slds-col slds-size_1-of-2">
+                                        <lightning-combobox label="End" required
+                                            value={editBlackout.Schedule_End_Type__c}
+                                            options={scheduleEndTypeOptions}
+                                            data-field="Schedule_End_Type__c" onchange={handleBlackoutFieldChange}>
+                                        </lightning-combobox>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-2">
+                                        <template lwc:if={showScheduleEndDate}>
+                                            <lightning-input type="date" label="End Date" required
+                                                value={editBlackout.Blackout_End_Date__c}
+                                                data-field="Blackout_End_Date__c" onchange={handleBlackoutFieldChange}>
+                                            </lightning-input>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
                         <lightning-textarea label="Description (optional)" value={editBlackout.Description__c}
                             data-field="Description__c" onchange={handleBlackoutFieldChange} max-length="500">
                         </lightning-textarea>

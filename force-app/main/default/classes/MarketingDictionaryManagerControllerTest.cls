@@ -713,4 +713,83 @@ private class MarketingDictionaryManagerControllerTest {
         MarketingDictionaryManagerController.dataSpaceNamesMemo = new List<String>{ 'cached_space' };
         System.assertEquals(new List<String>{ 'cached_space' }, MarketingDictionaryManagerController.dataSpaceApiNames());
     }
+
+    @IsTest
+    static void savesAWeeklyBlockoutScheduleAndClearsItForOneTime() {
+        Id channelRt = Schema.SObjectType.Marketing_Dictionary__c.getRecordTypeInfosByDeveloperName().get('Channel').getRecordTypeId();
+        String channelName = 'SchedCh' + String.valueOf(Datetime.now().getTime());
+        insert new Marketing_Dictionary__c(Name = channelName, RecordTypeId = channelRt, Is_Active__c = true);
+
+        Blackout_Window__c weekly = new Blackout_Window__c(
+            Name = 'Wednesdays',
+            Blackout_Date__c = Date.newInstance(2026, 1, 7),
+            Blackout_Type__c = 'Business Decision',
+            Is_Recurring_Annually__c = true,
+            Schedule_Frequency__c = 'Weekly',
+            Schedule_Interval__c = 1,
+            Schedule_Start_Time__c = Time.newInstance(9, 0, 0, 0),
+            Schedule_Days_Of_Week__c = 'Wednesday',
+            Schedule_End_Type__c = 'Never',
+            Assigned_Channels__c = channelName
+        );
+
+        Id savedId;
+        try {
+            savedId = MarketingDictionaryManagerController.saveBlackoutWindow(weekly);
+        } catch (Exception e) {
+            System.assert(false, e.getMessage());
+            return;
+        }
+        Blackout_Window__c stored = [
+            SELECT Id, Name, Blackout_Date__c, Blackout_End_Date__c, Blackout_Type__c, Description__c,
+                   Assigned_Channels__c, Is_Recurring_Annually__c, Schedule_Frequency__c, Schedule_Interval__c,
+                   Schedule_Start_Time__c, Schedule_Days_Of_Week__c, Schedule_Monthly_Mode__c,
+                   Schedule_Month_Day__c, Schedule_End_Type__c
+            FROM Blackout_Window__c WHERE Id = :savedId
+        ];
+        System.assertEquals('Weekly', stored.Schedule_Frequency__c);
+        System.assertEquals('Wednesday', stored.Schedule_Days_Of_Week__c);
+
+        stored.Is_Recurring_Annually__c = false;
+        stored.Blackout_End_Date__c = Date.newInstance(2026, 1, 8);
+        try {
+            MarketingDictionaryManagerController.saveBlackoutWindow(stored);
+        } catch (Exception e) {
+            System.assert(false, 'clear schedule failed: ' + e.getMessage());
+        }
+        Blackout_Window__c oneTime = [
+            SELECT Schedule_Frequency__c, Schedule_Days_Of_Week__c, Schedule_Start_Time__c, Is_Recurring_Annually__c
+            FROM Blackout_Window__c WHERE Id = :savedId
+        ];
+        System.assertEquals(false, oneTime.Is_Recurring_Annually__c);
+        System.assertEquals(null, oneTime.Schedule_Frequency__c);
+        System.assertEquals(null, oneTime.Schedule_Days_Of_Week__c);
+        System.assertEquals(null, oneTime.Schedule_Start_Time__c);
+    }
+
+    @IsTest
+    static void rejectsAMonthlyScheduleWithoutAnEndDateWhenEndIsOn() {
+        Id channelRt = Schema.SObjectType.Marketing_Dictionary__c.getRecordTypeInfosByDeveloperName().get('Channel').getRecordTypeId();
+        String channelName = 'SchedCh' + String.valueOf(Datetime.now().getTime());
+        insert new Marketing_Dictionary__c(Name = channelName, RecordTypeId = channelRt, Is_Active__c = true);
+        Boolean failed = false;
+        try {
+            MarketingDictionaryManagerController.saveBlackoutWindow(new Blackout_Window__c(
+                Name = 'Month end',
+                Blackout_Date__c = Date.newInstance(2026, 2, 1),
+                Blackout_Type__c = 'Other',
+                Is_Recurring_Annually__c = true,
+                Schedule_Frequency__c = 'Monthly',
+                Schedule_Interval__c = 1,
+                Schedule_Start_Time__c = Time.newInstance(0, 0, 0, 0),
+                Schedule_Monthly_Mode__c = 'LastDay',
+                Schedule_End_Type__c = 'OnDate',
+                Assigned_Channels__c = channelName
+            ));
+        } catch (AuraHandledException e) {
+            failed = true;
+            System.assert(e.getMessage().contains('End date'), e.getMessage());
+        }
+        System.assertEquals(true, failed);
+    }
 }

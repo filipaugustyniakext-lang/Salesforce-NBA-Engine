@@ -1770,7 +1770,10 @@ public with sharing class MarketingDictionaryManagerController {
     public static List<Blackout_Window__c> getBlackoutWindows() {
         return [
             SELECT Id, Name, Blackout_Date__c, Blackout_End_Date__c, Blackout_Type__c,
-                   Is_Recurring_Annually__c, Description__c, Assigned_Channels__c
+                   Is_Recurring_Annually__c, Description__c, Assigned_Channels__c,
+                   Schedule_Frequency__c, Schedule_Interval__c, Schedule_Start_Time__c,
+                   Schedule_Days_Of_Week__c, Schedule_Monthly_Mode__c, Schedule_Month_Day__c,
+                   Schedule_End_Type__c
             FROM Blackout_Window__c
             ORDER BY Blackout_Date__c ASC NULLS LAST, Name ASC
             LIMIT 500
@@ -1820,7 +1823,12 @@ public with sharing class MarketingDictionaryManagerController {
     public static Id saveBlackoutWindow(Blackout_Window__c record) {
         try {
             if (String.isBlank(record.Name) || record.Blackout_Date__c == null) {
-                throw new AuraHandledException('Name and Start Date are required.');
+                throw auraError('Name and Start Date are required.');
+            }
+            if (record.Is_Recurring_Annually__c == true) {
+                normalizeBlockoutSchedule(record);
+            } else {
+                clearBlockoutSchedule(record);
             }
             Set<String> assigned = new Set<String>();
             if (String.isNotBlank(record.Assigned_Channels__c)) {
@@ -1840,14 +1848,100 @@ public with sharing class MarketingDictionaryManagerController {
             sortedChannels.sort();
             record.Assigned_Channels__c = String.join(sortedChannels, ';');
             if (String.isBlank(record.Assigned_Channels__c)) {
-                throw new AuraHandledException('Select at least one channel for this blackout date.');
+                throw auraError('Select at least one channel for this blockout date.');
             }
             upsert record;
             return record.Id;
         } catch (AuraHandledException e) {
             throw e;
         } catch (Exception e) {
-            throw new AuraHandledException(e.getMessage());
+            throw auraError(e.getMessage());
+        }
+    }
+
+    private static void clearBlockoutSchedule(Blackout_Window__c record) {
+        record.Schedule_Frequency__c = null;
+        record.Schedule_Interval__c = null;
+        record.Schedule_Start_Time__c = null;
+        record.Schedule_Days_Of_Week__c = null;
+        record.Schedule_Monthly_Mode__c = null;
+        record.Schedule_Month_Day__c = null;
+        record.Schedule_End_Type__c = null;
+    }
+
+    private static void normalizeBlockoutSchedule(Blackout_Window__c record) {
+        String frequency = String.isBlank(record.Schedule_Frequency__c) ? 'Daily' : record.Schedule_Frequency__c;
+        if (frequency != 'Daily' && frequency != 'Weekly' && frequency != 'Monthly') {
+            throw auraError('Schedule frequency must be Daily, Weekly, or Monthly.');
+        }
+        record.Schedule_Frequency__c = frequency;
+
+        Decimal interval = record.Schedule_Interval__c == null ? 1 : record.Schedule_Interval__c;
+        if (interval < 1 || interval != interval.intValue()) {
+            throw auraError('Run Every must be a whole number of at least 1.');
+        }
+        record.Schedule_Interval__c = interval;
+
+        if (record.Schedule_Start_Time__c == null) {
+            throw auraError('Start Time is required for a scheduled blockout.');
+        }
+
+        if (frequency == 'Monthly') {
+            record.Schedule_Days_Of_Week__c = null;
+            String mode = String.isBlank(record.Schedule_Monthly_Mode__c) ? 'OnDay' : record.Schedule_Monthly_Mode__c;
+            if (mode != 'OnDay' && mode != 'LastDay') {
+                throw auraError('Choose On day or On last day for a monthly schedule.');
+            }
+            record.Schedule_Monthly_Mode__c = mode;
+            if (mode == 'OnDay') {
+                Decimal day = record.Schedule_Month_Day__c == null ? record.Blackout_Date__c.day() : record.Schedule_Month_Day__c;
+                if (day < 1 || day > 31) {
+                    throw auraError('Month day must be between 1 and 31.');
+                }
+                record.Schedule_Month_Day__c = day;
+            } else {
+                record.Schedule_Month_Day__c = null;
+            }
+        } else {
+            record.Schedule_Monthly_Mode__c = null;
+            record.Schedule_Month_Day__c = null;
+            List<String> allowed = new List<String>{
+                'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
+            };
+            Set<String> allowedSet = new Set<String>(allowed);
+            List<String> days = new List<String>();
+            if (String.isNotBlank(record.Schedule_Days_Of_Week__c)) {
+                for (String raw : record.Schedule_Days_Of_Week__c.split(';')) {
+                    String day = raw == null ? null : raw.trim();
+                    if (String.isBlank(day)) continue;
+                    if (!allowedSet.contains(day)) {
+                        throw auraError('Unknown weekday in the schedule: ' + day);
+                    }
+                    if (!days.contains(day)) days.add(day);
+                }
+            }
+            // Keep Sunday→Saturday order for stable storage and display.
+            List<String> ordered = new List<String>();
+            for (String day : allowed) {
+                if (days.contains(day)) ordered.add(day);
+            }
+            if (ordered.isEmpty()) {
+                throw auraError('Select at least one scheduled day.');
+            }
+            record.Schedule_Days_Of_Week__c = String.join(ordered, ';');
+        }
+
+        String endType = String.isBlank(record.Schedule_End_Type__c) ? 'Never' : record.Schedule_End_Type__c;
+        if (endType != 'Never' && endType != 'OnDate') {
+            throw auraError('End must be Never or On a date.');
+        }
+        record.Schedule_End_Type__c = endType;
+        if (endType == 'Never') {
+            record.Blackout_End_Date__c = null;
+        } else if (record.Blackout_End_Date__c == null) {
+            throw auraError('End date is required when End is On.');
+        } else if (record.Blackout_End_Date__c < record.Blackout_Date__c) {
+            throw auraError('End date must be on or after the start date.');
         }
     }
 
