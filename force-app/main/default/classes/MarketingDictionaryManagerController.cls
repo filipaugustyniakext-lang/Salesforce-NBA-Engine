@@ -2317,7 +2317,7 @@ public with sharing class MarketingDictionaryManagerController {
         return [
             SELECT Id, Name,
                    Scoring_Model__c, Scoring_Model__r.Name, Scoring_Model__r.Model_Id__c,
-                   Data360_DMO__c, Source_Model_Id_Column__c, Model_Source__c,
+                   Data360_DMO__c, Data360_Object_Type__c, Source_Model_Id_Column__c, Model_Source__c, Model_Source_Other__c,
                    Base_Score_Column__c, Base_Score_Formula_Mode__c, Base_Score_Factor__c, Base_Score_Formula__c,
                    Calibrated_Base_Score_Column__c, Calibrated_Score_Formula_Mode__c,
                    Calibrated_Score_Factor__c, Calibrated_Score_Formula__c,
@@ -2355,7 +2355,8 @@ public with sharing class MarketingDictionaryManagerController {
             String dmo = record.Data360_DMO__c == null ? '' : record.Data360_DMO__c.trim();
             Map<String, String> canonicalByLower = new Map<String, String>();
             Map<String, String> typeByLower = new Map<String, String>();
-            for (Map<String, String> field : queryDmoFieldRows(dmo)) {
+            String objectType = resolveSourceObjectType(record.Data360_Object_Type__c, dmo);
+            for (Map<String, String> field : scoringSourceFieldRows(dmo, objectType)) {
                 String api = field.get('value');
                 if (String.isBlank(api)) {
                     continue;
@@ -2364,7 +2365,7 @@ public with sharing class MarketingDictionaryManagerController {
                 typeByLower.put(api.toLowerCase(), field.get('dataType'));
             }
             if (canonicalByLower.isEmpty()) {
-                throw new AuraHandledException('The selected Data360 DMO has no columns to map.');
+                throw auraError('The selected Data360 ' + objectType + ' has no columns to map.');
             }
 
             String sourceColumn = requireDmoColumn(
@@ -2372,7 +2373,17 @@ public with sharing class MarketingDictionaryManagerController {
             );
             String modelSource = record.Model_Source__c;
             if (modelSource != 'GCP' && modelSource != 'Einstein' && modelSource != 'Other') {
-                throw new AuraHandledException('Model Source must be GCP, Einstein, or Other.');
+                throw auraError('Model Source must be GCP, Einstein, or Other.');
+            }
+            String modelSourceOther = null;
+            if (modelSource == 'Other') {
+                modelSourceOther = record.Model_Source_Other__c == null ? '' : record.Model_Source_Other__c.trim();
+                if (String.isBlank(modelSourceOther)) {
+                    throw auraError('Describe the model source when Model Source is Other.');
+                }
+                if (modelSourceOther.length() > 255) {
+                    throw auraError('Model Source (Other) must be 255 characters or fewer.');
+                }
             }
             String baseColumn = requireDmoColumn(
                 record.Base_Score_Column__c, canonicalByLower, typeByLower, 'Base Score', false
@@ -2381,13 +2392,12 @@ public with sharing class MarketingDictionaryManagerController {
                 record.Calibrated_Base_Score_Column__c, canonicalByLower, typeByLower, 'Calibrated Base Score', false
             );
             ScoreFormula baseFormula = buildScoreFormula(
-                baseColumn, record.Base_Score_Formula_Mode__c, record.Base_Score_Factor__c, 'Base Score'
+                baseColumn, record.Base_Score_Formula_Mode__c, record.Base_Score_Formula__c,
+                'Base Score', canonicalByLower, dmo
             );
             ScoreFormula calibratedFormula = buildScoreFormula(
-                calibratedColumn,
-                record.Calibrated_Score_Formula_Mode__c,
-                record.Calibrated_Score_Factor__c,
-                'Calibrated Base Score'
+                calibratedColumn, record.Calibrated_Score_Formula_Mode__c, record.Calibrated_Score_Formula__c,
+                'Calibrated Base Score', canonicalByLower, dmo
             );
             if (record.Model_From_Date__c == null) {
                 throw new AuraHandledException('Model From Date is required.');
@@ -2409,8 +2419,10 @@ public with sharing class MarketingDictionaryManagerController {
                 Scoring_Model__c = model.Id,
                 Model_Definition_Key__c = String.valueOf(model.Id),
                 Data360_DMO__c = dmo,
+                Data360_Object_Type__c = objectType,
                 Source_Model_Id_Column__c = sourceColumn,
                 Model_Source__c = modelSource,
+                Model_Source_Other__c = modelSourceOther,
                 Base_Score_Column__c = baseColumn,
                 Base_Score_Formula_Mode__c = baseFormula.mode,
                 Base_Score_Factor__c = baseFormula.factor,
@@ -2643,24 +2655,201 @@ public with sharing class MarketingDictionaryManagerController {
         return Pattern.matches('^[A-Za-z][A-Za-z0-9_]*$', api);
     }
 
-    private static ScoreFormula buildScoreFormula(String column, String mode, Decimal factor, String label) {
-        if (mode != 'AsIs' && mode != 'Multiply' && mode != 'Divide') {
-            throw new AuraHandledException(label + ' formula is required.');
+    @TestVisible private static List<Map<String, String>> testFieldRows;
+    @TestVisible private static Map<String, String> testProbeResult;
+
+    private static final Pattern SQL_FORBIDDEN_WORDS = Pattern.compile(
+        '(?i)\\b(select|from|insert|update|delete|drop|alter|create|truncate|union|into|where|join|merge|grant|exec|execute|limit)\\b'
+    );
+
+    @TestVisible
+    private static String resolveSourceObjectType(String requested, String objectApiName) {
+        String api = objectApiName == null ? '' : objectApiName.trim();
+        String type = String.isBlank(requested) ? '' : requested.trim().toUpperCase();
+        if (String.isBlank(type)) {
+            type = api.endsWithIgnoreCase('__dll') ? 'DLO' : 'DMO';
         }
-        String token = '{' + column + '}';
-        if (mode == 'AsIs') {
-            return new ScoreFormula(mode, null, token);
+        if (type != 'DMO' && type != 'DLO') {
+            throw auraError('Data360 object type must be DMO or DLO.');
         }
-        if (factor == null || factor == 0) {
-            throw new AuraHandledException(label + ' factor must be a non-zero number.');
+        return type;
+    }
+
+    private static List<Map<String, String>> scoringSourceFieldRows(String objectApiName, String objectType) {
+        if (testFieldRows != null) {
+            return testFieldRows;
         }
-        String operator = mode == 'Multiply' ? '*' : '/';
-        String factorText = factor.stripTrailingZeros().toPlainString();
-        String expression = token + ' ' + operator + ' ' + factorText;
-        if (expression.length() > 255) {
-            throw new AuraHandledException(label + ' formula is too long.');
+        return objectType == 'DLO' ? queryDloFieldRows(objectApiName) : queryDmoFieldRows(objectApiName);
+    }
+
+    private static ScoreFormula buildScoreFormula(
+        String column,
+        String mode,
+        String formulaText,
+        String label,
+        Map<String, String> canonicalByLower,
+        String objectApiName
+    ) {
+        if (String.isBlank(mode) || mode == 'AsIs') {
+            return new ScoreFormula('AsIs', null, '"' + column + '"');
         }
-        return new ScoreFormula(mode, factor, expression);
+        if (mode != 'Custom') {
+            throw auraError(label + ' formula must be Use source value or a custom formula.');
+        }
+        String expression = checkScoreFormula(formulaText, label, canonicalByLower);
+        runFormulaProbe(objectApiName, expression, label);
+        return new ScoreFormula('Custom', null, expression);
+    }
+
+    /** Static checks on a Data360 SQL expression. It must be an expression only, never a statement. */
+    @TestVisible
+    private static String checkScoreFormula(String raw, String label, Map<String, String> canonicalByLower) {
+        String formula = raw == null ? '' : raw.trim();
+        if (String.isBlank(formula)) {
+            throw auraError(label + ' formula is required when the formula rule is applied.');
+        }
+        if (formula.length() > 255) {
+            throw auraError(label + ' formula must be 255 characters or fewer.');
+        }
+        if (formula.contains(';') || formula.contains('--') || formula.contains('/*') || formula.contains('*/')) {
+            throw auraError(label + ' formula must be a single SQL expression without ; or comments.');
+        }
+        String withoutLiterals = formula.replaceAll('\'[^\']*\'', ' ');
+        if (withoutLiterals.contains('\'')) {
+            throw auraError(label + ' formula has an unclosed text literal.');
+        }
+        Matcher identifiers = Pattern.compile('"([^"]*)"').matcher(withoutLiterals);
+        while (identifiers.find()) {
+            String name = identifiers.group(1);
+            if (String.isBlank(name) || !canonicalByLower.containsKey(name.toLowerCase())) {
+                throw auraError(label + ' formula uses "' + name + '", which is not a column on the selected object.');
+            }
+        }
+        String bare = withoutLiterals.replaceAll('"[^"]*"', ' ');
+        if (bare.contains('"')) {
+            throw auraError(label + ' formula has an unclosed quoted column name.');
+        }
+        if (SQL_FORBIDDEN_WORDS.matcher(bare).find()) {
+            throw auraError(label + ' formula must be an expression, not a query. Remove SELECT, FROM and similar keywords.');
+        }
+        Integer depth = 0;
+        for (Integer i = 0; i < bare.length(); i++) {
+            String c = bare.substring(i, i + 1);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+                if (depth < 0) {
+                    break;
+                }
+            }
+        }
+        if (depth != 0) {
+            throw auraError(label + ' formula has unbalanced parentheses.');
+        }
+        return formula;
+    }
+
+    /**
+     * Runs the expression against the source object in Data360 so a formula that Data360 cannot execute is never saved.
+     * Returns the sample value and the SQL type of the result.
+     */
+    private static Map<String, String> runFormulaProbe(String objectApiName, String formula, String label) {
+        if (testProbeResult != null) {
+            if (testProbeResult.containsKey('error')) {
+                throw auraError(label + ' formula could not run in Data360: ' + testProbeResult.get('error'));
+            }
+            return testProbeResult;
+        }
+        String api = objectApiName == null ? '' : objectApiName.trim();
+        if (!Pattern.matches('^[A-Za-z][A-Za-z0-9_]*$', api)) {
+            throw auraError('The Data360 object API name contains characters that cannot be queried.');
+        }
+        List<String> spaces = new List<String>{ null };
+        for (String spaceName : dataSpaceApiNames()) {
+            if (spaceName != null) {
+                spaces.add(spaceName);
+            }
+        }
+        String firstError;
+        for (String spaceName : spaces) {
+            try {
+                ConnectApi.CdpQueryInput input = new ConnectApi.CdpQueryInput();
+                input.sql = 'SELECT (' + formula + ') AS score FROM ' + api + ' LIMIT 1';
+                ConnectApi.CdpQueryOutputV2 output = spaceName == null
+                    ? ConnectApi.CdpQuery.queryAnsiSqlV2(input)
+                    : ConnectApi.CdpQuery.queryAnsiSqlV2(input, spaceName);
+                return probeResult(output, label);
+            } catch (AuraHandledException ahe) {
+                throw ahe;
+            } catch (Exception e) {
+                String reason = readableDataCloudError(e.getMessage());
+                if (firstError == null || (firstError.contains('NOT_FOUND') && !reason.contains('NOT_FOUND'))) {
+                    firstError = reason;
+                }
+            }
+        }
+        throw auraError(label + ' formula could not run in Data360: ' + firstError);
+    }
+
+    private static Map<String, String> probeResult(ConnectApi.CdpQueryOutputV2 output, String label) {
+        String sqlType = '';
+        if (output != null && output.metadata != null && !output.metadata.isEmpty()) {
+            ConnectApi.CdpQueryMetadataItem item = output.metadata.values()[0];
+            sqlType = item == null || String.isBlank(item.type) ? '' : item.type;
+        }
+        if (String.isNotBlank(sqlType) && !isNumericSqlType(sqlType)) {
+            throw auraError(label + ' formula must return a number, but Data360 returned ' + sqlType + '.');
+        }
+        String sample = '';
+        if (output != null && output.data != null && !output.data.isEmpty()) {
+            ConnectApi.CdpQueryV2Row row = (ConnectApi.CdpQueryV2Row) output.data[0];
+            if (row != null && row.rowData != null && !row.rowData.isEmpty() && row.rowData[0] != null) {
+                sample = String.valueOf(row.rowData[0]);
+            }
+        }
+        return new Map<String, String>{ 'sample' => sample, 'type' => sqlType };
+    }
+
+    private static Boolean isNumericSqlType(String sqlType) {
+        String t = sqlType.toLowerCase();
+        return t.contains('int') || t.contains('decimal') || t.contains('numeric') || t.contains('number')
+            || t.contains('double') || t.contains('float') || t.contains('real');
+    }
+
+    private static String readableDataCloudError(String message) {
+        String reason = String.isBlank(message) ? 'The Data360 query failed.' : message;
+        try {
+            Object parsed = JSON.deserializeUntyped(message);
+            if (parsed instanceof Map<String, Object> && ((Map<String, Object>) parsed).get('message') != null) {
+                reason = String.valueOf(((Map<String, Object>) parsed).get('message'));
+            }
+        } catch (Exception ignored) {
+            reason = message;
+        }
+        return reason;
+    }
+
+    /** Dry-runs a score formula on the selected DMO or DLO so the editor can show a sample value before saving. */
+    @AuraEnabled
+    public static Map<String, String> testScoreFormula(String objectApiName, String objectType, String formula) {
+        try {
+            String api = objectApiName == null ? '' : objectApiName.trim();
+            String type = resolveSourceObjectType(objectType, api);
+            Map<String, String> canonicalByLower = new Map<String, String>();
+            for (Map<String, String> field : scoringSourceFieldRows(api, type)) {
+                String col = field.get('value');
+                if (String.isNotBlank(col)) {
+                    canonicalByLower.put(col.toLowerCase(), col);
+                }
+            }
+            String expression = checkScoreFormula(formula, 'Formula', canonicalByLower);
+            return runFormulaProbe(api, expression, 'Formula');
+        } catch (AuraHandledException ahe) {
+            throw ahe;
+        } catch (Exception e) {
+            throw auraError(e.getMessage());
+        }
     }
 
     private class ScoreFormula {

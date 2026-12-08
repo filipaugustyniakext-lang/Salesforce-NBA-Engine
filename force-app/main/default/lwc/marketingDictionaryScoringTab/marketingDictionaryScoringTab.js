@@ -20,6 +20,8 @@ import getFamilyOfNeedsCustomerTypes from '@salesforce/apex/MarketingDictionaryC
 import getProductOfferingCatalogue from '@salesforce/apex/MarketingDictionaryManagerController.getProductOfferingCatalogue';
 import getOfferingDefinitionSettings from '@salesforce/apex/MarketingDictionaryManagerController.getOfferingDefinitionSettings';
 import getData360DmoFields from '@salesforce/apex/MarketingDictionaryManagerController.getData360DmoFields';
+import getData360DloFields from '@salesforce/apex/MarketingDictionaryManagerController.getData360DloFields';
+import testScoreFormula from '@salesforce/apex/MarketingDictionaryManagerController.testScoreFormula';
 import getScoringModelSettings from '@salesforce/apex/MarketingDictionaryManagerController.getScoringModelSettings';
 import saveScoringModelSetting from '@salesforce/apex/MarketingDictionaryManagerController.saveScoringModelSetting';
 import deleteScoringModelSetting from '@salesforce/apex/MarketingDictionaryManagerController.deleteScoringModelSetting';
@@ -43,17 +45,39 @@ const EMPTY_SCORING = () => ({
 const EMPTY_MODEL_SETTING = () => ({
     Scoring_Model__c: null,
     Data360_DMO__c: '',
+    Data360_Object_Type__c: 'DMO',
+    Data360_Source_Label: '',
     Source_Model_Id_Column__c: '',
     Model_Source__c: '',
+    Model_Source_Other__c: '',
     Base_Score_Column__c: '',
     Base_Score_Formula_Mode__c: 'AsIs',
-    Base_Score_Factor__c: null,
+    Base_Score_Formula__c: '',
     Calibrated_Base_Score_Column__c: '',
     Calibrated_Score_Formula_Mode__c: 'AsIs',
-    Calibrated_Score_Factor__c: null,
+    Calibrated_Score_Formula__c: '',
     Model_From_Date__c: null,
     Model_To_Date__c: null
 });
+const SCORE_CARDS = [
+    {
+        key: 'base',
+        title: 'Base Score',
+        columnField: 'Base_Score_Column__c',
+        modeField: 'Base_Score_Formula_Mode__c',
+        formulaField: 'Base_Score_Formula__c',
+        columnHelp: 'Map the field from the source Data360 object that stores the base score.'
+    },
+    {
+        key: 'calibrated',
+        title: 'Calibrated Base Score',
+        columnField: 'Calibrated_Base_Score_Column__c',
+        modeField: 'Calibrated_Score_Formula_Mode__c',
+        formulaField: 'Calibrated_Score_Formula__c',
+        columnHelp: 'Map the field from the source Data360 object that stores the calibrated base score.'
+    }
+];
+const quoteColumn = column => `"${column}"`;
 const OFFERING_TYPES = [
     { label: 'Product Family', value: 'Product Family' },
     { label: 'Family of Needs', value: 'Family of Needs' }
@@ -81,6 +105,7 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
     @track loadedDmoApi = '';
     @track editSetting = EMPTY_MODEL_SETTING();
     @track dmoColumnOptions = [];
+    @track formulaTests = {};
     @track expandedScoringMasters = {};
     @track productFamilyOptions = [];
     @track familyOfNeedsOptions = [];
@@ -1236,14 +1261,6 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         ];
     }
 
-    get scoreFormulaModeOptions() {
-        return [
-            { label: 'Use source value', value: 'AsIs' },
-            { label: 'Multiply by', value: 'Multiply' },
-            { label: 'Divide by', value: 'Divide' }
-        ];
-    }
-
     /** Only Active definitions can be configured; the definition of the setting being edited is always listed. */
     get modelDefinitionOptions() {
         const selectedId = this.editSetting?.Scoring_Model__c;
@@ -1264,21 +1281,27 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         return !!this.loadedDmoApi && this.loadedDmoApi === this.dmoApiName && this.hasDmoColumns;
     }
     get hasDmoColumns() { return this.dmoColumnOptions.length > 0; }
-    get showBaseScoreFactor() { return this._formulaNeedsFactor(this.editSetting?.Base_Score_Formula_Mode__c); }
-    get showCalibratedScoreFactor() { return this._formulaNeedsFactor(this.editSetting?.Calibrated_Score_Formula_Mode__c); }
-    get baseScoreFormulaPreview() {
-        return this._scoreFormulaPreview(
-            this.editSetting?.Base_Score_Column__c,
-            this.editSetting?.Base_Score_Formula_Mode__c,
-            this.editSetting?.Base_Score_Factor__c
-        );
-    }
-    get calibratedScoreFormulaPreview() {
-        return this._scoreFormulaPreview(
-            this.editSetting?.Calibrated_Base_Score_Column__c,
-            this.editSetting?.Calibrated_Score_Formula_Mode__c,
-            this.editSetting?.Calibrated_Score_Factor__c
-        );
+    get sourceKind() { return this.editSetting?.Data360_Object_Type__c === 'DLO' ? 'dlo' : 'dmo'; }
+    get isSourcePickerDisabled() { return this.isSaving || !this.editSetting?.Scoring_Model__c; }
+    get isModelSourceOther() { return this.editSetting?.Model_Source__c === 'Other'; }
+    get scoreCards() {
+        return SCORE_CARDS.map(cfg => {
+            const column = this.editSetting?.[cfg.columnField] || '';
+            const formula = this.editSetting?.[cfg.formulaField] || '';
+            const test = this.formulaTests[cfg.key];
+            const testCurrent = test && test.formula === formula;
+            return {
+                ...cfg,
+                column,
+                formula,
+                applyFormula: this.editSetting?.[cfg.modeField] === 'Custom',
+                preview: column ? quoteColumn(column) : 'Select a source column',
+                formulaPlaceholder: column ? `${quoteColumn(column)} * 100` : '"Score__c" * 100',
+                testDisabled: !formula.trim() || !!(testCurrent && test.loading),
+                testMessage: testCurrent ? test.message : '',
+                testMessageClass: `score-test-message ${testCurrent && test.ok ? 'score-test-message_ok' : 'score-test-message_error'}`
+            };
+        });
     }
     get configureModalTitle() {
         return this.editSetting?.Id ? 'Edit Model Setting' : 'Configure Model';
@@ -1346,6 +1369,7 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         this.dmoColumnError = '';
         this.dmoColumnStatus = '';
         this.loadedDmoApi = '';
+        this.formulaTests = {};
         this.isLoadingDmoFields = false;
         this.isConfigureModalOpen = true;
     }
@@ -1353,18 +1377,25 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
     handleEditModelSetting(e) {
         const row = (this.modelSettings || []).find(r => r.Id === e.currentTarget.dataset.id);
         if (!row) return;
+        const dmoApi = row.Data360_DMO__c || '';
+        const objectType = row.Data360_Object_Type__c || (dmoApi.toLowerCase().endsWith('__dll') ? 'DLO' : 'DMO');
+        const base = this._editableFormula(row.Base_Score_Column__c, row.Base_Score_Formula_Mode__c, row.Base_Score_Factor__c, row.Base_Score_Formula__c);
+        const calibrated = this._editableFormula(row.Calibrated_Base_Score_Column__c, row.Calibrated_Score_Formula_Mode__c, row.Calibrated_Score_Factor__c, row.Calibrated_Score_Formula__c);
         this.editSetting = {
             Id: row.Id,
             Scoring_Model__c: row.Scoring_Model__c,
             Data360_DMO__c: row.Data360_DMO__c || '',
+            Data360_Object_Type__c: objectType,
+            Data360_Source_Label: row.Data360_DMO__c || '',
             Source_Model_Id_Column__c: row.Source_Model_Id_Column__c || '',
             Model_Source__c: row.Model_Source__c || '',
+            Model_Source_Other__c: row.Model_Source_Other__c || '',
             Base_Score_Column__c: row.Base_Score_Column__c || '',
-            Base_Score_Formula_Mode__c: row.Base_Score_Formula_Mode__c || 'AsIs',
-            Base_Score_Factor__c: row.Base_Score_Factor__c,
+            Base_Score_Formula_Mode__c: base.mode,
+            Base_Score_Formula__c: base.formula,
             Calibrated_Base_Score_Column__c: row.Calibrated_Base_Score_Column__c || '',
-            Calibrated_Score_Formula_Mode__c: row.Calibrated_Score_Formula_Mode__c || 'AsIs',
-            Calibrated_Score_Factor__c: row.Calibrated_Score_Factor__c,
+            Calibrated_Score_Formula_Mode__c: calibrated.mode,
+            Calibrated_Score_Formula__c: calibrated.formula,
             Model_From_Date__c: row.Model_From_Date__c,
             Model_To_Date__c: row.Model_To_Date__c,
             Status__c: row.Status__c || 'Draft'
@@ -1372,54 +1403,36 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         this.dmoColumnError = '';
         this.dmoColumnStatus = '';
         this.loadedDmoApi = '';
-        this._loadDmoFields(this.editSetting.Data360_DMO__c);
+        this.formulaTests = {};
+        this._loadDmoFields(this.editSetting.Data360_DMO__c, objectType);
         this.isConfigureModalOpen = true;
     }
 
     closeConfigureModal() { this.isConfigureModalOpen = false; }
 
-    handleDmoApiChange(e) {
-        const value = (e.detail?.value ?? e.target.value ?? '').trim();
-        if (value === (this.editSetting?.Data360_DMO__c || '')) return;
-        this.dmoColumnOptions = [];
-        this.dmoColumnError = '';
-        this.dmoColumnStatus = '';
-        this.loadedDmoApi = '';
+    handleSourceChange(e) {
+        const { kind, apiName, label } = e.detail || {};
+        const objectType = kind === 'dlo' ? 'DLO' : 'DMO';
+        const nextApi = (apiName || '').trim();
+        const changed = nextApi !== (this.editSetting?.Data360_DMO__c || '')
+            || objectType !== this.editSetting?.Data360_Object_Type__c;
         this.editSetting = {
             ...this.editSetting,
-            Data360_DMO__c: value,
-            Source_Model_Id_Column__c: '',
-            Base_Score_Column__c: '',
-            Calibrated_Base_Score_Column__c: ''
-        };
-    }
-
-    handleLoadDmoColumns() {
-        const input = this.template.querySelector('lightning-input[data-field="Data360_DMO__c"]');
-        const value = (input?.value ?? this.editSetting?.Data360_DMO__c ?? '').trim();
-        if (!value) {
-            this._showToast('Validation', 'Enter the Data360 DMO API name.', 'warning');
-            return;
-        }
-        if (!value.toLowerCase().endsWith('__dlm')) {
-            this._showToast(
-                'Validation',
-                'The Data360 DMO API name must end with __dlm, for example Sample_ScoringModels__dlm.',
-                'warning'
-            );
-            return;
-        }
-        const changed = value !== (this.editSetting?.Data360_DMO__c || '');
-        this.editSetting = {
-            ...this.editSetting,
-            Data360_DMO__c: value,
+            Data360_Object_Type__c: objectType,
+            Data360_DMO__c: nextApi,
+            Data360_Source_Label: label || nextApi,
             ...(changed ? {
                 Source_Model_Id_Column__c: '',
                 Base_Score_Column__c: '',
-                Calibrated_Base_Score_Column__c: ''
+                Base_Score_Formula_Mode__c: 'AsIs',
+                Base_Score_Formula__c: '',
+                Calibrated_Base_Score_Column__c: '',
+                Calibrated_Score_Formula_Mode__c: 'AsIs',
+                Calibrated_Score_Formula__c: ''
             } : {})
         };
-        this._loadDmoFields(value);
+        this.formulaTests = {};
+        this._loadDmoFields(nextApi, objectType);
     }
 
     handleDeleteModelSetting(e) {
@@ -1430,23 +1443,69 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         const field = e.target.dataset.field;
         const value = e.detail?.value ?? e.target.value;
         const next = { ...this.editSetting, [field]: value || null };
-        if (field === 'Base_Score_Formula_Mode__c' && value === 'AsIs') next.Base_Score_Factor__c = null;
-        if (field === 'Calibrated_Score_Formula_Mode__c' && value === 'AsIs') next.Calibrated_Score_Factor__c = null;
         if (field === 'Source_Model_Id_Column__c' || field === 'Base_Score_Column__c' || field === 'Calibrated_Base_Score_Column__c' || field === 'Model_Source__c') {
             next[field] = value || '';
+        }
+        if (field === 'Model_Source__c' && value !== 'Other') next.Model_Source_Other__c = '';
+        if (field === 'Model_Source_Other__c') next[field] = value || '';
+        const card = SCORE_CARDS.find(c => c.columnField === field);
+        if (card && next[card.modeField] === 'Custom') {
+            const oldColumn = this.editSetting?.[field] || '';
+            const currentFormula = next[card.formulaField] || '';
+            if (!currentFormula.trim() || (oldColumn && currentFormula === quoteColumn(oldColumn))) {
+                next[card.formulaField] = value ? quoteColumn(value) : '';
+            }
         }
         this.editSetting = next;
     }
 
-    handleSettingFactorChange(e) {
-        const field = e.target.dataset.field;
-        const raw = e.detail?.value;
-        if (raw === '' || raw == null) {
-            this.editSetting = { ...this.editSetting, [field]: null };
-            return;
+    handleApplyFormulaToggle(e) {
+        const cfg = SCORE_CARDS.find(c => c.key === e.target.dataset.score);
+        if (!cfg) return;
+        const checked = e.detail?.checked ?? e.target.checked;
+        const column = this.editSetting?.[cfg.columnField] || '';
+        const existing = this.editSetting?.[cfg.formulaField] || '';
+        this.editSetting = {
+            ...this.editSetting,
+            [cfg.modeField]: checked ? 'Custom' : 'AsIs',
+            [cfg.formulaField]: checked ? (existing || (column ? quoteColumn(column) : '')) : ''
+        };
+        this.formulaTests = { ...this.formulaTests, [cfg.key]: null };
+    }
+
+    handleFormulaChange(e) {
+        const cfg = SCORE_CARDS.find(c => c.key === e.target.dataset.score);
+        if (!cfg) return;
+        this.editSetting = { ...this.editSetting, [cfg.formulaField]: e.detail?.value ?? e.target.value ?? '' };
+    }
+
+    async handleTestFormula(e) {
+        const cfg = SCORE_CARDS.find(c => c.key === e.currentTarget.dataset.score);
+        if (!cfg) return;
+        const formula = this.editSetting?.[cfg.formulaField] || '';
+        this.formulaTests = { ...this.formulaTests, [cfg.key]: { formula, loading: true, ok: false, message: 'Running the formula in Data360…' } };
+        try {
+            const result = await testScoreFormula({
+                objectApiName: this.editSetting.Data360_DMO__c,
+                objectType: this.editSetting.Data360_Object_Type__c,
+                formula
+            });
+            const sample = result?.sample;
+            this.formulaTests = {
+                ...this.formulaTests,
+                [cfg.key]: {
+                    formula,
+                    loading: false,
+                    ok: true,
+                    message: sample ? `Data360 runs this formula. Sample value: ${sample}` : 'Data360 runs this formula.'
+                }
+            };
+        } catch (err) {
+            this.formulaTests = {
+                ...this.formulaTests,
+                [cfg.key]: { formula, loading: false, ok: false, message: err.body?.message || 'The formula could not be run.' }
+            };
         }
-        const num = Number(raw);
-        this.editSetting = { ...this.editSetting, [field]: Number.isFinite(num) ? num : null };
     }
 
     handleSaveModelSetting() {
@@ -1460,23 +1519,24 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
     async _saveModelSetting(activateNow) {
         const s = this.editSetting || {};
         const missing = [];
-        if (!s.Data360_DMO__c) missing.push('Data360 DMO API name');
+        if (!s.Scoring_Model__c) missing.push('Model definition');
+        if (!s.Data360_DMO__c) missing.push('Source object');
         if (this.loadedDmoApi !== (s.Data360_DMO__c || '').trim() || !this.dmoColumnOptions.length) {
-            missing.push('loaded DMO columns');
+            missing.push('loaded source columns');
         }
-        if (!s.Scoring_Model__c) missing.push('Model ID');
         if (!s.Source_Model_Id_Column__c) missing.push('Source Model ID');
         if (!s.Model_Source__c) missing.push('Model Source');
+        if (s.Model_Source__c === 'Other' && !(s.Model_Source_Other__c || '').trim()) missing.push('Other model source');
         if (!s.Base_Score_Column__c) missing.push('Base Score column');
+        if (s.Base_Score_Formula_Mode__c === 'Custom' && !(s.Base_Score_Formula__c || '').trim()) {
+            missing.push('Base Score formula');
+        }
         if (!s.Calibrated_Base_Score_Column__c) missing.push('Calibrated Base Score column');
+        if (s.Calibrated_Score_Formula_Mode__c === 'Custom' && !(s.Calibrated_Score_Formula__c || '').trim()) {
+            missing.push('Calibrated Base Score formula');
+        }
         if (!s.Model_From_Date__c) missing.push('Model From Date');
         if (!s.Model_To_Date__c) missing.push('Model To Date');
-        if (this._formulaNeedsFactor(s.Base_Score_Formula_Mode__c) && !this._isNonZeroFactor(s.Base_Score_Factor__c)) {
-            missing.push('Base Score factor');
-        }
-        if (this._formulaNeedsFactor(s.Calibrated_Score_Formula_Mode__c) && !this._isNonZeroFactor(s.Calibrated_Score_Factor__c)) {
-            missing.push('Calibrated Base Score factor');
-        }
         if (missing.length) {
             this._showToast('Validation', `Complete required fields: ${missing.join(', ')}`, 'warning');
             return;
@@ -1487,19 +1547,23 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         }
         this.isSaving = true;
         try {
+            const baseCustom = s.Base_Score_Formula_Mode__c === 'Custom';
+            const calibratedCustom = s.Calibrated_Score_Formula_Mode__c === 'Custom';
             await saveScoringModelSetting({
                 record: {
                     Id: s.Id || null,
                     Scoring_Model__c: s.Scoring_Model__c,
                     Data360_DMO__c: s.Data360_DMO__c,
+                    Data360_Object_Type__c: s.Data360_Object_Type__c || 'DMO',
                     Source_Model_Id_Column__c: s.Source_Model_Id_Column__c,
                     Model_Source__c: s.Model_Source__c,
+                    Model_Source_Other__c: s.Model_Source__c === 'Other' ? (s.Model_Source_Other__c || '').trim() : null,
                     Base_Score_Column__c: s.Base_Score_Column__c,
-                    Base_Score_Formula_Mode__c: s.Base_Score_Formula_Mode__c || 'AsIs',
-                    Base_Score_Factor__c: this._formulaNeedsFactor(s.Base_Score_Formula_Mode__c) ? s.Base_Score_Factor__c : null,
+                    Base_Score_Formula_Mode__c: baseCustom ? 'Custom' : 'AsIs',
+                    Base_Score_Formula__c: baseCustom ? s.Base_Score_Formula__c : null,
                     Calibrated_Base_Score_Column__c: s.Calibrated_Base_Score_Column__c,
-                    Calibrated_Score_Formula_Mode__c: s.Calibrated_Score_Formula_Mode__c || 'AsIs',
-                    Calibrated_Score_Factor__c: this._formulaNeedsFactor(s.Calibrated_Score_Formula_Mode__c) ? s.Calibrated_Score_Factor__c : null,
+                    Calibrated_Score_Formula_Mode__c: calibratedCustom ? 'Custom' : 'AsIs',
+                    Calibrated_Score_Formula__c: calibratedCustom ? s.Calibrated_Score_Formula__c : null,
                     Model_From_Date__c: s.Model_From_Date__c,
                     Model_To_Date__c: s.Model_To_Date__c
                 },
@@ -1518,8 +1582,9 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
         }
     }
 
-    _loadDmoFields(dmoApiName) {
+    _loadDmoFields(dmoApiName, objectType) {
         const apiName = (dmoApiName || '').trim();
+        const isDlo = objectType === 'DLO';
         this.dmoColumnOptions = [];
         this.dmoColumnError = '';
         this.dmoColumnStatus = '';
@@ -1529,7 +1594,8 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
             return;
         }
         this.isLoadingDmoFields = true;
-        getData360DmoFields({ dmoApiName: apiName })
+        const request = isDlo ? getData360DloFields({ dloApiName: apiName }) : getData360DmoFields({ dmoApiName: apiName });
+        request
             .then(rows => {
                 if ((this.editSetting?.Data360_DMO__c || '').trim() !== apiName) return;
                 const all = (rows || []).map(r => ({ label: r.label, value: r.value }));
@@ -1549,30 +1615,20 @@ export default class MarketingDictionaryScoringTab extends LightningElement {
                 this.dmoColumnOptions = [];
                 this.loadedDmoApi = '';
                 this.dmoColumnStatus = '';
-                this.dmoColumnError = err.body?.message || 'Could not load DMO columns.';
+                this.dmoColumnError = err.body?.message || `Could not load ${isDlo ? 'DLO' : 'DMO'} columns.`;
             })
             .finally(() => {
                 if ((this.editSetting?.Data360_DMO__c || '').trim() === apiName) this.isLoadingDmoFields = false;
             });
     }
 
-    _formulaNeedsFactor(mode) {
-        return mode === 'Multiply' || mode === 'Divide';
-    }
-
-    _isNonZeroFactor(value) {
-        return value !== null && value !== '' && Number.isFinite(Number(value)) && Number(value) !== 0;
-    }
-
-    _scoreFormulaPreview(column, mode, factor) {
-        if (!column) return 'Select a source column';
-        const token = `{${column}}`;
-        if (mode === 'Multiply' || mode === 'Divide') {
-            const operator = mode === 'Multiply' ? '*' : '/';
-            const shown = this._isNonZeroFactor(factor) ? String(factor) : '…';
-            return `${token} ${operator} ${shown}`;
+    /** Settings saved before the formula rule checkbox stored Multiply/Divide plus a factor; show them as a formula. */
+    _editableFormula(column, mode, factor, formula) {
+        if (mode === 'Custom') return { mode: 'Custom', formula: formula || '' };
+        if ((mode === 'Multiply' || mode === 'Divide') && column && factor !== null && factor !== undefined) {
+            return { mode: 'Custom', formula: `${quoteColumn(column)} ${mode === 'Multiply' ? '*' : '/'} ${factor}` };
         }
-        return token;
+        return { mode: 'AsIs', formula: '' };
     }
 
     _formatSettingDate(value) {

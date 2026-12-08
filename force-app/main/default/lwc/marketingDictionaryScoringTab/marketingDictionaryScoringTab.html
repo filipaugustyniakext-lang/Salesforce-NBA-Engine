@@ -194,7 +194,7 @@
                                         <th scope="col">Model</th>
                                         <th scope="col">Model ID</th>
                                         <th scope="col">Status</th>
-                                        <th scope="col">Data360 DMO</th>
+                                        <th scope="col">Data360 Source</th>
                                         <th scope="col">Source</th>
                                         <th scope="col">Source Model ID</th>
                                         <th scope="col">Base Score</th>
@@ -603,54 +603,57 @@
                     </button>
                 </div>
                 <div class="slds-modal__content slds-p-around_medium">
-                    <div class="slds-grid slds-gutters_small slds-wrap">
-                        <div class="slds-col slds-size_1-of-1">
-                            <div class="slds-grid slds-gutters_small slds-grid_vertical-align-end">
-                                <div class="slds-col slds-grow">
-                                    <lightning-input type="text" label="Data360 DMO API name" required
-                                        placeholder="Sample_ScoringModels__dlm"
-                                        value={editSetting.Data360_DMO__c}
-                                        data-field="Data360_DMO__c"
-                                        field-level-help="API name of the source DMO in Data Cloud. This is the entityName used by Data Cloud metadata, for example Sample_ScoringModels__dlm."
-                                        onchange={handleDmoApiChange}>
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-grow-none dmo-load-action">
-                                    <lightning-button label="Load columns" onclick={handleLoadDmoColumns}
-                                        disabled={isLoadingDmoFields}>
-                                    </lightning-button>
-                                </div>
+                    <div class="cfg-card">
+                        <h3 class="cfg-card-title">Setting</h3>
+                        <lightning-combobox label="Model definition" required
+                            placeholder="Select a model definition" options={modelDefinitionOptions}
+                            value={editSetting.Scoring_Model__c} data-field="Scoring_Model__c"
+                            field-level-help="The model definition this setting belongs to. Choose it first, then pick the Data360 source object."
+                            onchange={handleSettingFieldChange}>
+                        </lightning-combobox>
+                        <div class="slds-m-top_small">
+                            <c-data-cloud-source-picker
+                                label="Source object"
+                                required
+                                kind={sourceKind}
+                                value={editSetting.Data360_DMO__c}
+                                value-label={editSetting.Data360_Source_Label}
+                                disabled={isSourcePickerDisabled}
+                                onchange={handleSourceChange}>
+                            </c-data-cloud-source-picker>
+                            <template lwc:if={isSourcePickerDisabled}>
+                                <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">Select a model definition to choose its Data360 source object.</p>
+                            </template>
+                        </div>
+                        <template lwc:if={isLoadingDmoFields}>
+                            <div class="slds-is-relative slds-m-top_x-small score-map-loading">
+                                <lightning-spinner alternative-text="Loading columns" size="small"></lightning-spinner>
                             </div>
-                            <template lwc:if={isLoadingDmoFields}>
-                                <div class="slds-is-relative slds-m-top_x-small score-map-loading">
-                                    <lightning-spinner alternative-text="Loading columns" size="small"></lightning-spinner>
-                                </div>
-                            </template>
-                            <template lwc:if={dmoColumnError}>
-                                <p class="cd-warn-text slds-m-top_x-small">{dmoColumnError}</p>
-                            </template>
-                            <template lwc:if={dmoColumnStatus}>
-                                <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">{dmoColumnStatus}</p>
-                            </template>
-                        </div>
-                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-m-top_small">
-                            <lightning-combobox label="Model ID" required
-                                placeholder="Select a model definition" options={modelDefinitionOptions}
-                                value={editSetting.Scoring_Model__c} data-field="Scoring_Model__c"
-                                onchange={handleSettingFieldChange}>
-                            </lightning-combobox>
-                        </div>
+                        </template>
+                        <template lwc:if={dmoColumnError}>
+                            <p class="cd-warn-text slds-m-top_x-small">{dmoColumnError}</p>
+                        </template>
+                        <template lwc:if={dmoColumnStatus}>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">{dmoColumnStatus}</p>
+                        </template>
                     </div>
 
                     <template lwc:if={showColumnMapping}>
-                        <template lwc:if={hasDmoColumns}>
-                            <h3 class="slds-text-title_caps slds-text-color_weak slds-m-top_medium slds-m-bottom_x-small">Column mapping</h3>
+                        <div class="cfg-card cfg-card_mapping slds-m-top_medium">
+                            <div class="cfg-card-header">
+                                <lightning-icon icon-name="utility:table" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                                <h3 class="cfg-card-title">Column mapping</h3>
+                            </div>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+                                Map columns of the selected source object to the model fields used by scoring.
+                            </p>
                             <div class="slds-grid slds-gutters_small slds-wrap">
                                 <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
                                     <lightning-combobox label="Source Model ID" required
-                                        placeholder="Column from the DMO" options={dmoColumnOptions}
+                                        placeholder="Column from the source object" options={dmoColumnOptions}
                                         value={editSetting.Source_Model_Id_Column__c}
                                         data-field="Source_Model_Id_Column__c"
+                                        field-level-help="Select the field in the source Data360 object that defines the model ID from the source."
                                         onchange={handleSettingFieldChange}>
                                     </lightning-combobox>
                                 </div>
@@ -658,91 +661,87 @@
                                     <lightning-combobox label="Model Source" required
                                         placeholder="Select a source" options={modelSourceOptions}
                                         value={editSetting.Model_Source__c} data-field="Model_Source__c"
+                                        field-level-help="Select where the calculated scores are coming from (Google BigQuery, Data360 Einstein, other)."
                                         onchange={handleSettingFieldChange}>
                                     </lightning-combobox>
+                                    <template lwc:if={isModelSourceOther}>
+                                        <lightning-input type="text" label="Other model source" required
+                                            class="slds-m-top_x-small" maxlength="255"
+                                            placeholder="Name the system that calculates the scores"
+                                            value={editSetting.Model_Source_Other__c}
+                                            data-field="Model_Source_Other__c"
+                                            onchange={handleSettingFieldChange}>
+                                        </lightning-input>
+                                    </template>
                                 </div>
                             </div>
-
-                            <p class="slds-text-body_small slds-text-color_weak slds-m-top_medium">
-                                Base Score and Calibrated Base Score are formulas. Map any column from the DMO, including text columns that store a score, then use that value as it is or multiply or divide it by a factor.
-                            </p>
 
                             <div class="slds-grid slds-gutters_small slds-wrap slds-m-top_small">
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
-                                    <div class="score-map-card">
-                                        <h4 class="slds-text-heading_small slds-m-bottom_x-small">Base Score</h4>
-                                        <lightning-combobox label="Source column" required
-                                            placeholder="Column from the DMO" options={dmoColumnOptions}
-                                            value={editSetting.Base_Score_Column__c}
-                                            data-field="Base_Score_Column__c"
-                                            onchange={handleSettingFieldChange}>
-                                        </lightning-combobox>
-                                        <lightning-combobox label="Formula" required class="slds-m-top_x-small"
-                                            options={scoreFormulaModeOptions}
-                                            value={editSetting.Base_Score_Formula_Mode__c}
-                                            data-field="Base_Score_Formula_Mode__c"
-                                            onchange={handleSettingFieldChange}>
-                                        </lightning-combobox>
-                                        <template lwc:if={showBaseScoreFactor}>
-                                            <lightning-input type="number" step="any" required
-                                                label="Factor" class="slds-m-top_x-small"
-                                                value={editSetting.Base_Score_Factor__c}
-                                                data-field="Base_Score_Factor__c"
-                                                onchange={handleSettingFactorChange}
-                                                field-level-help="Non-zero number. Decimals are allowed, for example 1.5.">
+                                <template for:each={scoreCards} for:item="card">
+                                    <div key={card.key} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                        <div class="score-map-card">
+                                            <h4 class="slds-text-heading_small slds-m-bottom_x-small">{card.title}</h4>
+                                            <lightning-combobox label="Source column" required
+                                                placeholder="Column from the source object" options={dmoColumnOptions}
+                                                value={card.column}
+                                                data-field={card.columnField}
+                                                field-level-help={card.columnHelp}
+                                                onchange={handleSettingFieldChange}>
+                                            </lightning-combobox>
+                                            <lightning-input type="checkbox" label="Apply formula rule"
+                                                class="slds-m-top_x-small"
+                                                checked={card.applyFormula}
+                                                data-score={card.key}
+                                                field-level-help="Tick to transform the source value with a formula. Leave it unticked to use the source column value as it is."
+                                                onchange={handleApplyFormulaToggle}>
                                             </lightning-input>
-                                        </template>
-                                        <p class="slds-text-body_small slds-m-top_x-small">Formula</p>
-                                        <div class="score-formula-preview">{baseScoreFormulaPreview}</div>
+                                            <template lwc:if={card.applyFormula}>
+                                                <lightning-textarea label="Formula" required
+                                                    class="slds-m-top_x-small score-formula-input"
+                                                    maxlength="255"
+                                                    placeholder={card.formulaPlaceholder}
+                                                    value={card.formula}
+                                                    data-score={card.key}
+                                                    field-level-help="A Data360 SQL expression that a Data Transform can run as a dynamic value. Quote column names, for example &quot;Score__c&quot; * 100."
+                                                    onchange={handleFormulaChange}>
+                                                </lightning-textarea>
+                                                <div class="slds-grid slds-grid_vertical-align-center slds-m-top_xx-small">
+                                                    <lightning-button label="Test formula" variant="neutral" size="small"
+                                                        data-score={card.key}
+                                                        disabled={card.testDisabled}
+                                                        onclick={handleTestFormula}>
+                                                    </lightning-button>
+                                                    <template lwc:if={card.testMessage}>
+                                                        <span class={card.testMessageClass}>{card.testMessage}</span>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                            <template lwc:else>
+                                                <p class="slds-text-body_small slds-m-top_x-small">Value used</p>
+                                                <div class="score-formula-preview">{card.preview}</div>
+                                            </template>
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
-                                    <div class="score-map-card">
-                                        <h4 class="slds-text-heading_small slds-m-bottom_x-small">Calibrated Base Score</h4>
-                                        <lightning-combobox label="Source column" required
-                                            placeholder="Column from the DMO" options={dmoColumnOptions}
-                                            value={editSetting.Calibrated_Base_Score_Column__c}
-                                            data-field="Calibrated_Base_Score_Column__c"
-                                            onchange={handleSettingFieldChange}>
-                                        </lightning-combobox>
-                                        <lightning-combobox label="Formula" required class="slds-m-top_x-small"
-                                            options={scoreFormulaModeOptions}
-                                            value={editSetting.Calibrated_Score_Formula_Mode__c}
-                                            data-field="Calibrated_Score_Formula_Mode__c"
-                                            onchange={handleSettingFieldChange}>
-                                        </lightning-combobox>
-                                        <template lwc:if={showCalibratedScoreFactor}>
-                                            <lightning-input type="number" step="any" required
-                                                label="Factor" class="slds-m-top_x-small"
-                                                value={editSetting.Calibrated_Score_Factor__c}
-                                                data-field="Calibrated_Score_Factor__c"
-                                                onchange={handleSettingFactorChange}
-                                                field-level-help="Non-zero number. Decimals are allowed, for example 1.5.">
-                                            </lightning-input>
-                                        </template>
-                                        <p class="slds-text-body_small slds-m-top_x-small">Formula</p>
-                                        <div class="score-formula-preview">{calibratedScoreFormulaPreview}</div>
-                                    </div>
-                                </div>
+                                </template>
                             </div>
+                        </div>
 
-                            <div class="slds-grid slds-gutters_small slds-wrap slds-m-top_medium">
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
-                                    <lightning-input type="date" label="Model From Date" required
-                                        value={editSetting.Model_From_Date__c}
-                                        data-field="Model_From_Date__c"
-                                        onchange={handleSettingFieldChange}>
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
-                                    <lightning-input type="date" label="Model To Date" required
-                                        value={editSetting.Model_To_Date__c}
-                                        data-field="Model_To_Date__c"
-                                        onchange={handleSettingFieldChange}>
-                                    </lightning-input>
-                                </div>
+                        <div class="slds-grid slds-gutters_small slds-wrap slds-m-top_medium">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <lightning-input type="date" label="Model From Date" required
+                                    value={editSetting.Model_From_Date__c}
+                                    data-field="Model_From_Date__c"
+                                    onchange={handleSettingFieldChange}>
+                                </lightning-input>
                             </div>
-                        </template>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <lightning-input type="date" label="Model To Date" required
+                                    value={editSetting.Model_To_Date__c}
+                                    data-field="Model_To_Date__c"
+                                    onchange={handleSettingFieldChange}>
+                                </lightning-input>
+                            </div>
+                        </div>
                     </template>
                 </div>
                 <div class="slds-modal__footer">

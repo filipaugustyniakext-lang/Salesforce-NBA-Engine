@@ -1,0 +1,100 @@
+<template>
+    <div class="dcsp">
+        <label class="slds-form-element__label dcsp-label">
+            <template lwc:if={required}><abbr class="slds-required" title="required">* </abbr></template>{label}
+        </label>
+        <div class="dcsp-source-group" role="group" aria-label={label}>
+            <template for:each={sourceOptions} for:item="opt">
+                <button
+                    key={opt.value}
+                    type="button"
+                    class={opt.btnClass}
+                    data-value={opt.value}
+                    title={opt.label}
+                    disabled={disabled}
+                    onclick={handleKindPick}>
+                    <lightning-icon icon-name={opt.icon} size="x-small"></lightning-icon>
+                    <span class="dcsp-source-btn-label">{opt.shortLabel}</span>
+                </button>
+            </template>
+        </div>
+
+        <div class="slds-notify slds-notify_alert slds-theme_info slds-m-top_x-small slds-m-bottom_x-small dcsp-info" role="status">
+            <lightning-icon icon-name="utility:info" size="x-small" class="slds-m-right_x-small slds-no-flex" alternative-text="Info"></lightning-icon>
+            <span class="slds-text-body_small">{infoMessage}</span>
+        </div>
+
+        <div class={pickerClass}>
+            <label class="slds-form-element__label">{searchLabel}</label>
+            <div class="slds-form-element__control">
+                <div class="slds-combobox_container">
+                    <div class="slds-combobox slds-dropdown-trigger slds-dropdown-trigger_click">
+                        <div class="slds-combobox__form-element slds-input-has-icon slds-input-has-icon_right" role="none">
+                            <input
+                                type="text"
+                                class="slds-input slds-combobox__input dcsp-search-input"
+                                placeholder={searchPlaceholder}
+                                autocomplete="off"
+                                disabled={disabled}
+                                value={searchTerm}
+                                onclick={handleOpen}
+                                onblur={handleBlur}
+                                oninput={handleSearch}
+                            />
+                            <span class="slds-icon_container slds-icon-utility-search slds-input__icon slds-input__icon_right">
+                                <lightning-icon icon-name="utility:search" size="x-small"></lightning-icon>
+                            </span>
+                        </div>
+                        <template lwc:if={isOpen}>
+                            <div class="dcsp-dropdown" role="listbox" onmousedown={handleDropdownMouseDown}>
+                                <div class="dcsp-dropdown-list">
+                                    <template lwc:if={isSearching}>
+                                        <div class="slds-p-around_small slds-text-color_weak slds-text-body_small">Searching…</div>
+                                    </template>
+                                    <template lwc:elseif={showHint}>
+                                        <div class="slds-p-around_small slds-text-color_weak slds-text-body_small">Type at least 2 characters to search.</div>
+                                    </template>
+                                    <template lwc:elseif={hasNoResults}>
+                                        <div class="slds-p-around_small slds-text-color_weak slds-text-body_small">No {kindLabel} matches your search.</div>
+                                    </template>
+                                    <template for:each={optionRows} for:item="opt">
+                                        <div key={opt.apiName} class="dcsp-option-row">
+                                            <label class="dcsp-option-label">
+                                                <input
+                                                    type="radio"
+                                                    class="dcsp-option-radio"
+                                                    name="dcsp-source"
+                                                    checked={opt.isSelected}
+                                                    data-api-name={opt.apiName}
+                                                    onchange={handleSelect}
+                                                />
+                                                <span class="dcsp-option-text">
+                                                    <span class="dcsp-option-title">{opt.label}</span>
+                                                    <template lwc:if={opt.metaLine}>
+                                                        <span class="dcsp-option-meta">{opt.metaLine}</span>
+                                                    </template>
+                                                </span>
+                                            </label>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <template lwc:if={searchError}>
+            <p class="slds-text-color_error slds-text-body_small slds-m-top_x-small">{searchError}</p>
+        </template>
+
+        <template lwc:if={hasValue}>
+            <div class="dcsp-selected slds-m-top_x-small">
+                <lightning-pill label={selectedLabel} onremove={handleClear} class="dcsp-selected-pill">
+                    <lightning-icon icon-name={selectedIcon} alternative-text={kindLabel}></lightning-icon>
+                </lightning-pill>
+            </div>
+        </template>
+    </div>
+</template>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Model_Source_Other__c</fullName>
+    <description>Free-text name of the system that produced the score when Model Source is Other.</description>
+    <externalId>false</externalId>
+    <label>Model Source (Other)</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

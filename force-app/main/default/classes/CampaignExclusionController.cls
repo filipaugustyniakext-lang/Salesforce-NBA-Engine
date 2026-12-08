@@ -40,9 +40,37 @@ public with sharing class CampaignExclusionController {
         }
     }
 
+    /**
+     * Type-ahead search for DMOs/DLOs of any category, for pickers that are not limited to Profile objects
+     * (for example the Scoring Settings source object).
+     */
+    @AuraEnabled
+    public static List<DataCloudObjectOption> searchDataCloudSources(String kind, String searchTerm) {
+        try {
+            return searchDataCloudExclusionObjectsInternal(kind, searchTerm, null);
+        } catch (Exception ex) {
+            System.debug(LoggingLevel.WARN, 'searchDataCloudSources failed: ' + ex.getMessage());
+            AuraHandledException handled = new AuraHandledException(
+                'Data Cloud search failed. Try the object API name, or check Data Cloud permissions.'
+            );
+            handled.setMessage(
+                'Data Cloud search failed. Try the object API name, or check Data Cloud permissions.'
+            );
+            throw handled;
+        }
+    }
+
     private static List<DataCloudObjectOption> searchDataCloudExclusionObjectsInternal(
         String kind,
         String searchTerm
+    ) {
+        return searchDataCloudExclusionObjectsInternal(kind, searchTerm, DATA_CLOUD_EXCLUSION_CATEGORY);
+    }
+
+    private static List<DataCloudObjectOption> searchDataCloudExclusionObjectsInternal(
+        String kind,
+        String searchTerm,
+        String category
     ) {
         List<DataCloudObjectOption> results = new List<DataCloudObjectOption>();
         if (String.isBlank(searchTerm) || searchTerm.trim().length() < 2) {
@@ -54,7 +82,7 @@ public with sharing class CampaignExclusionController {
         String trimmed = searchTerm.trim();
 
         Map<String, DataCloudObjectOption> byApi = new Map<String, DataCloudObjectOption>();
-        searchConnectApiCatalog(isDlo, trimmed, suffixToken, byApi);
+        searchConnectApiCatalog(isDlo, trimmed, suffixToken, category, byApi);
         results.addAll(byApi.values());
         results.sort(new DataCloudLabelSort());
         if (results.size() > SEARCH_RESULT_LIMIT) {
@@ -197,6 +225,7 @@ public with sharing class CampaignExclusionController {
         Boolean isDlo,
         String searchTerm,
         String suffixToken,
+        String category,
         Map<String, DataCloudObjectOption> byApi
     ) {
         String entityType = isDlo ? 'DataLakeObject' : 'DataModelObject';
@@ -209,12 +238,12 @@ public with sharing class CampaignExclusionController {
                 output = spaceName == null
                     ? ConnectApi.CdpQuery.getAllMetadata(
                         entityType,
-                        DATA_CLOUD_EXCLUSION_CATEGORY,
+                        category,
                         null
                     )
                     : ConnectApi.CdpQuery.getAllMetadata(
                         entityType,
-                        DATA_CLOUD_EXCLUSION_CATEGORY,
+                        category,
                         null,
                         spaceName
                     );

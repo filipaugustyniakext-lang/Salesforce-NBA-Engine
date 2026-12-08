@@ -415,9 +415,6 @@
 .score-map-loading {
     min-height: 2.5rem;
 }
-.dmo-load-action {
-    padding-bottom: 0.15rem;
-}
 /* Row with a truncating label and its value ID */
 .vid-row {
     display: flex;
@@ -428,4 +425,44 @@
 .offering-type-disabled {
     opacity: 0.45;
     pointer-events: none;
+}
+.cfg-card {
+    border: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
+    border-radius: 0.5rem;
+    padding: 1rem;
+    background: var(--slds-g-color-surface-container-1, #ffffff);
+}
+.cfg-card_mapping {
+    background: #f4f7fb;
+    border-left: 4px solid var(--slds-g-color-accent-2, #0176d3);
+}
+.cfg-card_mapping .score-map-card {
+    background: var(--slds-g-color-surface-container-1, #ffffff);
+}
+.cfg-card-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 0.25rem;
+}
+.cfg-card-title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.0625rem;
+    text-transform: uppercase;
+    color: var(--slds-g-color-on-surface-2, #444);
+    margin-bottom: 0.5rem;
+}
+.cfg-card-header .cfg-card-title {
+    margin-bottom: 0;
+}
+.score-test-message {
+    margin-left: 0.75rem;
+    font-size: 0.75rem;
+    word-break: break-word;
+}
+.score-test-message_ok {
+    color: #2e844a;
+}
+.score-test-message_error {
+    color: #ba0517;
 }
