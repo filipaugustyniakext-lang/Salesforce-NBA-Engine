@@ -141,6 +141,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
                 name: t.Name,
                 count: counts[t.Id] || 0,
                 selected,
+                itemClass: `target-tab-nav__item${selected ? ' target-tab-nav__item_active' : ''}`,
                 navClass: `target-tab-nav__btn${selected ? ' target-tab-nav__btn_active' : ''}`
             };
         });
@@ -188,7 +189,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     _scrollSelectedTargetIntoView() {
         const el = this._tabNavScrollEl;
         if (!el || !this.selectedTargetId) return;
-        const btn = el.querySelector(`[data-id="${this.selectedTargetId}"]`);
+        const btn = el.querySelector(`.target-tab-nav__btn[data-id="${this.selectedTargetId}"]`);
         if (btn && typeof btn.scrollIntoView === 'function') {
             btn.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
         }

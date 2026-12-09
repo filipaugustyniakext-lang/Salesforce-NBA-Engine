@@ -64,6 +64,17 @@
     min-width: 0;
     width: 100%;
     border-bottom: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
+    gap: 0.15rem;
+}
+.target-tab-nav__heading {
+    flex-shrink: 0;
+    margin-right: 0.35rem;
+    padding: 0.55rem 0.25rem 0.55rem 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #706e6b));
 }
 .target-tab-nav__scroll {
     flex: 1 1 auto;
@@ -77,26 +88,32 @@
 .target-tab-nav__scroll::-webkit-scrollbar {
     display: none;
 }
+.target-tab-nav__item {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+}
+.target-tab-nav__item_active {
+    border-bottom-color: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+}
 .target-tab-nav__btn {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.55rem 0.65rem;
+    padding: 0.55rem 0.5rem;
     border: none;
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
     background: transparent;
     cursor: pointer;
     white-space: nowrap;
     font-size: 0.8125rem;
     color: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #444));
-    flex-shrink: 0;
 }
-.target-tab-nav__btn:hover {
+.target-tab-nav__item:hover {
     background: var(--md-color-surface-hover, var(--slds-g-color-surface-container-2, #f3f6fb));
 }
 .target-tab-nav__btn_active {
-    border-bottom-color: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
     color: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
     font-weight: 600;
 }
@@ -107,6 +124,9 @@
 }
 .target-tab-nav__count {
     flex-shrink: 0;
+}
+.target-tab-nav__action {
+    margin-right: 0.15rem;
 }
 .target-tab-nav__scroll-btn,
 .target-tab-nav__menu,
@@ -135,11 +155,10 @@
 .target-tab-nav__add lightning-icon {
     --sds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
 }
-
 .cd-toolbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 0.5rem;
     flex-wrap: wrap;
 }

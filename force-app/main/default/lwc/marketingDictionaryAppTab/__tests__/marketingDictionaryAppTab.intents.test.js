@@ -45,13 +45,16 @@ describe('c-marketing-dictionary-app-tab intents', () => {
         return element;
     }
 
-    it('shows Intents vertical tab and target list tabs with overflow menu and trailing add', async () => {
+    it('shows Targets label, overflow menu, trailing add, and active-tab edit/delete icons', async () => {
         const element = await mount();
-        expect(element.shadowRoot.textContent).toContain('Intents');
+        expect(element.shadowRoot.textContent).toContain('Targets');
         expect(element.shadowRoot.textContent).toContain('Savings');
         expect(element.shadowRoot.textContent).toContain('Deposit');
         expect(element.shadowRoot.querySelector('.target-tab-nav__add')).not.toBeNull();
         expect(element.shadowRoot.querySelector('.target-tab-nav__menu')).not.toBeNull();
+        expect(element.shadowRoot.querySelector('.target-tab-nav__item_active .target-tab-nav__action')).not.toBeNull();
+        expect(element.shadowRoot.querySelector('lightning-button[label="Edit Target"]')).toBeNull();
+        expect(element.shadowRoot.querySelector('lightning-button[label="Delete Target"]')).toBeNull();
         expect(element.shadowRoot.querySelector('.intent-target-badge')).toBeNull();
     });
 

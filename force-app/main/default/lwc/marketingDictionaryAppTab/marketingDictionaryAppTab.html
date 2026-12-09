@@ -16,6 +16,7 @@
                     </template>
                     <template lwc:else>
                         <div class="target-tab-nav slds-m-bottom_small" role="tablist" aria-label="Intent targets">
+                            <span class="target-tab-nav__heading">Targets</span>
                             <template lwc:if={showTabScrollPrev}>
                                 <lightning-button-icon
                                     icon-name="utility:chevronleft"
@@ -29,17 +30,38 @@
                             </template>
                             <div class="target-tab-nav__scroll" onscroll={handleTabNavScroll}>
                                 <template for:each={targetTabs} for:item="tab">
-                                    <button
-                                        key={tab.id}
-                                        type="button"
-                                        class={tab.navClass}
-                                        data-id={tab.id}
-                                        title={tab.name}
-                                        onclick={handleTargetTabClick}
-                                        aria-selected={tab.selected}>
-                                        <span class="target-tab-nav__label">{tab.name}</span>
-                                        <span class="slds-badge slds-badge_lightest target-tab-nav__count">{tab.count}</span>
-                                    </button>
+                                    <div key={tab.id} class={tab.itemClass}>
+                                        <button
+                                            type="button"
+                                            class={tab.navClass}
+                                            data-id={tab.id}
+                                            title={tab.name}
+                                            onclick={handleTargetTabClick}
+                                            aria-selected={tab.selected}>
+                                            <span class="target-tab-nav__label">{tab.name}</span>
+                                            <span class="slds-badge slds-badge_lightest target-tab-nav__count">{tab.count}</span>
+                                        </button>
+                                        <template lwc:if={tab.selected}>
+                                            <lightning-button-icon
+                                                icon-name="utility:edit"
+                                                variant="bare"
+                                                size="x-small"
+                                                alternative-text="Edit Target"
+                                                title="Edit Target"
+                                                onclick={handleEditTarget}
+                                                class="target-tab-nav__action">
+                                            </lightning-button-icon>
+                                            <lightning-button-icon
+                                                icon-name="utility:delete"
+                                                variant="bare"
+                                                size="x-small"
+                                                alternative-text="Delete Target"
+                                                title="Delete Target"
+                                                onclick={handleDeleteTarget}
+                                                class="target-tab-nav__action">
+                                            </lightning-button-icon>
+                                        </template>
+                                    </div>
                                 </template>
                             </div>
                             <template lwc:if={showTabScrollNext}>
@@ -79,22 +101,7 @@
                         </div>
 
                         <div class="cd-toolbar slds-m-bottom_small">
-                            <h2 class="slds-text-heading_small">
-                                <template lwc:if={hasSelectedTarget}>{selectedTarget.Name}</template>
-                                <template lwc:else>Intents</template>
-                                <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{intentCountInTarget}</span>
-                            </h2>
-                            <div class="slds-grid slds-gutters_x-small slds-grid_vertical-align-center">
-                                <template lwc:if={hasSelectedTarget}>
-                                    <div class="slds-col slds-no-flex">
-                                        <lightning-button label="Edit Target" icon-name="utility:edit" variant="neutral"
-                                            onclick={handleEditTarget} class="slds-m-right_xx-small">
-                                        </lightning-button>
-                                        <lightning-button label="Delete Target" icon-name="utility:delete" variant="destructive-text"
-                                            onclick={handleDeleteTarget}>
-                                        </lightning-button>
-                                    </div>
-                                </template>
+                            <div class="slds-grid slds-gutters_x-small slds-grid_vertical-align-center slds-grid_align-end slds-grow">
                                 <div class="slds-col slds-no-flex">
                                     <lightning-input type="search" label="Filter" variant="label-hidden"
                                         placeholder="Search intents..." value={intentSearch}
