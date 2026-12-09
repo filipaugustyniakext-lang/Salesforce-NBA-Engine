@@ -78,9 +78,8 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #706e6b));
-    border-top: 2px solid var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
-    border-right: 2px solid var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
-    border-radius: 4px;
+    border-top: 1px solid var(--slds-g-color-neutral-base-95, #f3f3f3);
+    border-right: 1px solid var(--slds-g-color-neutral-base-95, #f3f3f3);
     box-sizing: border-box;
 }
 /* When the first target tab is active, square the shared corner so the
@@ -91,7 +90,7 @@
     padding-bottom: calc(0.45rem + 1px);
 }
 .target-tab-nav_first-active .target-tab-nav__item_active:first-child {
-    margin-left: -2px;
+    margin-left: -1px;
 }
 .target-tab-nav__scroll {
     flex: 1 1 auto;
@@ -156,14 +155,10 @@
     height: 1.75rem;
     margin: 0 0.35rem;
     border-radius: 4px;
-    background: var(--slds-g-color-neutral-base-95, #f3f3f3);
     --slds-c-button-radius-border: 4px;
     --sds-c-button-radius-border: 4px;
     --slds-c-button-color-background: var(--slds-g-color-neutral-base-95, #f3f3f3);
     --sds-c-button-color-background: var(--slds-g-color-neutral-base-95, #f3f3f3);
-}
-.target-tab-nav__scroll-btn:hover {
-    background: var(--slds-g-color-neutral-base-90, #e5e5e5);
 }
 .target-tab-nav__menu {
     margin: 0 0.1rem 0 0.35rem;
