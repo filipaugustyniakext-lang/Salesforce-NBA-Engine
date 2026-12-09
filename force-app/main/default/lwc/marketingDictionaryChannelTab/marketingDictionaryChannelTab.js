@@ -10,10 +10,6 @@ import saveCooldownRecord from '@salesforce/apex/MarketingDictionaryManagerContr
 import deleteCooldownRecord from '@salesforce/apex/MarketingDictionaryManagerController.deleteCooldownRecord';
 import saveBlackoutDayRule from '@salesforce/apex/MarketingDictionaryManagerController.saveBlackoutDayRule';
 import deleteBlackoutDayRule from '@salesforce/apex/MarketingDictionaryManagerController.deleteBlackoutDayRule';
-import saveBannerPlacement from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacement';
-import saveBannerPlacementsBulk from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacementsBulk';
-import deleteBannerPlacement from '@salesforce/apex/MarketingDictionaryManagerController.deleteBannerPlacement';
-import getProductOfferingCatalogue from '@salesforce/apex/MarketingDictionaryManagerController.getProductOfferingCatalogue';
 import { confirmDictionaryRenameIfNeeded } from 'c/marketingDictionaryRenamePrompt';
 import {
     runDictionaryDeleteWithDependencyCheck,
@@ -40,10 +36,6 @@ const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 
 let _key = 0;
 const newKey = () => String(++_key);
-const IMPACT_SCORE_LOGIC_HELP =
-    'All Campaigns Associated with Placeholders marked with this flag will be considered for Customer Propensity Recount Logic in Data360 Transformation';
-const newPlRow = () => ({ key: newKey(), placeholderId: '', appScreen: '', bannerTypeId: '', productFamilyId: '', description: '', impact: false });
-const NO_PRODUCT_FAMILY = '__none';
 const newITRow = (i) => ({ key: newKey(), name: '', label: `Target ${i}` });
 const newIntentRow = () => ({ key: newKey(), intentValue: '', intentTargetId: '' });
 
@@ -65,15 +57,10 @@ const EMPTY_DAY_RULE = (day, channelId) => ({
     Blocked_From_Hour__c: 22,
     Blocked_To_Hour__c: 8
 });
-const EMPTY_PLACEMENT = () => ({ Name: '', App_Screen__c: '', Banner_Type__c: null, Product_Family_Dict__c: null, Position_Description__c: '', Channel__c: null, Impact_Campaign_Score_Logic__c: false });
 
 // Per-channel UI state (not part of wire data)
 const defaultChState = () => ({
     activeTab: 'cooldown',
-    placementSearch: '',
-    placementFamily: '',
-    sortCol: 'Name',
-    sortAsc: true,
     intentSearch: '',
     intentSortCol: 'Name',
     intentSortAsc: true
@@ -83,7 +70,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     @track isChannelModalOpen = false;
     @track isCooldownModalOpen = false;
     @track isDayRuleModalOpen = false;
-    @track isPlacementModalOpen = false;
     @track isIntentTargetModalOpen = false;
     @track isIntentModalOpen = false;
     @track isDeleteModalOpen = false;
@@ -92,9 +78,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     _channelOriginalName = '';
     @track editCooldown = EMPTY_COOLDOWN();
     @track editDayRule = EMPTY_DAY_RULE();
-    @track editPlacement = EMPTY_PLACEMENT();
     @track intentTargetRows = [newITRow(1)];
-    @track placementRows = [newPlRow()];
     @track intentRows = [newIntentRow()];
     @track _intentPasteText = '';
     @track _intentPasteTargetId = '';
@@ -109,8 +93,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     isLoading = true;
     _activeChannelId = null;
     _activeBannerChannelId = null;
-    // 'addRows' | 'editOne' | 'editAll'
-    _placementMode = 'addRows';
     // 'add' | 'editAll'
     _intentMode = 'add';
     _pendingDeleteId = null;
@@ -118,21 +100,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     _pendingDeleteType = '';
 
     @track _audienceTypeRecords = [];
-    @track _productFamilies = [];
-
-    connectedCallback() {
-        Promise.resolve(getProductOfferingCatalogue())
-            .then(rows => {
-                this._productFamilies = (rows || []).filter(r => r.Dictionary_Sub_Type__c === 'Product Family');
-            })
-            .catch(() => { this._productFamilies = []; });
-    }
-
-    /** Product families a placeholder can be mapped to; empty is allowed. */
-    get productFamilyPickerOptions() {
-        const options = this._productFamilies.map(r => ({ label: r.Name, value: r.Id }));
-        return [{ label: '— None —', value: '' }, ...options];
-    }
 
     @wire(getPersonRecords)
     wiredPersonRecords({ data }) {
@@ -200,13 +167,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             const state = this._chState[ch.Id] || defaultChState();
             const displayName = getChannelDisplayName(ch);
             const commBadges = getCommunicationBadges(ch);
-            const placements = ch.Channel_Banner_Placements__r || [];
-            const filtered = this._filterAndSort(placements, state).map(placement => ({
-                ...placement,
-                bannerTypeName: placement.Banner_Type__r?.Name || '—',
-                productFamilyName: placement.Product_Family_Dict__r?.Name || '—'
-            }));
-            const placementFamilyOptions = this._buildPlacementFamilyOptions(placements);
             const intents = ch.Channel_Banner_Intents__r || [];
             const filteredIntents = this._filterAndSortIntents(intents, state).map(intent => ({
                 ...intent,
@@ -245,22 +205,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                     : 'slds-badge channel-status channel-status_active',
                 sidebarClass: `ch-sidebar__item${isActive ? ' ch-sidebar__item_active' : ''}${ch.Is_Active__c === false ? ' ch-sidebar__item_inactive' : ''}`,
                 activeTab,
-                placementSearch: state.placementSearch,
-                placementFamily: state.placementFamily || '',
-                placementFamilyOptions,
-                filteredPlacements: filtered.length ? filtered : null,
-                placementEmptyLabel: placements.length
-                    ? 'No placeholders match the current search and filter.'
-                    : 'No placeholders defined yet.',
-                placementCountLabel: this._countLabel(
-                    filtered.length,
-                    placements.length,
-                    this._placementFilterDescription(state, placementFamilyOptions)
-                ),
-                sortIconName: this._sortIcon(state, 'Name'),
-                sortIconScreen: this._sortIcon(state, 'App_Screen__c'),
-                sortIconType: this._sortIcon(state, 'Banner_Type__r.Name'),
-                sortIconFamily: this._sortIcon(state, 'Product_Family_Dict__r.Name'),
                 intentSearch: state.intentSearch,
                 filteredIntents: filteredIntents.length ? filteredIntents : null,
                 intentCountLabel: this._intentCountLabel(filteredIntents.length, intents.length, state.intentSearch),
@@ -309,11 +253,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
 
     _buildSettingsTabs(ch, activeTab, displayName) {
         const tabs = this._settingsTabDefinitions(ch, displayName);
-        if (isBannerChannel(ch)) {
-            tabs.push(
-                { value: 'placements', label: 'Placeholders', iconName: 'utility:drag' }
-            );
-        }
         return tabs.map(tab => ({
             ...tab,
             navClass: `ch-tab-nav__btn${tab.value === activeTab ? ' ch-tab-nav__btn_active' : ''}`
@@ -340,90 +279,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             else if (isWeekend) cardClass += ' bo-day-card_weekend';
             return { name: day, rule, cardClass, isWeekend, channelId };
         });
-    }
-
-    _filterAndSort(placements, state) {
-        let list = [...placements];
-        const q = (state.placementSearch || '').toLowerCase().trim();
-        if (q) {
-            list = list.filter(p =>
-                (p.Name || '').toLowerCase().includes(q) ||
-                (p.App_Screen__c || '').toLowerCase().includes(q) ||
-                (p.Banner_Type__r?.Name || '').toLowerCase().includes(q) ||
-                (p.Product_Family_Dict__r?.Name || '').toLowerCase().includes(q) ||
-                (p.Position_Description__c || '').toLowerCase().includes(q)
-            );
-        }
-        const family = state.placementFamily || '';
-        if (family === NO_PRODUCT_FAMILY) {
-            list = list.filter(p => !p.Product_Family_Dict__c);
-        } else if (family) {
-            list = list.filter(p => p.Product_Family_Dict__c === family);
-        }
-        const col = state.sortCol;
-        const asc = state.sortAsc ? 1 : -1;
-        list.sort((a, b) => {
-            let av, bv;
-            if (col === 'Banner_Type__r.Name') {
-                av = (a.Banner_Type__r?.Name || '').toLowerCase();
-                bv = (b.Banner_Type__r?.Name || '').toLowerCase();
-            } else if (col === 'Product_Family_Dict__r.Name') {
-                av = (a.Product_Family_Dict__r?.Name || '').toLowerCase();
-                bv = (b.Product_Family_Dict__r?.Name || '').toLowerCase();
-            } else {
-                av = (a[col] || '').toLowerCase();
-                bv = (b[col] || '').toLowerCase();
-            }
-            if (av < bv) return -1 * asc;
-            if (av > bv) return 1 * asc;
-            return 0;
-        });
-        return list;
-    }
-
-    /**
-     * Filter choices for one channel: everything, placeholders without a product family, and the product families
-     * that this channel's placeholders actually use.
-     */
-    _buildPlacementFamilyOptions(placements) {
-        const used = new Map();
-        let hasUnmapped = false;
-        placements.forEach(p => {
-            if (p.Product_Family_Dict__c) {
-                used.set(p.Product_Family_Dict__c, p.Product_Family_Dict__r?.Name || p.Product_Family_Dict__c);
-            } else {
-                hasUnmapped = true;
-            }
-        });
-        const families = [...used.entries()]
-            .map(([value, label]) => ({ label, value }))
-            .sort((a, b) => a.label.localeCompare(b.label));
-        return [
-            { label: 'All product families', value: '' },
-            ...(hasUnmapped ? [{ label: 'No product family', value: NO_PRODUCT_FAMILY }] : []),
-            ...families
-        ];
-    }
-
-    _placementFilterDescription(state, familyOptions) {
-        const parts = [];
-        const search = (state.placementSearch || '').trim();
-        if (search) parts.push(`"${search}"`);
-        if (state.placementFamily) {
-            const option = familyOptions.find(o => o.value === state.placementFamily);
-            parts.push(option ? option.label : 'the selected product family');
-        }
-        return parts.join(' and ');
-    }
-
-    _countLabel(shown, total, search) {
-        if (search && shown < total) return `Showing ${shown} of ${total} placeholders matching ${search}`;
-        return `${total} placeholder${total !== 1 ? 's' : ''}`;
-    }
-
-    _sortIcon(state, col) {
-        if (state.sortCol !== col) return 'utility:arrowdown';
-        return state.sortAsc ? 'utility:arrowup' : 'utility:arrowdown';
     }
 
     _filterAndSortIntents(intents, state) {
@@ -477,9 +332,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     }
     get isChannelTabTemplates() {
         return this.activeChannel?.activeTab === 'templates';
-    }
-    get isChannelTabPlacements() {
-        return this.activeChannel?.activeTab === 'placements';
     }
     get showTabScrollPrev() {
         return this._showTabScrollPrev;
@@ -536,34 +388,12 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         if (this._pendingDeleteType === 'dayRule') return `Remove the weekly restriction ${this._pendingDeleteName}?`;
         if (this._pendingDeleteType === 'intentTarget') return `Delete intent target "${this._pendingDeleteName}"? Intents mapped to it will lose their target link.`;
         if (this._pendingDeleteType === 'intent') return `Delete intent "${this._pendingDeleteName}"?`;
-        return `Delete placeholder "${this._pendingDeleteName}"?`;
+        return `Delete "${this._pendingDeleteName}"?`;
     }
     get iconPreviewName() {
         const v = this.editChannel.Channel_Icon__c?.trim();
         return v && VALID_ICON.test(v) ? v : null;
     }
-    get impactScoreLogicHelp() { return IMPACT_SCORE_LOGIC_HELP; }
-    get isEditOnePlacementMode() { return this._placementMode === 'editOne'; }
-    get isEditAllPlacementMode() { return this._placementMode === 'editAll'; }
-    get isAddPlacementMode() { return this._placementMode === 'addRows'; }
-    get isSinglePlacementRow() { return this.placementRows.length === 1; }
-    get placementModalTitle() {
-        if (this._placementMode === 'editOne') return 'Edit Placeholder';
-        if (this._placementMode === 'editAll') return 'Edit All Placeholders';
-        return 'Add Banner Placeholders';
-    }
-    get placementSaveLabel() {
-        if (this._placementMode === 'editOne') return 'Save';
-        const n = this.placementRows.filter(r => r.placeholderId.trim()).length;
-        return n > 1 ? `Save ${n}` : 'Save';
-    }
-    get activeBannerTypeOptions() {
-        const ch = this._rawChannels.find(c => c.Id === this._activeBannerChannelId);
-        if (!ch?.Channel_Banner_Types__r?.length) return [];
-        const opts = ch.Channel_Banner_Types__r.map(bt => ({ label: bt.Name, value: bt.Id }));
-        return [{ label: '— None —', value: '' }, ...opts];
-    }
-
     get intentTargetSaveLabel() {
         const n = this.intentTargetRows.filter(r => r.name.trim()).length;
         return n > 1 ? `Save ${n}` : 'Save';
@@ -624,26 +454,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             // eslint-disable-next-line @lwc/lwc/no-async-operation
             requestAnimationFrame(() => this._updateTabNavOverflow());
         }
-    }
-
-    // ── Placement sort & search ──────────────────────────────────────────
-
-    handlePlacementSort(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        const col = event.currentTarget.dataset.col;
-        const state = this._chState[channelId] || defaultChState();
-        const sortAsc = state.sortCol === col ? !state.sortAsc : true;
-        this._updateChState(channelId, { sortCol: col, sortAsc });
-    }
-
-    handlePlacementSearch(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        this._updateChState(channelId, { placementSearch: event.detail.value });
-    }
-
-    handlePlacementFamilyFilter(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        this._updateChState(channelId, { placementFamily: event.detail.value || '' });
     }
 
     handleIntentSort(event) {
@@ -877,111 +687,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         this.isDeleteModalOpen = true;
     }
 
-    // ── Banner Placement handlers ────────────────────────────────────────
-
-    handleNewPlacement(event) {
-        this._activeBannerChannelId = event.currentTarget.dataset.channelid;
-        this._placementMode = 'addRows';
-        this.placementRows = [newPlRow()];
-        this.isPlacementModalOpen = true;
-    }
-
-    handleEditPlacement(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        this._activeBannerChannelId = channelId;
-        this._placementMode = 'editOne';
-        const ch = this._rawChannels.find(c => c.Id === channelId);
-        const found = ch?.Channel_Banner_Placements__r?.find(p => p.Id === event.currentTarget.dataset.plid);
-        this.editPlacement = found ? { ...found, Channel__c: channelId } : { ...EMPTY_PLACEMENT(), Channel__c: channelId };
-        this.isPlacementModalOpen = true;
-    }
-
-    handleEditAllPlacements(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        this._activeBannerChannelId = channelId;
-        this._placementMode = 'editAll';
-        const ch = this._rawChannels.find(c => c.Id === channelId);
-        const placements = ch?.Channel_Banner_Placements__r || [];
-        this.placementRows = placements.map(p => ({
-            key: newKey(),
-            id: p.Id,
-            placeholderId: p.Name || '',
-            appScreen: p.App_Screen__c || '',
-            bannerTypeId: p.Banner_Type__c || '',
-            productFamilyId: p.Product_Family_Dict__c || '',
-            description: p.Position_Description__c || '',
-            impact: p.Impact_Campaign_Score_Logic__c === true
-        }));
-        if (!this.placementRows.length) this.placementRows = [newPlRow()];
-        this.isPlacementModalOpen = true;
-    }
-
-    handlePlacementFieldChange(event) {
-        this.editPlacement = { ...this.editPlacement, [event.currentTarget.dataset.field]: event.detail.value || null };
-    }
-
-    handlePlacementImpactChange(event) {
-        this.editPlacement = { ...this.editPlacement, Impact_Campaign_Score_Logic__c: event.target.checked === true };
-    }
-
-    handlePlacementRowImpactChange(event) {
-        const key = event.currentTarget.dataset.key;
-        const checked = event.target.checked === true;
-        this.placementRows = this.placementRows.map(r => r.key === key ? { ...r, impact: checked } : r);
-    }
-
-    handlePlacementRowChange(event) {
-        const key = event.currentTarget.dataset.key;
-        const rowField = event.currentTarget.dataset.rowfield;
-        this.placementRows = this.placementRows.map(r => r.key === key ? { ...r, [rowField]: event.detail.value } : r);
-    }
-
-    handleAddPlacementRow() { this.placementRows = [...this.placementRows, newPlRow()]; }
-
-    handleRemovePlacementRow(event) {
-        const key = event.currentTarget.dataset.key;
-        if (this.placementRows.length === 1) return;
-        this.placementRows = this.placementRows.filter(r => r.key !== key);
-    }
-
-    async handleSavePlacement() {
-        this.isSaving = true;
-        try {
-            if (this._placementMode === 'editOne') {
-                if (!this.editPlacement.Name?.trim()) { this._showToast('Validation', 'Placeholder ID is required', 'error'); this.isSaving = false; return; }
-                await saveBannerPlacement({ placementJson: JSON.stringify(this.editPlacement) });
-                this._showToast('Success', 'Placeholder saved', 'success');
-            } else {
-                const filled = this.placementRows.filter(r => r.placeholderId.trim());
-                if (!filled.length) { this._showToast('Validation', 'Enter at least one Placeholder ID', 'error'); this.isSaving = false; return; }
-                const records = filled.map(r => ({
-                    ...(r.id ? { Id: r.id } : {}),
-                    Name: r.placeholderId.trim(),
-                    App_Screen__c: r.appScreen.trim() || null,
-                    Banner_Type__c: r.bannerTypeId || null,
-                    Product_Family_Dict__c: r.productFamilyId || null,
-                    Position_Description__c: r.description.trim() || null,
-                    Impact_Campaign_Score_Logic__c: r.impact === true,
-                    Channel__c: this._activeBannerChannelId
-                }));
-                await saveBannerPlacementsBulk({ placementsJson: JSON.stringify(records) });
-                this._showToast('Success', `${filled.length === 1 ? 'Placeholder' : filled.length + ' placeholders'} saved`, 'success');
-            }
-            this.isPlacementModalOpen = false;
-            await refreshApex(this._wiredResult);
-        } catch (e) { this._showToast('Error', e.body?.message || e.message, 'error'); }
-        finally { this.isSaving = false; }
-    }
-
-    handleDeletePlacement(event) {
-        this._pendingDeleteId = event.currentTarget.dataset.plid;
-        this._pendingDeleteName = event.currentTarget.dataset.name || 'this placeholder';
-        this._pendingDeleteType = 'placement';
-        this.isDeleteModalOpen = true;
-    }
-
-    handleClosePlacementModal() { this.isPlacementModalOpen = false; }
-
     // ── Shared delete ────────────────────────────────────────────────────
 
     handleCancelDelete() {
@@ -1017,9 +722,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             } else if (type === 'intent') {
                 await deleteBannerIntent({ recordId: id });
                 this._showToast('Success', 'Intent deleted', 'success');
-            } else {
-                await deleteBannerPlacement({ recordId: id });
-                this._showToast('Success', 'Placeholder deleted', 'success');
             }
             await refreshApex(this._wiredResult);
         } catch (e) {

@@ -6,12 +6,29 @@ import saveIntentTarget from '@salesforce/apex/MarketingDictionaryManagerControl
 import deleteIntentTarget from '@salesforce/apex/MarketingDictionaryManagerController.deleteIntentTarget';
 import saveBannerIntentsBulk from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerIntentsBulk';
 import deleteBannerIntent from '@salesforce/apex/MarketingDictionaryManagerController.deleteBannerIntent';
+import saveBannerPlacement from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacement';
+import saveBannerPlacementsBulk from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacementsBulk';
+import deleteBannerPlacement from '@salesforce/apex/MarketingDictionaryManagerController.deleteBannerPlacement';
+import getProductOfferingCatalogue from '@salesforce/apex/MarketingDictionaryManagerController.getProductOfferingCatalogue';
 import { isBannerChannel } from 'c/marketingDictionaryState';
 
 let _key = 0;
 const newKey = () => String(++_key);
+const IMPACT_SCORE_LOGIC_HELP =
+    'All Campaigns Associated with Placeholders marked with this flag will be considered for Customer Propensity Recount Logic in Data360 Transformation';
+const NO_PRODUCT_FAMILY = '__none';
 const newITRow = (i) => ({ key: newKey(), name: '', label: `Target ${i}` });
 const newIntentRow = () => ({ key: newKey(), intentValue: '', intentTargetId: '' });
+const newPlRow = () => ({ key: newKey(), placeholderId: '', appScreen: '', bannerTypeId: '', productFamilyId: '', description: '', impact: false });
+const EMPTY_PLACEMENT = () => ({
+    Name: '',
+    App_Screen__c: '',
+    Banner_Type__c: null,
+    Product_Family_Dict__c: null,
+    Position_Description__c: '',
+    Channel__c: null,
+    Impact_Campaign_Score_Logic__c: false
+});
 
 export default class MarketingDictionaryAppTab extends LightningElement {
     @track activeSubTab = 'intents';
@@ -25,6 +42,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     @track isIntentTargetModalOpen = false;
     @track isEditTargetModalOpen = false;
     @track isIntentModalOpen = false;
+    @track isPlacementModalOpen = false;
     @track isDeleteModalOpen = false;
 
     @track intentTargetRows = [newITRow(1)];
@@ -32,6 +50,13 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     @track intentRows = [newIntentRow()];
     @track _intentPasteText = '';
     @track _intentPasteTargetId = '';
+    @track editPlacement = EMPTY_PLACEMENT();
+    @track placementRows = [newPlRow()];
+    @track placementSearch = '';
+    @track placementFamily = '';
+    @track placementSortCol = 'Name';
+    @track placementSortAsc = true;
+    @track _productFamilies = [];
 
     @track _showTabScrollPrev = false;
     @track _showTabScrollNext = false;
@@ -40,6 +65,8 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     _rawChannels = [];
     _hostChannelId = null;
     _intentMode = 'add';
+    _placementMode = 'addRows';
+    _placementChannelId = null;
     _pendingDeleteId = null;
     _pendingDeleteName = '';
     _pendingDeleteType = '';
@@ -58,14 +85,23 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         }
     }
 
+    connectedCallback() {
+        Promise.resolve(getProductOfferingCatalogue())
+            .then(rows => {
+                this._productFamilies = (rows || []).filter(r => r.Dictionary_Sub_Type__c === 'Product Family');
+            })
+            .catch(() => { this._productFamilies = []; });
+    }
+
     _resolveHostChannelId() {
         const banner = (this._rawChannels || []).find(ch => isBannerChannel(ch));
         if (banner) return banner.Id;
-        const withTargets = (this._rawChannels || []).find(ch =>
+        const withChildren = (this._rawChannels || []).find(ch =>
             (ch.Channel_Banner_Intent_Targets__r || []).length
             || (ch.Channel_Banner_Intents__r || []).length
+            || (ch.Channel_Banner_Placements__r || []).length
         );
-        return withTargets?.Id || this._rawChannels?.[0]?.Id || null;
+        return withChildren?.Id || this._rawChannels?.[0]?.Id || null;
     }
 
     get hasHostChannel() {
@@ -73,21 +109,30 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     }
 
     get hostMissingMessage() {
-        return 'Create a Banner channel first so Intent Targets and Intents have a parent channel record.';
+        return 'Create a Banner channel first so Intent Targets, Intents, and Placeholders have a parent channel record.';
     }
 
     get isTab() {
-        return { intents: this.activeSubTab === 'intents' };
+        return {
+            intents: this.activeSubTab === 'intents',
+            placeholders: this.activeSubTab === 'placeholders'
+        };
     }
 
     get vtabClass() {
         const base = 'vtab-item';
         const active = `${base} vtab-item_active`;
-        return { intents: this.activeSubTab === 'intents' ? active : base };
+        return {
+            intents: this.activeSubTab === 'intents' ? active : base,
+            placeholders: this.activeSubTab === 'placeholders' ? active : base
+        };
     }
 
     get vtabSelected() {
-        return { intents: this.activeSubTab === 'intents' };
+        return {
+            intents: this.activeSubTab === 'intents',
+            placeholders: this.activeSubTab === 'placeholders'
+        };
     }
 
     handleSubTabClick(event) {
@@ -308,7 +353,175 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         if (this._pendingDeleteType === 'intentTarget') {
             return `Delete intent target "${this._pendingDeleteName}"? Intents mapped to it will lose their target link.`;
         }
+        if (this._pendingDeleteType === 'placement') {
+            return `Delete placeholder "${this._pendingDeleteName}"?`;
+        }
         return `Delete intent "${this._pendingDeleteName}"?`;
+    }
+
+    get impactScoreLogicHelp() { return IMPACT_SCORE_LOGIC_HELP; }
+
+    get productFamilyPickerOptions() {
+        const options = this._productFamilies.map(r => ({ label: r.Name, value: r.Id }));
+        return [{ label: '— None —', value: '' }, ...options];
+    }
+
+    get allPlacements() {
+        const list = [];
+        (this._rawChannels || []).forEach(ch => {
+            (ch.Channel_Banner_Placements__r || []).forEach(placement => {
+                list.push({
+                    ...placement,
+                    Channel__c: ch.Id,
+                    bannerTypeName: placement.Banner_Type__r?.Name || '—',
+                    productFamilyName: placement.Product_Family_Dict__r?.Name || '—'
+                });
+            });
+        });
+        return list;
+    }
+
+    get placementFamilyOptions() {
+        return this._buildPlacementFamilyOptions(this.allPlacements);
+    }
+
+    get filteredPlacements() {
+        return this._filterAndSortPlacements(this.allPlacements).map(p => ({
+            ...p,
+            bannerTypeName: p.bannerTypeName || '—',
+            productFamilyName: p.productFamilyName || '—'
+        }));
+    }
+
+    get hasPlacements() {
+        return this.filteredPlacements.length > 0;
+    }
+
+    get placementEmptyLabel() {
+        if (!this.hasHostChannel) return this.hostMissingMessage;
+        if (this.allPlacements.length) {
+            return 'No placeholders match the current search and filter.';
+        }
+        return 'No placeholders defined yet.';
+    }
+
+    get placementCountLabel() {
+        const shown = this.filteredPlacements.length;
+        const total = this.allPlacements.length;
+        const desc = this._placementFilterDescription();
+        if (desc && shown < total) {
+            return `Showing ${shown} of ${total} placeholders matching ${desc}`;
+        }
+        return `${total} placeholder${total !== 1 ? 's' : ''}`;
+    }
+
+    get sortIconName() { return this._placementSortIcon('Name'); }
+    get sortIconScreen() { return this._placementSortIcon('App_Screen__c'); }
+    get sortIconType() { return this._placementSortIcon('Banner_Type__r.Name'); }
+    get sortIconFamily() { return this._placementSortIcon('Product_Family_Dict__r.Name'); }
+
+    get isEditOnePlacementMode() { return this._placementMode === 'editOne'; }
+    get isEditAllPlacementMode() { return this._placementMode === 'editAll'; }
+    get isAddPlacementMode() { return this._placementMode === 'addRows'; }
+    get isSinglePlacementRow() { return this.placementRows.length === 1; }
+
+    get placementModalTitle() {
+        if (this._placementMode === 'editOne') return 'Edit Placeholder';
+        if (this._placementMode === 'editAll') return 'Edit All Placeholders';
+        return 'Add Banner Placeholders';
+    }
+
+    get placementSaveLabel() {
+        if (this._placementMode === 'editOne') return 'Save';
+        const n = this.placementRows.filter(r => r.placeholderId.trim()).length;
+        return n > 1 ? `Save ${n}` : 'Save';
+    }
+
+    get activeBannerTypeOptions() {
+        const channelId = this._placementChannelId || this._hostChannelId;
+        const ch = (this._rawChannels || []).find(c => c.Id === channelId)
+            || (this._rawChannels || []).find(c => isBannerChannel(c));
+        if (!ch?.Channel_Banner_Types__r?.length) {
+            return [{ label: '— None —', value: '' }];
+        }
+        const opts = ch.Channel_Banner_Types__r.map(bt => ({ label: bt.Name, value: bt.Id }));
+        return [{ label: '— None —', value: '' }, ...opts];
+    }
+
+    _filterAndSortPlacements(placements) {
+        let list = [...placements];
+        const q = (this.placementSearch || '').toLowerCase().trim();
+        if (q) {
+            list = list.filter(p =>
+                (p.Name || '').toLowerCase().includes(q)
+                || (p.App_Screen__c || '').toLowerCase().includes(q)
+                || (p.Banner_Type__r?.Name || '').toLowerCase().includes(q)
+                || (p.Product_Family_Dict__r?.Name || '').toLowerCase().includes(q)
+                || (p.Position_Description__c || '').toLowerCase().includes(q)
+            );
+        }
+        const family = this.placementFamily || '';
+        if (family === NO_PRODUCT_FAMILY) {
+            list = list.filter(p => !p.Product_Family_Dict__c);
+        } else if (family) {
+            list = list.filter(p => p.Product_Family_Dict__c === family);
+        }
+        const col = this.placementSortCol;
+        const asc = this.placementSortAsc ? 1 : -1;
+        list.sort((a, b) => {
+            let av;
+            let bv;
+            if (col === 'Banner_Type__r.Name') {
+                av = (a.Banner_Type__r?.Name || '').toLowerCase();
+                bv = (b.Banner_Type__r?.Name || '').toLowerCase();
+            } else if (col === 'Product_Family_Dict__r.Name') {
+                av = (a.Product_Family_Dict__r?.Name || '').toLowerCase();
+                bv = (b.Product_Family_Dict__r?.Name || '').toLowerCase();
+            } else {
+                av = (a[col] || '').toLowerCase();
+                bv = (b[col] || '').toLowerCase();
+            }
+            if (av < bv) return -1 * asc;
+            if (av > bv) return 1 * asc;
+            return 0;
+        });
+        return list;
+    }
+
+    _buildPlacementFamilyOptions(placements) {
+        const used = new Map();
+        let hasUnmapped = false;
+        placements.forEach(p => {
+            if (p.Product_Family_Dict__c) {
+                used.set(p.Product_Family_Dict__c, p.Product_Family_Dict__r?.Name || p.Product_Family_Dict__c);
+            } else {
+                hasUnmapped = true;
+            }
+        });
+        const families = [...used.entries()]
+            .map(([value, label]) => ({ label, value }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+        return [
+            { label: 'All product families', value: '' },
+            ...(hasUnmapped ? [{ label: 'No product family', value: NO_PRODUCT_FAMILY }] : []),
+            ...families
+        ];
+    }
+
+    _placementFilterDescription() {
+        const parts = [];
+        const search = (this.placementSearch || '').trim();
+        if (search) parts.push(`"${search}"`);
+        if (this.placementFamily) {
+            const option = this.placementFamilyOptions.find(o => o.value === this.placementFamily);
+            parts.push(option ? option.label : 'the selected product family');
+        }
+        return parts.join(' and ');
+    }
+
+    _placementSortIcon(col) {
+        if (this.placementSortCol !== col) return 'utility:arrowdown';
+        return this.placementSortAsc ? 'utility:arrowup' : 'utility:arrowdown';
     }
 
     handleTargetTabClick(event) {
@@ -620,6 +833,9 @@ export default class MarketingDictionaryAppTab extends LightningElement {
             if (type === 'intentTarget') {
                 await deleteIntentTarget({ recordId: id });
                 this._showToast('Success', 'Intent target deleted', 'success');
+            } else if (type === 'placement') {
+                await deleteBannerPlacement({ recordId: id });
+                this._showToast('Success', 'Placeholder deleted', 'success');
             } else {
                 await deleteBannerIntent({ recordId: id });
                 this._showToast('Success', 'Intent deleted', 'success');
@@ -629,6 +845,167 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         } catch (e) {
             this._showToast('Error', e.body?.message || e.message || 'Delete failed.', 'error');
         }
+    }
+
+    // ── Placeholders ─────────────────────────────────────────────────────
+
+    handlePlacementSort(event) {
+        const col = event.currentTarget.dataset.col;
+        if (!col) return;
+        if (this.placementSortCol === col) {
+            this.placementSortAsc = !this.placementSortAsc;
+        } else {
+            this.placementSortCol = col;
+            this.placementSortAsc = true;
+        }
+    }
+
+    handlePlacementSearch(event) {
+        this.placementSearch = event.detail.value;
+    }
+
+    handlePlacementFamilyFilter(event) {
+        this.placementFamily = event.detail.value || '';
+    }
+
+    handleNewPlacement() {
+        if (!this._hostChannelId) {
+            this._showToast('Validation', this.hostMissingMessage, 'warning');
+            return;
+        }
+        this._placementChannelId = this._hostChannelId;
+        this._placementMode = 'addRows';
+        this.placementRows = [newPlRow()];
+        this.isPlacementModalOpen = true;
+    }
+
+    handleEditPlacement(event) {
+        const plid = event.currentTarget.dataset.plid;
+        const found = this.allPlacements.find(p => p.Id === plid);
+        const channelId = found?.Channel__c || this._hostChannelId;
+        this._placementChannelId = channelId;
+        this._placementMode = 'editOne';
+        this.editPlacement = found
+            ? { ...found, Channel__c: channelId }
+            : { ...EMPTY_PLACEMENT(), Channel__c: channelId };
+        this.isPlacementModalOpen = true;
+    }
+
+    handleEditAllPlacements() {
+        if (!this._hostChannelId && !this.allPlacements.length) {
+            this._showToast('Validation', this.hostMissingMessage, 'warning');
+            return;
+        }
+        this._placementChannelId = this._hostChannelId;
+        this._placementMode = 'editAll';
+        this.placementRows = this.allPlacements.map(p => ({
+            key: newKey(),
+            id: p.Id,
+            placeholderId: p.Name || '',
+            appScreen: p.App_Screen__c || '',
+            bannerTypeId: p.Banner_Type__c || '',
+            productFamilyId: p.Product_Family_Dict__c || '',
+            description: p.Position_Description__c || '',
+            impact: p.Impact_Campaign_Score_Logic__c === true,
+            channelId: p.Channel__c || this._hostChannelId
+        }));
+        if (!this.placementRows.length) this.placementRows = [newPlRow()];
+        this.isPlacementModalOpen = true;
+    }
+
+    handlePlacementFieldChange(event) {
+        this.editPlacement = {
+            ...this.editPlacement,
+            [event.currentTarget.dataset.field]: event.detail.value || null
+        };
+    }
+
+    handlePlacementImpactChange(event) {
+        this.editPlacement = {
+            ...this.editPlacement,
+            Impact_Campaign_Score_Logic__c: event.target.checked === true
+        };
+    }
+
+    handlePlacementRowImpactChange(event) {
+        const key = event.currentTarget.dataset.key;
+        const checked = event.target.checked === true;
+        this.placementRows = this.placementRows.map(r =>
+            r.key === key ? { ...r, impact: checked } : r
+        );
+    }
+
+    handlePlacementRowChange(event) {
+        const key = event.currentTarget.dataset.key;
+        const rowField = event.currentTarget.dataset.rowfield;
+        this.placementRows = this.placementRows.map(r =>
+            r.key === key ? { ...r, [rowField]: event.detail.value } : r
+        );
+    }
+
+    handleAddPlacementRow() {
+        this.placementRows = [...this.placementRows, newPlRow()];
+    }
+
+    handleRemovePlacementRow(event) {
+        const key = event.currentTarget.dataset.key;
+        if (this.placementRows.length === 1) return;
+        this.placementRows = this.placementRows.filter(r => r.key !== key);
+    }
+
+    async handleSavePlacement() {
+        this.isSaving = true;
+        try {
+            if (this._placementMode === 'editOne') {
+                if (!this.editPlacement.Name?.trim()) {
+                    this._showToast('Validation', 'Placeholder ID is required', 'error');
+                    this.isSaving = false;
+                    return;
+                }
+                await saveBannerPlacement({ placementJson: JSON.stringify(this.editPlacement) });
+                this._showToast('Success', 'Placeholder saved', 'success');
+            } else {
+                const filled = this.placementRows.filter(r => r.placeholderId.trim());
+                if (!filled.length) {
+                    this._showToast('Validation', 'Enter at least one Placeholder ID', 'error');
+                    this.isSaving = false;
+                    return;
+                }
+                const records = filled.map(r => ({
+                    ...(r.id ? { Id: r.id } : {}),
+                    Name: r.placeholderId.trim(),
+                    App_Screen__c: r.appScreen.trim() || null,
+                    Banner_Type__c: r.bannerTypeId || null,
+                    Product_Family_Dict__c: r.productFamilyId || null,
+                    Position_Description__c: r.description.trim() || null,
+                    Impact_Campaign_Score_Logic__c: r.impact === true,
+                    Channel__c: r.channelId || this._placementChannelId || this._hostChannelId
+                }));
+                await saveBannerPlacementsBulk({ placementsJson: JSON.stringify(records) });
+                this._showToast(
+                    'Success',
+                    `${filled.length === 1 ? 'Placeholder' : `${filled.length} placeholders`} saved`,
+                    'success'
+                );
+            }
+            this.isPlacementModalOpen = false;
+            await refreshApex(this._wiredResult);
+        } catch (e) {
+            this._showToast('Error', e.body?.message || e.message, 'error');
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    handleDeletePlacement(event) {
+        this._pendingDeleteId = event.currentTarget.dataset.plid;
+        this._pendingDeleteName = event.currentTarget.dataset.name || 'this placeholder';
+        this._pendingDeleteType = 'placement';
+        this.isDeleteModalOpen = true;
+    }
+
+    handleClosePlacementModal() {
+        this.isPlacementModalOpen = false;
     }
 
     _showToast(title, message, variant) {

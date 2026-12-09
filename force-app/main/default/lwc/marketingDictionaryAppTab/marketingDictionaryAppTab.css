@@ -185,3 +185,45 @@
 .intent-paste-textarea textarea {
     min-height: 10rem;
 }
+
+.tab-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.tab-toolbar__search {
+    flex: 0 0 160px;
+}
+.tab-toolbar__filter {
+    flex: 0 0 200px;
+    margin-left: 0.5rem;
+}
+.tab-toolbar__actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+}
+.placement-scroll-container {
+    max-height: calc(100vh - 320px);
+    overflow-y: auto;
+    border: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
+    border-radius: 0.25rem;
+}
+.placement-table {
+    font-size: 0.75rem;
+    width: 100%;
+}
+.placement-table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--md-color-neutral-bg, var(--slds-g-color-neutral-base-95, #f3f3f3));
+    z-index: 1;
+}
+.placement-desc {
+    white-space: normal;
+    max-width: 180px;
+}
+.placement-col-flag { width: 7rem; white-space: nowrap; }
+.placement-th-inline { display: flex; align-items: center; }
+.placement-flag-field { display: flex; align-items: center; gap: 0.25rem; }
+.placement-check-icon { color: var(--md-color-success, var(--slds-g-color-success-1, #2e844a)); }

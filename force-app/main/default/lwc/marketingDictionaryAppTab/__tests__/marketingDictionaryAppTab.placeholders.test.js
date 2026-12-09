@@ -1,6 +1,5 @@
 import { createElement } from 'lwc';
-import MarketingDictionaryChannelTab from 'c/marketingDictionaryChannelTab';
-import { persistChannelSelection } from 'c/marketingDictionaryState';
+import MarketingDictionaryAppTab from 'c/marketingDictionaryAppTab';
 import getChannelRecords from '@salesforce/apex/MarketingDictionaryManagerController.getChannelRecords';
 import saveBannerPlacement from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacement';
 import saveBannerPlacementsBulk from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacementsBulk';
@@ -10,33 +9,14 @@ jest.mock('@salesforce/apex/MarketingDictionaryManagerController.getChannelRecor
     const { createApexTestWireAdapter } = require('@salesforce/sfdx-lwc-jest');
     return { default: createApexTestWireAdapter(jest.fn()) };
 }, { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.getPersonRecords', () => {
-    const { createApexTestWireAdapter } = require('@salesforce/sfdx-lwc-jest');
-    return { default: createApexTestWireAdapter(jest.fn()) };
-}, { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveChannelRecord', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.toggleChannelActive', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteDictionaryRecord', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveCooldownRecord', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteCooldownRecord', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveBlackoutDayRule', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteBlackoutDayRule', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveIntentTarget', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteIntentTarget', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveBannerIntentsBulk', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteBannerIntent', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacement', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacementsBulk', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteBannerPlacement', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/MarketingDictionaryManagerController.getProductOfferingCatalogue', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveIntentTarget', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteIntentTarget', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveBannerIntent', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveBannerIntentsBulk', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteBannerIntent', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('c/marketingDictionaryRenamePrompt', () => ({ confirmDictionaryRenameIfNeeded: jest.fn().mockResolvedValue(true) }), { virtual: true });
-jest.mock('c/marketingDictionaryDeleteHelper', () => ({
-    runDictionaryDeleteWithDependencyCheck: jest.fn(),
-    isDependencyBlockedMessage: jest.fn(),
-    fetchDictionaryDeleteReport: jest.fn(),
-    reportHasDependencies: jest.fn().mockReturnValue(false)
-}), { virtual: true });
 
 const CHANNELS = [{
     Id: 'ch1',
@@ -48,8 +28,25 @@ const CHANNELS = [{
     Channel_Banner_Intent_Targets__r: [],
     Channel_Banner_Intents__r: [],
     Channel_Banner_Placements__r: [
-        { Id: 'p1', Name: 'PH_ACCOUNT_DETAILS_MAIN', App_Screen__c: 'ACCOUNT_DETAILS', Banner_Type__c: 'bt1', Banner_Type__r: { Name: 'Hero' }, Position_Description__c: 'Under Account Information', Impact_Campaign_Score_Logic__c: true, Product_Family_Dict__c: 'pf1', Product_Family_Dict__r: { Name: 'Cash Loan' } },
-        { Id: 'p2', Name: 'PH_CARD_DETAILS_MAIN', App_Screen__c: 'CARD_DETAILS', Banner_Type__c: null, Position_Description__c: 'Under the card', Impact_Campaign_Score_Logic__c: false }
+        {
+            Id: 'p1',
+            Name: 'PH_ACCOUNT_DETAILS_MAIN',
+            App_Screen__c: 'ACCOUNT_DETAILS',
+            Banner_Type__c: 'bt1',
+            Banner_Type__r: { Name: 'Hero' },
+            Position_Description__c: 'Under Account Information',
+            Impact_Campaign_Score_Logic__c: true,
+            Product_Family_Dict__c: 'pf1',
+            Product_Family_Dict__r: { Name: 'Cash Loan' }
+        },
+        {
+            Id: 'p2',
+            Name: 'PH_CARD_DETAILS_MAIN',
+            App_Screen__c: 'CARD_DETAILS',
+            Banner_Type__c: null,
+            Position_Description__c: 'Under the card',
+            Impact_Campaign_Score_Logic__c: false
+        }
     ]
 }];
 
@@ -67,15 +64,18 @@ const q = (element, selector) => element.shadowRoot.querySelector(selector);
 const byLabel = (element, tag, label) => all(element, tag).find(item => item.label === label);
 
 async function mount() {
-    persistChannelSelection('ch1', 'placements');
-    const element = createElement('c-marketing-dictionary-channel-tab', { is: MarketingDictionaryChannelTab });
+    getProductOfferingCatalogue.mockResolvedValue(CATALOGUE);
+    const element = createElement('c-marketing-dictionary-app-tab', { is: MarketingDictionaryAppTab });
     document.body.appendChild(element);
     getChannelRecords.emit(CHANNELS);
+    await flush();
+    const placeholdersTab = all(element, 'button[role="tab"]').find(btn => btn.dataset.tab === 'placeholders');
+    placeholdersTab.click();
     await flush();
     return element;
 }
 
-describe('c-marketing-dictionary-channel-tab placeholders: Is Main Channel flag', () => {
+describe('c-marketing-dictionary-app-tab placeholders: Is Main Channel flag', () => {
     beforeEach(() => {
         saveBannerPlacement.mockResolvedValue('p1');
         saveBannerPlacementsBulk.mockResolvedValue(undefined);
@@ -85,6 +85,13 @@ describe('c-marketing-dictionary-channel-tab placeholders: Is Main Channel flag'
     afterEach(() => {
         while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
         jest.clearAllMocks();
+    });
+
+    it('shows Placeholders as the vertical tab after Intents', async () => {
+        const element = await mount();
+        const tabs = all(element, 'button[role="tab"]').map(btn => btn.textContent.trim());
+        expect(tabs).toEqual(['Intents', 'Placeholders']);
+        expect(q(element, 'button[data-tab="placeholders"]').getAttribute('aria-selected')).toBe('true');
     });
 
     it('shows an Is Main Channel column with the same help text idea as Topics and a check for flagged placeholders', async () => {
@@ -152,11 +159,11 @@ describe('c-marketing-dictionary-channel-tab placeholders: Is Main Channel flag'
         all(element, 'lightning-button').find(item => item.label === 'Save').click();
         await flush();
         const saved = JSON.parse(saveBannerPlacementsBulk.mock.calls[0][0].placementsJson);
-        expect(saved).toEqual([expect.objectContaining({ Name: 'PH_NEW', Impact_Campaign_Score_Logic__c: true })]);
+        expect(saved).toEqual([expect.objectContaining({ Name: 'PH_NEW', Impact_Campaign_Score_Logic__c: true, Channel__c: 'ch1' })]);
     });
 });
 
-describe('c-marketing-dictionary-channel-tab placeholders: Product Family', () => {
+describe('c-marketing-dictionary-app-tab placeholders: Product Family', () => {
     beforeEach(() => {
         saveBannerPlacement.mockResolvedValue('p1');
         saveBannerPlacementsBulk.mockResolvedValue(undefined);
