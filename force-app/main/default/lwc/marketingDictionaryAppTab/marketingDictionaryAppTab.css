@@ -161,6 +161,8 @@
     --sds-c-button-color-background: var(--slds-g-color-neutral-base-95, #f3f3f3);
 }
 .target-tab-nav__menu {
+    width: var(--slds-g-sizing-6);
+    height: var(--slds-g-sizing-6);
     margin: 0 0.1rem 0 0.35rem;
 }
 .target-tab-nav__add {
