@@ -17,6 +17,7 @@ const newKey = () => String(++_key);
 const IMPACT_SCORE_LOGIC_HELP =
     'All Campaigns Associated with Placeholders marked with this flag will be considered for Customer Propensity Recount Logic in Data360 Transformation';
 const NO_PRODUCT_FAMILY = '__none';
+const NO_SCREEN = '__no_screen__';
 const newITRow = (i) => ({ key: newKey(), name: '', label: `Target ${i}` });
 const newIntentRow = () => ({ key: newKey(), intentValue: '', intentTargetId: '' });
 const newPlRow = () => ({ key: newKey(), placeholderId: '', appScreen: '', bannerTypeId: '', productFamilyId: '', description: '', impact: false });
@@ -33,6 +34,7 @@ const EMPTY_PLACEMENT = () => ({
 export default class MarketingDictionaryAppTab extends LightningElement {
     @track activeSubTab = 'intents';
     @track selectedTargetId = null;
+    @track selectedScreenKey = null;
     @track intentSearch = '';
     @track intentSortCol = 'Name';
     @track intentSortAsc = true;
@@ -41,12 +43,14 @@ export default class MarketingDictionaryAppTab extends LightningElement {
 
     @track isIntentTargetModalOpen = false;
     @track isEditTargetModalOpen = false;
+    @track isEditScreenModalOpen = false;
     @track isIntentModalOpen = false;
     @track isPlacementModalOpen = false;
     @track isDeleteModalOpen = false;
 
     @track intentTargetRows = [newITRow(1)];
     @track editTarget = { Id: null, Name: '' };
+    @track editScreen = { key: null, name: '' };
     @track intentRows = [newIntentRow()];
     @track _intentPasteText = '';
     @track _intentPasteTargetId = '';
@@ -80,6 +84,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
             this._rawChannels = result.data;
             this._hostChannelId = this._resolveHostChannelId();
             this._ensureSelectedTarget();
+            this._ensureSelectedScreen();
         } else if (result.error) {
             this._showToast('Error', 'Failed to load app intents.', 'error');
         }
@@ -137,6 +142,11 @@ export default class MarketingDictionaryAppTab extends LightningElement {
 
     handleSubTabClick(event) {
         this.activeSubTab = event.currentTarget.dataset.tab;
+        if (this.activeSubTab === 'placeholders') {
+            this._ensureSelectedScreen();
+        }
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        requestAnimationFrame(() => this._updateTabNavOverflow());
     }
 
     get allTargets() {
@@ -205,6 +215,63 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         }));
     }
 
+    _screenKey(value) {
+        const v = (value || '').trim();
+        return v || NO_SCREEN;
+    }
+
+    _screenLabel(key) {
+        return key === NO_SCREEN ? 'No screen' : key;
+    }
+
+    get allScreens() {
+        const map = new Map();
+        this.allPlacements.forEach(p => {
+            const key = this._screenKey(p.App_Screen__c);
+            if (!map.has(key)) {
+                map.set(key, { key, name: this._screenLabel(key), count: 0 });
+            }
+            map.get(key).count += 1;
+        });
+        return [...map.values()].sort((a, b) => {
+            if (a.key === NO_SCREEN) return 1;
+            if (b.key === NO_SCREEN) return -1;
+            return String(a.name).localeCompare(String(b.name));
+        });
+    }
+
+    get selectedScreen() {
+        return this.allScreens.find(s => s.key === this.selectedScreenKey) || null;
+    }
+
+    get screenTabs() {
+        return this.allScreens.map(s => {
+            const selected = s.key === this.selectedScreenKey;
+            return {
+                id: s.key,
+                name: s.name,
+                count: s.count,
+                selected,
+                itemClass: `target-tab-nav__item${selected ? ' target-tab-nav__item_active' : ''}`,
+                navClass: `target-tab-nav__btn${selected ? ' target-tab-nav__btn_active' : ''}`
+            };
+        });
+    }
+
+    get screenTabNavClass() {
+        const firstSelected = this.screenTabs[0]?.selected === true;
+        return `target-tab-nav slds-m-bottom_small${firstSelected ? ' target-tab-nav_first-active' : ''}`;
+    }
+
+    get screenMenuItems() {
+        return this.screenTabs.map(tab => ({
+            value: tab.id,
+            label: `${tab.name} (${tab.count})`,
+            checked: tab.selected
+        }));
+    }
+
+
     get showTabScrollPrev() {
         return this._showTabScrollPrev;
     }
@@ -236,15 +303,23 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         this._showTabScrollNext = overflow && scrollLeft + clientWidth < scrollWidth - 2;
     }
 
-    _scrollSelectedTargetIntoView() {
+    _scrollSelectedTabIntoView(selectedId) {
         const el = this._tabNavScrollEl;
-        if (!el || !this.selectedTargetId) return;
-        const btn = el.querySelector(`.target-tab-nav__btn[data-id="${this.selectedTargetId}"]`);
+        if (!el || !selectedId) return;
+        const btn = el.querySelector(`.target-tab-nav__btn[data-id="${selectedId}"]`);
         if (btn && typeof btn.scrollIntoView === 'function') {
             btn.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
         }
         // eslint-disable-next-line @lwc/lwc/no-async-operation
         requestAnimationFrame(() => this._updateTabNavOverflow());
+    }
+
+    _scrollSelectedTargetIntoView() {
+        this._scrollSelectedTabIntoView(this.selectedTargetId);
+    }
+
+    _scrollSelectedScreenIntoView() {
+        this._scrollSelectedTabIntoView(this.selectedScreenKey);
     }
 
     _ensureSelectedTarget() {
@@ -255,6 +330,17 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         }
         if (!targets.some(t => t.Id === this.selectedTargetId)) {
             this.selectedTargetId = targets[0].Id;
+        }
+    }
+
+    _ensureSelectedScreen() {
+        const screens = this.allScreens;
+        if (!screens.length) {
+            if (this.selectedScreenKey) this.selectedScreenKey = null;
+            return;
+        }
+        if (!screens.some(s => s.key === this.selectedScreenKey)) {
+            this.selectedScreenKey = screens[0].key;
         }
     }
 
@@ -361,6 +447,9 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         if (this._pendingDeleteType === 'placement') {
             return `Delete placeholder "${this._pendingDeleteName}"?`;
         }
+        if (this._pendingDeleteType === 'screen') {
+            return `Delete all placeholders on screen "${this._pendingDeleteName}"?`;
+        }
         return `Delete intent "${this._pendingDeleteName}"?`;
     }
 
@@ -386,12 +475,17 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         return list;
     }
 
+    get placementsInSelectedScreen() {
+        if (!this.selectedScreenKey) return this.allPlacements;
+        return this.allPlacements.filter(p => this._screenKey(p.App_Screen__c) === this.selectedScreenKey);
+    }
+
     get placementFamilyOptions() {
-        return this._buildPlacementFamilyOptions(this.allPlacements);
+        return this._buildPlacementFamilyOptions(this.placementsInSelectedScreen);
     }
 
     get filteredPlacements() {
-        return this._filterAndSortPlacements(this.allPlacements).map(p => ({
+        return this._filterAndSortPlacements(this.placementsInSelectedScreen).map(p => ({
             ...p,
             bannerTypeName: p.bannerTypeName || '—',
             productFamilyName: p.productFamilyName || '—'
@@ -404,20 +498,23 @@ export default class MarketingDictionaryAppTab extends LightningElement {
 
     get placementEmptyLabel() {
         if (!this.hasHostChannel) return this.hostMissingMessage;
-        if (this.allPlacements.length) {
-            return 'No placeholders match the current search and filter.';
+        if (!this.allPlacements.length) {
+            return 'No placeholders defined yet.';
         }
-        return 'No placeholders defined yet.';
+        if (!this.placementsInSelectedScreen.length) {
+            return 'No placeholders in this screen yet.';
+        }
+        return 'No placeholders match the current search and filter.';
     }
 
     get placementCountLabel() {
         const shown = this.filteredPlacements.length;
-        const total = this.allPlacements.length;
+        const total = this.placementsInSelectedScreen.length;
         const desc = this._placementFilterDescription();
         if (desc && shown < total) {
             return `Showing ${shown} of ${total} placeholders matching ${desc}`;
         }
-        return `${total} placeholder${total !== 1 ? 's' : ''}`;
+        return `${shown} placeholder${shown !== 1 ? 's' : ''}`;
     }
 
     get sortIconName() { return this._placementSortIcon('Name'); }
@@ -841,15 +938,107 @@ export default class MarketingDictionaryAppTab extends LightningElement {
             } else if (type === 'placement') {
                 await deleteBannerPlacement({ recordId: id });
                 this._showToast('Success', 'Placeholder deleted', 'success');
+            } else if (type === 'screen') {
+                const toDelete = this.allPlacements.filter(p => this._screenKey(p.App_Screen__c) === id);
+                for (const pl of toDelete) {
+                    await deleteBannerPlacement({ recordId: pl.Id });
+                }
+                this._showToast(
+                    'Success',
+                    `${toDelete.length === 1 ? 'Placeholder' : `${toDelete.length} placeholders`} deleted`,
+                    'success'
+                );
             } else {
                 await deleteBannerIntent({ recordId: id });
                 this._showToast('Success', 'Intent deleted', 'success');
             }
             await refreshApex(this._wiredResult);
             this._ensureSelectedTarget();
+            this._ensureSelectedScreen();
         } catch (e) {
             this._showToast('Error', e.body?.message || e.message || 'Delete failed.', 'error');
         }
+    }
+
+    // ── Screen tabs (Placeholders) ───────────────────────────────────────
+
+    handleScreenTabClick(event) {
+        event.preventDefault();
+        const id = event.currentTarget.dataset.id;
+        if (id) {
+            this.selectedScreenKey = id;
+            this._scrollSelectedScreenIntoView();
+        }
+    }
+
+    handleScreenMenuSelect(event) {
+        const id = event.detail.value;
+        if (id) {
+            this.selectedScreenKey = id;
+            this._scrollSelectedScreenIntoView();
+        }
+    }
+
+    handleEditScreen() {
+        if (!this.selectedScreen) return;
+        this.editScreen = {
+            key: this.selectedScreen.key,
+            name: this.selectedScreen.key === NO_SCREEN ? '' : (this.selectedScreen.name || '')
+        };
+        this.isEditScreenModalOpen = true;
+    }
+
+    handleEditScreenNameChange(event) {
+        this.editScreen = { ...this.editScreen, name: event.detail.value };
+    }
+
+    closeEditScreenModal() {
+        this.isEditScreenModalOpen = false;
+    }
+
+    async handleSaveEditScreen() {
+        const newName = (this.editScreen.name || '').trim();
+        if (!newName) {
+            this._showToast('Validation', 'Screen name is required.', 'warning');
+            return;
+        }
+        const oldKey = this.editScreen.key;
+        const toUpdate = this.allPlacements.filter(p => this._screenKey(p.App_Screen__c) === oldKey);
+        if (!toUpdate.length) {
+            this.isEditScreenModalOpen = false;
+            return;
+        }
+        this.isSaving = true;
+        try {
+            const records = toUpdate.map(p => ({
+                Id: p.Id,
+                Name: p.Name,
+                App_Screen__c: newName,
+                Banner_Type__c: p.Banner_Type__c || null,
+                Product_Family_Dict__c: p.Product_Family_Dict__c || null,
+                Position_Description__c: p.Position_Description__c || null,
+                Impact_Campaign_Score_Logic__c: p.Impact_Campaign_Score_Logic__c === true,
+                Channel__c: p.Channel__c
+            }));
+            await saveBannerPlacementsBulk({ placementsJson: JSON.stringify(records) });
+            this._showToast('Success', 'Screen name updated', 'success');
+            this.isEditScreenModalOpen = false;
+            await refreshApex(this._wiredResult);
+            this.selectedScreenKey = this._screenKey(newName);
+            this._ensureSelectedScreen();
+        } catch (e) {
+            this._showToast('Error', e.body?.message || e.message, 'error');
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    handleDeleteScreen() {
+        if (!this.selectedScreen) return;
+        this._pendingDeleteId = this.selectedScreen.key;
+        this._pendingDeleteName = this.selectedScreen.name || 'this screen';
+        this._pendingDeleteType = 'screen';
+        this.isDeleteModalOpen = true;
     }
 
     // ── Placeholders ─────────────────────────────────────────────────────
@@ -880,7 +1069,11 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         }
         this._placementChannelId = this._hostChannelId;
         this._placementMode = 'addRows';
-        this.placementRows = [newPlRow()];
+        const row = newPlRow();
+        if (this.selectedScreenKey && this.selectedScreenKey !== NO_SCREEN) {
+            row.appScreen = this.selectedScreenKey;
+        }
+        this.placementRows = [row];
         this.isPlacementModalOpen = true;
     }
 
@@ -903,7 +1096,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         }
         this._placementChannelId = this._hostChannelId;
         this._placementMode = 'editAll';
-        this.placementRows = this.allPlacements.map(p => ({
+        this.placementRows = this.filteredPlacements.map(p => ({
             key: newKey(),
             id: p.Id,
             placeholderId: p.Name || '',
@@ -995,6 +1188,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
             }
             this.isPlacementModalOpen = false;
             await refreshApex(this._wiredResult);
+            this._ensureSelectedScreen();
         } catch (e) {
             this._showToast('Error', e.body?.message || e.message, 'error');
         } finally {

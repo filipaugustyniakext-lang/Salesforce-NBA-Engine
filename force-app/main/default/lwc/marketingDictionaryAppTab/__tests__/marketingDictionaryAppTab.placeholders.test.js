@@ -42,7 +42,7 @@ const CHANNELS = [{
         {
             Id: 'p2',
             Name: 'PH_CARD_DETAILS_MAIN',
-            App_Screen__c: 'CARD_DETAILS',
+            App_Screen__c: 'ACCOUNT_DETAILS',
             Banner_Type__c: null,
             Position_Description__c: 'Under the card',
             Impact_Campaign_Score_Logic__c: false
@@ -260,5 +260,58 @@ describe('c-marketing-dictionary-app-tab placeholders: Product Family', () => {
         await flush();
         const saved = JSON.parse(saveBannerPlacementsBulk.mock.calls[0][0].placementsJson);
         expect(saved).toEqual([expect.objectContaining({ Name: 'PH_NEW', Product_Family_Dict__c: null })]);
+    });
+});
+
+
+describe('c-marketing-dictionary-app-tab placeholders: Screen tabs', () => {
+    const MULTI_SCREEN = [{
+        Id: 'ch1',
+        Name: 'Banner',
+        Is_Active__c: true,
+        Channel_Cooldowns__r: [],
+        Blackout_Day_Rules__r: [],
+        Channel_Banner_Types__r: [],
+        Channel_Banner_Intent_Targets__r: [],
+        Channel_Banner_Intents__r: [],
+        Channel_Banner_Placements__r: [
+            { Id: 'p1', Name: 'PH_A', App_Screen__c: 'HOME_PAGE', Impact_Campaign_Score_Logic__c: false },
+            { Id: 'p2', Name: 'PH_B', App_Screen__c: 'ACCOUNT_DETAILS', Impact_Campaign_Score_Logic__c: false },
+            { Id: 'p3', Name: 'PH_C', App_Screen__c: 'HOME_PAGE', Impact_Campaign_Score_Logic__c: true }
+        ]
+    }];
+
+    afterEach(() => {
+        while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+        jest.clearAllMocks();
+    });
+
+    async function mountMulti() {
+        getProductOfferingCatalogue.mockResolvedValue(CATALOGUE);
+        const element = createElement('c-marketing-dictionary-app-tab', { is: MarketingDictionaryAppTab });
+        document.body.appendChild(element);
+        getChannelRecords.emit(MULTI_SCREEN);
+        await flush();
+        all(element, 'button[role="tab"]').find(btn => btn.dataset.tab === 'placeholders').click();
+        await flush();
+        return element;
+    }
+
+    it('shows Screen label and filters placeholders by the selected screen tab', async () => {
+        const element = await mountMulti();
+        expect(element.shadowRoot.textContent).toContain('Screen');
+        const tabs = all(element, '.target-tab-nav__btn').map(btn => btn.getAttribute('data-id'));
+        expect(tabs).toEqual(['ACCOUNT_DETAILS', 'HOME_PAGE']);
+        // Alphabetical: ACCOUNT_DETAILS first
+        expect(all(element, '.placement-table tbody tr')).toHaveLength(1);
+        expect(element.shadowRoot.textContent).toContain('PH_B');
+        expect(element.shadowRoot.textContent).not.toContain('PH_A');
+
+        all(element, '.target-tab-nav__btn').find(b => b.getAttribute('data-id') === 'HOME_PAGE').click();
+        await flush();
+        expect(all(element, '.placement-table tbody tr')).toHaveLength(2);
+        expect(element.shadowRoot.textContent).toContain('PH_A');
+        expect(element.shadowRoot.textContent).toContain('PH_C');
+        expect(element.shadowRoot.textContent).not.toContain('PH_B');
     });
 });
