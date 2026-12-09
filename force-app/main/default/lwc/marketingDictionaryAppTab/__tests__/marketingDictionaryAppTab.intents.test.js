@@ -45,12 +45,13 @@ describe('c-marketing-dictionary-app-tab intents', () => {
         return element;
     }
 
-    it('shows Intents vertical tab and target list tabs with trailing add', async () => {
+    it('shows Intents vertical tab and target list tabs with overflow menu and trailing add', async () => {
         const element = await mount();
         expect(element.shadowRoot.textContent).toContain('Intents');
         expect(element.shadowRoot.textContent).toContain('Savings');
         expect(element.shadowRoot.textContent).toContain('Deposit');
-        expect(element.shadowRoot.querySelector('.md-tab-add')).not.toBeNull();
+        expect(element.shadowRoot.querySelector('.target-tab-nav__add')).not.toBeNull();
+        expect(element.shadowRoot.querySelector('.target-tab-nav__menu')).not.toBeNull();
         expect(element.shadowRoot.querySelector('.intent-target-badge')).toBeNull();
     });
 
@@ -60,11 +61,20 @@ describe('c-marketing-dictionary-app-tab intents', () => {
         expect(element.shadowRoot.textContent).toContain('CREATE_NEW_DEPOSIT');
         expect(element.shadowRoot.textContent).not.toContain('CLOSE_ACCOUNT');
 
-        const savings = Array.from(element.shadowRoot.querySelectorAll('.slds-tabs_default__link'))
+        const savings = Array.from(element.shadowRoot.querySelectorAll('.target-tab-nav__btn'))
             .find(a => a.getAttribute('data-id') === 't1');
         savings.click();
         await flush();
 
+        expect(element.shadowRoot.textContent).toContain('CLOSE_ACCOUNT');
+        expect(element.shadowRoot.textContent).not.toContain('CREATE_NEW_DEPOSIT');
+    });
+
+    it('selects a target from the overflow menu', async () => {
+        const element = await mount();
+        const menu = element.shadowRoot.querySelector('.target-tab-nav__menu');
+        menu.dispatchEvent(new CustomEvent('select', { detail: { value: 't1' } }));
+        await flush();
         expect(element.shadowRoot.textContent).toContain('CLOSE_ACCOUNT');
         expect(element.shadowRoot.textContent).not.toContain('CREATE_NEW_DEPOSIT');
     });

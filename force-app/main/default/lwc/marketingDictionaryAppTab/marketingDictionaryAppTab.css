@@ -56,15 +56,83 @@
 }
 .vtab-icon { flex-shrink: 0; --sds-c-icon-color-foreground-default: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #706e6b)); }
 .vtab-item_active .vtab-icon { --sds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3)); }
-.vtab-content { flex: 1; min-width: 0; }
+.vtab-content { flex: 1; min-width: 0; overflow: hidden; }
 
-.md-tab-add {
+.target-tab-nav {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+    border-bottom: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
+}
+.target-tab-nav__scroll {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: stretch;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+.target-tab-nav__scroll::-webkit-scrollbar {
+    display: none;
+}
+.target-tab-nav__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.55rem 0.65rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    color: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #444));
+    flex-shrink: 0;
+}
+.target-tab-nav__btn:hover {
+    background: var(--md-color-surface-hover, var(--slds-g-color-surface-container-2, #f3f6fb));
+}
+.target-tab-nav__btn_active {
+    border-bottom-color: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+    color: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+    font-weight: 600;
+}
+.target-tab-nav__label {
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.target-tab-nav__count {
+    flex-shrink: 0;
+}
+.target-tab-nav__scroll-btn,
+.target-tab-nav__menu,
+.target-tab-nav__add {
+    flex-shrink: 0;
+}
+.target-tab-nav__menu {
+    margin: 0 0.15rem;
+}
+.target-tab-nav__add {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-width: 2rem;
+    min-height: 2rem;
+    margin: 0 0.15rem 0 0;
+    padding: 0.35rem;
+    border: none;
+    border-radius: 0.25rem;
+    background: transparent;
+    cursor: pointer;
 }
-.md-tab-add lightning-icon {
+.target-tab-nav__add:hover {
+    background: var(--md-color-surface-hover, var(--slds-g-color-surface-container-2, #f3f6fb));
+}
+.target-tab-nav__add lightning-icon {
     --sds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
 }
 

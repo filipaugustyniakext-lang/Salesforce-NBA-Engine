@@ -15,25 +15,67 @@
                         <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
                     </template>
                     <template lwc:else>
-                        <div class="slds-tabs_default slds-m-bottom_small">
-                            <ul class="slds-tabs_default__nav" role="tablist">
+                        <div class="target-tab-nav slds-m-bottom_small" role="tablist" aria-label="Intent targets">
+                            <template lwc:if={showTabScrollPrev}>
+                                <lightning-button-icon
+                                    icon-name="utility:chevronleft"
+                                    variant="bare"
+                                    size="small"
+                                    alternative-text="Scroll targets left"
+                                    title="Scroll targets left"
+                                    onclick={handleTabNavScrollPrev}
+                                    class="target-tab-nav__scroll-btn">
+                                </lightning-button-icon>
+                            </template>
+                            <div class="target-tab-nav__scroll" onscroll={handleTabNavScroll}>
                                 <template for:each={targetTabs} for:item="tab">
-                                    <li key={tab.id} class={tab.tabClass} title={tab.name} role="presentation">
-                                        <a class="slds-tabs_default__link" href="javascript:void(0);" role="tab"
-                                           tabindex="0" data-id={tab.id} onclick={handleTargetTabClick}
-                                           aria-selected={tab.selected}>{tab.name}
-                                            <span class="slds-badge slds-badge_lightest slds-m-left_xx-small">{tab.count}</span>
-                                        </a>
-                                    </li>
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        class={tab.navClass}
+                                        data-id={tab.id}
+                                        title={tab.name}
+                                        onclick={handleTargetTabClick}
+                                        aria-selected={tab.selected}>
+                                        <span class="target-tab-nav__label">{tab.name}</span>
+                                        <span class="slds-badge slds-badge_lightest target-tab-nav__count">{tab.count}</span>
+                                    </button>
                                 </template>
-                                <li class="slds-tabs_default__item" role="presentation">
-                                    <a class="slds-tabs_default__link md-tab-add" href="javascript:void(0);" role="tab"
-                                       tabindex="0" onclick={handleNewTarget} title="Add Intent Target"
-                                       aria-label="Add Intent Target">
-                                        <lightning-icon icon-name="utility:add" size="xx-small" alternative-text="Add Intent Target"></lightning-icon>
-                                    </a>
-                                </li>
-                            </ul>
+                            </div>
+                            <template lwc:if={showTabScrollNext}>
+                                <lightning-button-icon
+                                    icon-name="utility:chevronright"
+                                    variant="bare"
+                                    size="small"
+                                    alternative-text="Scroll targets right"
+                                    title="Scroll targets right"
+                                    onclick={handleTabNavScrollNext}
+                                    class="target-tab-nav__scroll-btn">
+                                </lightning-button-icon>
+                            </template>
+                            <lightning-button-menu
+                                alternative-text="All intent targets"
+                                icon-name="utility:down"
+                                menu-alignment="right"
+                                variant="border-filled"
+                                onselect={handleTargetMenuSelect}
+                                class="target-tab-nav__menu">
+                                <template for:each={targetMenuItems} for:item="tabItem">
+                                    <lightning-menu-item
+                                        key={tabItem.value}
+                                        value={tabItem.value}
+                                        label={tabItem.label}
+                                        checked={tabItem.checked}>
+                                    </lightning-menu-item>
+                                </template>
+                            </lightning-button-menu>
+                            <button type="button"
+                                class="target-tab-nav__add"
+                                title="Add Intent Target"
+                                aria-label="Add Intent Target"
+                                onclick={handleNewTarget}>
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text="Add Intent Target"></lightning-icon>
+                            </button>
                         </div>
 
                         <div class="cd-toolbar slds-m-bottom_small">

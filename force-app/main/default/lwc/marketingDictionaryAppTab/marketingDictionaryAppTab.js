@@ -33,6 +33,9 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     @track _intentPasteText = '';
     @track _intentPasteTargetId = '';
 
+    @track _showTabScrollPrev = false;
+    @track _showTabScrollNext = false;
+
     _wiredResult;
     _rawChannels = [];
     _hostChannelId = null;
@@ -40,6 +43,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     _pendingDeleteId = null;
     _pendingDeleteName = '';
     _pendingDeleteType = '';
+    _tabNavScrollEl;
 
     @wire(getChannelRecords)
     wiredChannels(result) {
@@ -137,11 +141,59 @@ export default class MarketingDictionaryAppTab extends LightningElement {
                 name: t.Name,
                 count: counts[t.Id] || 0,
                 selected,
-                tabClass: selected
-                    ? 'slds-tabs_default__item slds-is-active'
-                    : 'slds-tabs_default__item'
+                navClass: `target-tab-nav__btn${selected ? ' target-tab-nav__btn_active' : ''}`
             };
         });
+    }
+
+    get targetMenuItems() {
+        return this.targetTabs.map(tab => ({
+            value: tab.id,
+            label: `${tab.name} (${tab.count})`,
+            checked: tab.selected
+        }));
+    }
+
+    get showTabScrollPrev() {
+        return this._showTabScrollPrev;
+    }
+
+    get showTabScrollNext() {
+        return this._showTabScrollNext;
+    }
+
+    renderedCallback() {
+        const scrollEl = this.template.querySelector('.target-tab-nav__scroll');
+        if (scrollEl !== this._tabNavScrollEl) {
+            this._tabNavScrollEl = scrollEl;
+        }
+        if (scrollEl) {
+            this._updateTabNavOverflow();
+        }
+    }
+
+    _updateTabNavOverflow() {
+        const el = this._tabNavScrollEl;
+        if (!el) {
+            this._showTabScrollPrev = false;
+            this._showTabScrollNext = false;
+            return;
+        }
+        const { scrollLeft, scrollWidth, clientWidth } = el;
+        const overflow = scrollWidth > clientWidth + 2;
+        this._showTabScrollPrev = overflow && scrollLeft > 2;
+        this._showTabScrollNext = overflow && scrollLeft + clientWidth < scrollWidth - 2;
+    }
+
+    _scrollSelectedTargetIntoView() {
+        const el = this._tabNavScrollEl;
+        if (!el || !this.selectedTargetId) return;
+        const btn = el.querySelector(`[data-id="${this.selectedTargetId}"]`);
+        if (btn && typeof btn.scrollIntoView === 'function') {
+            btn.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+        }
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        requestAnimationFrame(() => this._updateTabNavOverflow());
     }
 
     _ensureSelectedTarget() {
@@ -261,7 +313,30 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     handleTargetTabClick(event) {
         event.preventDefault();
         const id = event.currentTarget.dataset.id;
-        if (id) this.selectedTargetId = id;
+        if (id) {
+            this.selectedTargetId = id;
+            this._scrollSelectedTargetIntoView();
+        }
+    }
+
+    handleTargetMenuSelect(event) {
+        const id = event.detail.value;
+        if (id) {
+            this.selectedTargetId = id;
+            this._scrollSelectedTargetIntoView();
+        }
+    }
+
+    handleTabNavScroll() {
+        this._updateTabNavOverflow();
+    }
+
+    handleTabNavScrollPrev() {
+        this._tabNavScrollEl?.scrollBy({ left: -160, behavior: 'smooth' });
+    }
+
+    handleTabNavScrollNext() {
+        this._tabNavScrollEl?.scrollBy({ left: 160, behavior: 'smooth' });
     }
 
     handleIntentSearch(event) {
