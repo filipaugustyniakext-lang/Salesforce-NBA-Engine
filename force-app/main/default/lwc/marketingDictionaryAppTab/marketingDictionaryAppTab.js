@@ -192,6 +192,11 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         });
     }
 
+    get targetTabNavClass() {
+        const firstSelected = this.targetTabs[0]?.selected === true;
+        return `target-tab-nav slds-m-bottom_small${firstSelected ? ' target-tab-nav_first-active' : ''}`;
+    }
+
     get targetMenuItems() {
         return this.targetTabs.map(tab => ({
             value: tab.id,

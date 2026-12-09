@@ -20,7 +20,7 @@
                         <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
                     </template>
                     <template lwc:else>
-                        <div class="target-tab-nav slds-m-bottom_small" role="tablist" aria-label="Intent targets">
+                        <div class={targetTabNavClass} role="tablist" aria-label="Intent targets">
                             <span class="target-tab-nav__heading">Targets</span>
                             <template lwc:if={showTabScrollPrev}>
                                 <lightning-button-icon

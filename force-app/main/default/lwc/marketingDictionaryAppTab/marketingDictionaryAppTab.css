@@ -60,21 +60,38 @@
 
 .target-tab-nav {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     min-width: 0;
     width: 100%;
     border-bottom: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
-    gap: 0.15rem;
+    gap: 0;
 }
 .target-tab-nav__heading {
     flex-shrink: 0;
-    margin-right: 0.35rem;
-    padding: 0.55rem 0.25rem 0.55rem 0;
+    align-self: stretch;
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    padding: 0.45rem 0.7rem 0.45rem 0.35rem;
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #706e6b));
+    border-top: 2px solid var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+    border-right: 2px solid var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+/* When the first target tab is active, square the shared corner so the
+   heading's right border meets the active tab's bottom underline. */
+.target-tab-nav_first-active .target-tab-nav__heading {
+    border-bottom-right-radius: 0;
+    margin-bottom: -1px;
+    padding-bottom: calc(0.45rem + 1px);
+}
+.target-tab-nav_first-active .target-tab-nav__item_active:first-child {
+    margin-left: -2px;
 }
 .target-tab-nav__scroll {
     flex: 1 1 auto;
@@ -132,9 +149,24 @@
 .target-tab-nav__menu,
 .target-tab-nav__add {
     flex-shrink: 0;
+    align-self: center;
+}
+.target-tab-nav__scroll-btn {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: 0 0.35rem;
+    border-radius: 4px;
+    background: var(--slds-g-color-neutral-base-95, #f3f3f3);
+    --slds-c-button-radius-border: 4px;
+    --sds-c-button-radius-border: 4px;
+    --slds-c-button-color-background: var(--slds-g-color-neutral-base-95, #f3f3f3);
+    --sds-c-button-color-background: var(--slds-g-color-neutral-base-95, #f3f3f3);
+}
+.target-tab-nav__scroll-btn:hover {
+    background: var(--slds-g-color-neutral-base-90, #e5e5e5);
 }
 .target-tab-nav__menu {
-    margin: 0 0.15rem;
+    margin: 0 0.1rem 0 0.35rem;
 }
 .target-tab-nav__add {
     display: inline-flex;
@@ -142,10 +174,10 @@
     justify-content: center;
     min-width: 2rem;
     min-height: 2rem;
-    margin: 0 0.15rem 0 0;
+    margin: 0;
     padding: 0.35rem;
     border: none;
-    border-radius: 0.25rem;
+    border-radius: 4px;
     background: transparent;
     cursor: pointer;
 }
