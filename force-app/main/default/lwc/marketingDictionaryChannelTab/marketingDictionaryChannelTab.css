@@ -160,8 +160,19 @@
     justify-content: space-between;
     gap: 0.75rem;
     flex-shrink: 0;
-    padding: 0.5rem 0.75rem 0.4rem;
-    border-bottom: 1px solid var(--md-color-border-subtle, var(--slds-g-color-border-base-2, #e8ecf0));
+    padding: 0.5rem 0.75rem 0.25rem;
+}
+
+.ch-detail__settings {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0.5rem 0.75rem 0.75rem;
+    border: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
+    border-radius: 0.25rem;
+    background: var(--md-color-surface, var(--slds-g-color-surface-container-1, #ffffff));
+    overflow: hidden;
 }
 
 .ch-detail__identity {
