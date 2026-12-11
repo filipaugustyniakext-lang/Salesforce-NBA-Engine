@@ -110,9 +110,9 @@ public with sharing class Data360PersonFilterService {
             if (!DMO_PATTERN.matcher(dmo).matches() || !dmo.toLowerCase().endsWith('__dlm')) {
                 throw new FilterException('"' + safeLabel(dmo) + '" is not a valid related DMO API name.');
             }
-            Map<String, Object> join = parseRelatedJoin(relatedJoinJson);
-            String fromAttr = text(join.get('fromAttribute'));
-            String toAttr = text(join.get('toAttribute'));
+            Map<String, Object> relatedJoin = parseRelatedJoin(relatedJoinJson);
+            String fromAttr = text(relatedJoin.get('fromAttribute'));
+            String toAttr = text(relatedJoin.get('toAttribute'));
             if (String.isBlank(fromAttr) || !COLUMN_PATTERN.matcher(fromAttr).matches()) {
                 throw new FilterException('Related join fromAttribute is not a valid column name.');
             }
