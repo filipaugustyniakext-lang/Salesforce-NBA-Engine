@@ -854,6 +854,39 @@ private class MarketingDictionaryManagerControllerTest {
     }
 
     @IsTest
+    static void parseConnectMetadataRowTextReadsRelationshipsFromStringValueOf() {
+        String rowText =
+            '{fields=[{name=ssot__PartyId__c, displayName=Party, type=STRING}], indexes=[],'
+            + ' category=Related, name=ssot__ContactPointConsent__dlm,'
+            + ' displayName=Contact Point Consent, relationships=['
+            + '{fromEntity=ssot__ContactPointConsent__dlm, toEntity=ssot__Individual__dlm,'
+            + ' fromEntityAttribute=ssot__PartyId__c, toEntityAttribute=ssot__Id__c, cardinality=NTOONE},'
+            + '{fromEntity=ssot__ContactPointConsent__dlm, toEntity=GCP_EXTERNAL_CUSTOMER_DMO__dlm,'
+            + ' fromEntityAttribute=ssot__PartyId__c, toEntityAttribute=cstmr_id__c, cardinality=NTOONE}'
+            + '], primaryKeys=[{name=ssot__Id__c}], referenceModelEntityDeveloperName=ContactPointConsent}';
+
+        Map<String, Object> parsed = MarketingDictionaryManagerController.parseConnectMetadataRowText(rowText);
+        System.assertNotEquals(null, parsed);
+        System.assertEquals('ssot__ContactPointConsent__dlm', parsed.get('name'));
+        System.assertEquals('Contact Point Consent', parsed.get('displayName'));
+        List<Object> rels = (List<Object>) parsed.get('relationships');
+        System.assertEquals(2, rels.size());
+        Map<String, Object> first = (Map<String, Object>) rels[0];
+        System.assertEquals('ssot__ContactPointConsent__dlm', first.get('fromEntity'));
+        System.assertEquals('ssot__Individual__dlm', first.get('toEntity'));
+        System.assertEquals('ssot__PartyId__c', first.get('fromEntityAttribute'));
+        System.assertEquals('ssot__Id__c', first.get('toEntityAttribute'));
+        System.assertEquals('NTOONE', first.get('cardinality'));
+
+        List<Map<String, String>> options = MarketingDictionaryManagerController.parseIndividualRelatedDmos(
+            new List<Object>{ new Map<String, Object>{ 'metadata' => new List<Object>{ parsed } } }
+        );
+        System.assertEquals(1, options.size(), options);
+        System.assertEquals('ssot__ContactPointConsent__dlm', options[0].get('value'));
+        System.assertEquals('Contact Point Consent (ssot__ContactPointConsent__dlm)', options[0].get('label'));
+    }
+
+    @IsTest
     static void parseIndividualRelatedDmosPrefersNToOnePointingToIndividual() {
         Map<String, Object> payload = new Map<String, Object>{
             'metadata' => new List<Object>{

@@ -687,6 +687,19 @@ public with sharing class MarketingDictionaryManagerController {
     private static final String INDIVIDUAL_DMO_API_NAME = 'ssot__Individual__dlm';
 
     /**
+     * Connect getAllMetadata cannot be JSON.serialized in this org (returns null /
+     * "Type unsupported in JSON"). Entity rows are still readable via String.valueOf.
+     */
+    private static final Pattern CONNECT_DMO_ENTITY_ROW_PATTERN = Pattern.compile(
+        'name=([A-Za-z][A-Za-z0-9_]*__dlm), displayName=([^,]*), relationships='
+    );
+    private static final Pattern CONNECT_RELATIONSHIP_PATTERN = Pattern.compile(
+        'fromEntity=([A-Za-z][A-Za-z0-9_]*), toEntity=([A-Za-z][A-Za-z0-9_]*),'
+            + ' fromEntityAttribute=([A-Za-z][A-Za-z0-9_]*), toEntityAttribute=([A-Za-z][A-Za-z0-9_]*),'
+            + ' cardinality=([A-Za-z0-9_]+)'
+    );
+
+    /**
      * Data360 DMOs related to Individual (ssot__Individual__dlm), discovered from CdpQuery.getAllMetadata.
      * Prefers NTOONE relationships where toEntity is ssot__Individual__dlm.
      */
@@ -700,28 +713,37 @@ public with sharing class MarketingDictionaryManagerController {
         List<String> errors = new List<String>();
         for (String spaceName : spaces) {
             Boolean fetchedSpace = false;
+            // Individual's own relationship list already includes Contact Point Consent,
+            // Communication Subscription Consent, and custom consent DMOs.
             try {
-                Object allDmos = connectApiAsUntyped(
-                    queryDataCloudMetadata('DataModelObject', null, null, spaceName)
+                Map<String, Object> individualPayload = connectMetadataOutputAsMap(
+                    queryDataCloudMetadata('DataModelObject', null, INDIVIDUAL_DMO_API_NAME, spaceName)
                 );
-                if (allDmos != null) {
-                    payloads.add(allDmos);
+                if (individualPayload != null) {
+                    payloads.add(individualPayload);
                     fetchedSpace = true;
                 }
             } catch (Exception e) {
                 errors.add(e.getMessage());
             }
-            try {
-                Object individualMeta = connectApiAsUntyped(
-                    queryDataCloudMetadata('DataModelObject', null, INDIVIDUAL_DMO_API_NAME, spaceName)
-                );
-                if (individualMeta != null) {
-                    payloads.add(individualMeta);
-                    fetchedSpace = true;
-                }
-            } catch (Exception e) {
-                if (!fetchedSpace) {
-                    errors.add(e.getMessage());
+            // Related / Profile / Engagement catalogs enrich display names and catch
+            // relationships that only appear on the related entity side.
+            for (String category : DMO_CATEGORIES) {
+                try {
+                    Map<String, Object> catalogPayload = connectMetadataOutputAsMap(
+                        queryDataCloudMetadata('DataModelObject', category, null, spaceName)
+                    );
+                    if (catalogPayload != null) {
+                        payloads.add(catalogPayload);
+                        fetchedSpace = true;
+                    }
+                    if (category == null && catalogPayload != null) {
+                        break;
+                    }
+                } catch (Exception e) {
+                    if (!fetchedSpace) {
+                        errors.add(e.getMessage());
+                    }
                 }
             }
         }
@@ -730,6 +752,68 @@ public with sharing class MarketingDictionaryManagerController {
             throw auraError('Related Data360 DMOs could not be loaded from Data Cloud. ' + errors[0]);
         }
         return options;
+    }
+
+    /**
+     * Convert a ConnectApi.CdpQueryMetadataOutput into the untyped { metadata: [...] }
+     * shape parseIndividualRelatedDmos expects.
+     * Do not JSON.serialize Connect metadata here — in this org that returns null or
+     * throws from connectApiAsUntyped, and AuraHandledException cannot be raised outside
+     * Aura/VF. String.valueOf rows carry name, displayName, and relationships.
+     */
+    @TestVisible
+    private static Map<String, Object> connectMetadataOutputAsMap(ConnectApi.CdpQueryMetadataOutput output) {
+        if (output == null || output.metadata == null || output.metadata.isEmpty()) {
+            return null;
+        }
+        List<Object> rows = new List<Object>();
+        for (Object rowObj : output.metadata) {
+            Map<String, Object> row = parseConnectMetadataRowText(String.valueOf(rowObj));
+            if (row != null) {
+                rows.add(row);
+            }
+        }
+        if (rows.isEmpty()) {
+            return null;
+        }
+        return new Map<String, Object>{ 'metadata' => rows };
+    }
+
+    @TestVisible
+    private static Map<String, Object> parseConnectMetadataRowText(String rowText) {
+        if (String.isBlank(rowText)) {
+            return null;
+        }
+        Matcher entityMatcher = CONNECT_DMO_ENTITY_ROW_PATTERN.matcher(rowText);
+        if (!entityMatcher.find()) {
+            return null;
+        }
+        String api = entityMatcher.group(1);
+        String display = entityMatcher.group(2);
+        if (String.isBlank(api)) {
+            return null;
+        }
+        if (String.isBlank(display)) {
+            display = api;
+        } else {
+            display = display.trim();
+        }
+        List<Object> relationships = new List<Object>();
+        Matcher relMatcher = CONNECT_RELATIONSHIP_PATTERN.matcher(rowText);
+        while (relMatcher.find()) {
+            relationships.add(new Map<String, Object>{
+                'fromEntity' => relMatcher.group(1),
+                'toEntity' => relMatcher.group(2),
+                'fromEntityAttribute' => relMatcher.group(3),
+                'toEntityAttribute' => relMatcher.group(4),
+                'cardinality' => relMatcher.group(5)
+            });
+        }
+        return new Map<String, Object>{
+            'name' => api,
+            'displayName' => display,
+            'relationships' => relationships
+        };
     }
 
     @TestVisible
