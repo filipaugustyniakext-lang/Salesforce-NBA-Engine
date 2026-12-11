@@ -6,7 +6,7 @@ import { calls } from './stubs/tabStub/tabStub';
 const mockLoaded = [];
 
 jest.mock('c/marketingDictionaryState', () => ({
-    MAIN_TAB_VALUES: ['person', 'product', 'offer', 'campaign', 'scoring', 'channel', 'app', 'blackout', 'locale'],
+    MAIN_TAB_VALUES: ['person', 'product', 'offer', 'campaign', 'scoring', 'channel', 'app', 'contentTags', 'blackout', 'locale'],
     persistMainTab: jest.fn(tab => tab),
     resolveMainTab: jest.fn(() => 'person')
 }));
@@ -21,6 +21,7 @@ jest.mock('c/marketingDictionaryCampaignTab', () => mockStub('campaign'));
 jest.mock('c/marketingDictionaryScoringTab', () => mockStub('scoring'));
 jest.mock('c/marketingDictionaryChannelTab', () => mockStub('channel'));
 jest.mock('c/marketingDictionaryAppTab', () => mockStub('app'));
+jest.mock('c/marketingDictionaryContentTaggingTab', () => mockStub('contentTags'));
 jest.mock('c/marketingDictionaryBlackoutTab', () => mockStub('blackout'));
 jest.mock('c/marketingDictionaryLocaleTab', () => mockStub('locale'));
 

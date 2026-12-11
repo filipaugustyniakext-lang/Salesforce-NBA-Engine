@@ -12,6 +12,7 @@ export const MAIN_TAB_VALUES = [
     'scoring',
     'channel',
     'app',
+    'contentTags',
     'blackout',
     'locale'
 ];

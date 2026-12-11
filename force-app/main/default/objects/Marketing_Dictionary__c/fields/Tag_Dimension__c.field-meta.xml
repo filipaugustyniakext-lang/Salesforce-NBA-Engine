@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tag_Dimension__c</fullName>
+    <description>Content tagging dimension this tag belongs to.</description>
+    <label>Tag Dimension</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Formality Tone</fullName>
+                <default>false</default>
+                <label>Formality Tone</label>
+            </value>
+            <value>
+                <fullName>CTA Intensity</fullName>
+                <default>false</default>
+                <label>CTA Intensity</label>
+            </value>
+            <value>
+                <fullName>Value Proposition</fullName>
+                <default>false</default>
+                <label>Value Proposition</label>
+            </value>
+            <value>
+                <fullName>Context</fullName>
+                <default>false</default>
+                <label>Context</label>
+            </value>
+            <value>
+                <fullName>Styling</fullName>
+                <default>false</default>
+                <label>Styling</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

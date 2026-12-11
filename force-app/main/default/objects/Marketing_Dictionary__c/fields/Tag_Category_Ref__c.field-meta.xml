@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tag_Category_Ref__c</fullName>
+    <description>Reference from a Content Tag to its Tag Category record (record type Tag_Category).</description>
+    <label>Tag Category (Ref)</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Marketing_Dictionary__c</referenceTo>
+    <relationshipLabel>Tagged Content Tags</relationshipLabel>
+    <relationshipName>Tagged_Content_Tags</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>
