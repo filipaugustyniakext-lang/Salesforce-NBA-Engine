@@ -232,7 +232,8 @@
     gap: 0.5rem;
 }
 .tab-toolbar__search {
-    flex: 0 0 160px;
+    flex: 0 0 14rem;
+    min-width: 14rem;
 }
 .tab-toolbar__filter {
     flex: 0 0 200px;
