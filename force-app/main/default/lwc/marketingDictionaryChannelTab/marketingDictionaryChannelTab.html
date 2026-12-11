@@ -44,13 +44,16 @@
                         </button>
                     </template>
                 </div>
-                <button type="button"
-                    class="ch-sidebar__add"
-                    title="Add Channel Definition +"
-                    aria-label="Add Channel Definition +"
-                    onclick={handleNewChannel}>
-                    <span class="ch-sidebar__add-label">Add Channel Definition +</span>
-                </button>
+                <div class="ch-sidebar__add">
+                    <lightning-button
+                        label="New Channel Definition"
+                        stretch="true"
+                        icon-name="utility:add"
+                        variant="neutral"
+                        title="New Channel Definition"
+                        onclick={handleNewChannel}>
+                    </lightning-button>
+                </div>
             </div>
 
             <!-- Detail panel -->

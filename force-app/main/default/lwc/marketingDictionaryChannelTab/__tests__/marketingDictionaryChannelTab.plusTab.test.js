@@ -64,9 +64,14 @@ describe('c-marketing-dictionary-channel-tab plus tab', () => {
             .find(b => b.label === 'New Channel');
         expect(topNew).toBeUndefined();
 
-        const plus = element.shadowRoot.querySelector('.ch-sidebar__add');
+        const addWrap = element.shadowRoot.querySelector('.ch-sidebar__add');
+        expect(addWrap).not.toBeNull();
+        const plus = addWrap.querySelector('lightning-button');
         expect(plus).not.toBeNull();
-        expect(plus.textContent).toContain('Add Channel Definition +');
+        expect(plus.label).toBe('New Channel Definition');
+        expect(plus.iconName).toBe('utility:add');
+        expect(plus.variant).toBe('neutral');
+        expect(plus.stretch).toBe(true);
         expect(element.shadowRoot.querySelector('.ch-sidebar__list')).not.toBeNull();
         plus.click();
         await flush();
