@@ -66,6 +66,24 @@ export default class MarketingDictionaryApp extends LightningElement {
         this._applyChannelAvailability();
     }
 
+    handleNavigateToPerson(event) {
+        const subTab = event?.detail?.subTab || 'audienceType';
+        this._loadTab('person').then(() => {
+            this.activeTab = persistMainTab('person');
+            // Wait a tick so the person tab host exists if it was just loaded.
+            // eslint-disable-next-line @lwc/lwc/no-async-operation
+            requestAnimationFrame(() => {
+                const personTab = this.template.querySelector('[data-tab="person"]');
+                if (personTab && typeof personTab.openSubTab === 'function') {
+                    personTab.openSubTab(subTab);
+                }
+                if (personTab && typeof personTab.refreshCounts === 'function') {
+                    personTab.refreshCounts();
+                }
+            });
+        });
+    }
+
     renderedCallback() {
         this._applyChannelAvailability();
     }

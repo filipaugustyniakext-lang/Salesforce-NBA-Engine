@@ -73,7 +73,8 @@
                     <div class="slds-p-around_medium md-app-root">
                         <template lwc:if={tabCtors.channel}>
                             <lwc:component lwc:is={tabCtors.channel} data-tab="channel"
-                                onchannelactivechange={handleChannelActiveChange}></lwc:component>
+                                onchannelactivechange={handleChannelActiveChange}
+                                onnavigatetoperson={handleNavigateToPerson}></lwc:component>
                         </template>
                         <template lwc:else>
                             <div class="md-tab-loading">

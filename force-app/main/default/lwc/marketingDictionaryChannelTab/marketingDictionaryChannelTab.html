@@ -148,41 +148,48 @@
                     <div class="ch-detail__body">
                             <template lwc:if={isChannelTabCooldown}>
                                 <div class="tab-content slds-p-around_small">
-                                    <div class="slds-grid slds-grid_vertical-align-center slds-m-bottom_x-small">
-                                        <div class="slds-col"></div>
-                                        <div class="slds-col slds-no-flex">
-                                            <lightning-button label="Add Rule" icon-name="utility:add" variant="brand-outline"
-                                                size="x-small" data-channelid={activeChannel.Id} onclick={handleNewCooldown}
-                                                disabled={activeChannel.cooldownAddDisabled}>
-                                            </lightning-button>
-                                        </div>
-                                    </div>
-                                    <template lwc:if={activeChannel.Channel_Cooldowns__r}>
+                                    <template lwc:if={hasAudienceTypes}>
                                         <ul class="slds-has-dividers_top-space">
-                                            <template for:each={activeChannel.Channel_Cooldowns__r} for:item="cool">
-                                                <li key={cool.Id} class="slds-item slds-grid slds-grid_vertical-align-center slds-p-vertical_xx-small">
+                                            <template for:each={activeChannel.cooldownRows} for:item="row">
+                                                <li key={row.key} class="slds-item slds-grid slds-grid_vertical-align-center slds-p-vertical_xx-small">
                                                     <div class="slds-col">
-                                                        <span class="slds-badge slds-badge_lightest slds-m-right_x-small">{cool.audienceName}</span>
-                                                        <span class="slds-text-body_small slds-text-color_weak">{cool.Cooldown_Days__c} days</span>
+                                                        <span class="slds-badge slds-badge_lightest slds-m-right_x-small">{row.audienceName}</span>
+                                                        <span class={row.summaryBadgeClass}>{row.summaryBadgeLabel}</span>
                                                     </div>
                                                     <div class="slds-col slds-no-flex">
                                                         <lightning-button-icon icon-name="utility:edit" variant="border-filled" size="x-small"
-                                                            alternative-text="Edit" title="Edit rule"
-                                                            data-coolid={cool.Id} data-channelid={activeChannel.Id}
+                                                            alternative-text="Edit cooldown" title="Edit cooldown"
+                                                            data-channelid={row.channelId}
+                                                            data-audienceid={row.audienceTypeId}
+                                                            data-coolid={row.cooldownId}
                                                             onclick={handleEditCooldown} class="slds-m-right_xx-small">
                                                         </lightning-button-icon>
-                                                        <lightning-button-icon icon-name="utility:delete" variant="border-filled" size="x-small"
-                                                            alternative-text="Delete" title="Delete rule"
-                                                            data-coolid={cool.Id} data-audience={cool.audienceName}
-                                                            onclick={handleDeleteCooldown}>
-                                                        </lightning-button-icon>
+                                                        <template lwc:if={row.isDefined}>
+                                                            <lightning-button-icon icon-name="utility:delete" variant="border-filled" size="x-small"
+                                                                alternative-text="Clear cooldown" title="Clear cooldown definition"
+                                                                data-coolid={row.cooldownId} data-audience={row.audienceName}
+                                                                onclick={handleDeleteCooldown}>
+                                                            </lightning-button-icon>
+                                                        </template>
                                                     </div>
                                                 </li>
                                             </template>
                                         </ul>
                                     </template>
                                     <template lwc:else>
-                                        <p class="slds-text-body_small slds-text-color_weak">No cooldown rules yet.</p>
+                                        <lightning-empty-state
+                                            illustration-name="success:new"
+                                            title="Audience Types are not configured">
+                                            <p slot="description">
+                                                Define Audience Types in the Person dictionary before configuring cooldown rules per audience.
+                                            </p>
+                                            <lightning-button
+                                                slot="footer"
+                                                label="Go to Person → Audience Types"
+                                                variant="brand"
+                                                onclick={handleGoToAudienceTypes}>
+                                            </lightning-button>
+                                        </lightning-empty-state>
                                     </template>
                                 </div>
                             </template>
@@ -381,14 +388,12 @@
                     <h2 id="cooldown-modal-heading" class="slds-modal__title">{cooldownModalTitle}</h2>
                 </header>
                 <div class="slds-modal__content slds-p-around_medium">
-                    <lightning-combobox label="Audience Type"
-                        value={editCooldown.Audience_Type_Dict__c}
-                        options={cooldownModalAudienceOptions}
-                        placeholder="Select an Audience Type..."
-                        required
-                        data-field="Audience_Type_Dict__c"
-                        onchange={handleCooldownFieldChange}>
-                    </lightning-combobox>
+                    <div class="slds-form-element">
+                        <label class="slds-form-element__label" for="cooldown-audience-locked">Audience Type</label>
+                        <div id="cooldown-audience-locked" class="slds-form-element__control">
+                            <p class="slds-text-body_regular">{cooldownModalAudienceName}</p>
+                        </div>
+                    </div>
                     <div class="slds-m-top_small">
                         <lightning-input type="number" label="Cooldown Days" value={editCooldown.Cooldown_Days__c}
                             min="0" step="1" required
@@ -469,14 +474,14 @@
                     <lightning-icon icon-name="utility:warning" variant="inverse" size="small"
                         class="slds-m-right_x-small" alternative-text="Warning">
                     </lightning-icon>
-                    <h2 class="slds-modal__title">Delete {pendingDeleteName}?</h2>
+                    <h2 class="slds-modal__title">{deleteModalTitle}</h2>
                 </header>
                 <div class="slds-modal__content slds-p-around_medium">
                     <p>{deleteModalMessage}</p>
                 </div>
                 <footer class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={handleCancelDelete}></lightning-button>
-                    <lightning-button variant="destructive" label="Delete"
+                    <lightning-button variant="destructive" label={deleteConfirmLabel}
                         onclick={handleConfirmDelete} class="slds-m-left_x-small">
                     </lightning-button>
                 </footer>

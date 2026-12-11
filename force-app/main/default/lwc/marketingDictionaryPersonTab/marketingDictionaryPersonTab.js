@@ -53,6 +53,14 @@ export default class MarketingDictionaryPersonTab extends LightningElement {
     }
     handleSubTabClick(e) { this.activeSubTab = e.currentTarget.dataset.tab; }
 
+    /** Open a Person sub-tab from outside (e.g. Channels empty-state CTA). */
+    @api
+    openSubTab(subTab) {
+        if (subTab === 'customerType' || subTab === 'audienceType') {
+            this.activeSubTab = subTab;
+        }
+    }
+
     _wiredResult;
     _allRecords = [];
     isLoading = true;

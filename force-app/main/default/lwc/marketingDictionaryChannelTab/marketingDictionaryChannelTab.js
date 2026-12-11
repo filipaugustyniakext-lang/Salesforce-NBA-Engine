@@ -107,22 +107,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         if (data) this._audienceTypeRecords = data.filter(r => r.Dictionary_Sub_Type__c === 'Audience Type');
     }
 
-    get audienceTypeOptions() {
-        return this._audienceTypeRecords.map(r => ({ label: r.Name, value: r.Id }));
-    }
-
-    get cooldownModalAudienceOptions() {
-        const channelId = this.editCooldown?.Channel__c;
-        if (!channelId) {
-            return [];
-        }
-        const used = this._getUsedAudienceIdsForChannel(channelId, this.editCooldown.Id || null);
-        const current = this.editCooldown.Audience_Type_Dict__c;
-        return this._audienceTypeRecords
-            .filter(r => !used.has(r.Id) || r.Id === current)
-            .map(r => ({ label: r.Name, value: r.Id }));
-    }
-
     @wire(getChannelRecords)
     wiredChannels(result) {
         this._wiredResult = result;
@@ -170,16 +154,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                 intentTargetName: intent.Intent_Target__r?.Name || '—'
             }));
             const isActive = ch.Id === this._activeChannelId;
-            const cooldowns = (ch.Channel_Cooldowns__r || []).map(cd => ({
-                ...cd,
-                audienceName: cd.Audience_Type_Dict__r ? cd.Audience_Type_Dict__r.Name : '(Unassigned)'
-            }));
-            const usedAudienceIds = new Set(
-                cooldowns.map(cd => cd.Audience_Type_Dict__c).filter(Boolean)
-            );
-            const availableAudienceCount = this._audienceTypeRecords.filter(
-                r => !usedAudienceIds.has(r.Id)
-            ).length;
+            const cooldownRows = this._buildCooldownRows(ch);
             const weekDays = this._buildWeekDays(ch.Blackout_Day_Rules__r || [], ch.Id);
             const activeTab = this._resolveVisibleSubTab(ch, state.activeTab);
             const tabMenuItems = this._buildTabMenuItems(ch, activeTab, displayName);
@@ -192,7 +167,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                 tabMenuItems,
                 settingsTabs,
                 Is_Active__c: ch.Is_Active__c !== false,
-                Channel_Cooldowns__r: cooldowns.length ? cooldowns : null,
+                cooldownRows,
                 weekDays,
                 isBanner: isBannerChannel(ch),
                 templatesTabLabel: `${displayName} Templates`,
@@ -206,9 +181,32 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                 filteredIntents: filteredIntents.length ? filteredIntents : null,
                 intentCountLabel: this._intentCountLabel(filteredIntents.length, intents.length, state.intentSearch),
                 intentSortIconValue: this._intentSortIcon(state, 'Name'),
-                intentSortIconTarget: this._intentSortIcon(state, 'Intent_Target__r.Name'),
-                cooldownAddDisabled:
-                    !this._audienceTypeRecords.length || availableAudienceCount === 0
+                intentSortIconTarget: this._intentSortIcon(state, 'Intent_Target__r.Name')
+            };
+        });
+    }
+
+    _buildCooldownRows(ch) {
+        const byAudience = new Map();
+        (ch.Channel_Cooldowns__r || []).forEach(cd => {
+            if (cd.Audience_Type_Dict__c) {
+                byAudience.set(cd.Audience_Type_Dict__c, cd);
+            }
+        });
+        return this._audienceTypeRecords.map(at => {
+            const cd = byAudience.get(at.Id);
+            const isDefined = !!cd;
+            return {
+                key: at.Id,
+                audienceTypeId: at.Id,
+                audienceName: at.Name,
+                channelId: ch.Id,
+                cooldownId: cd?.Id || null,
+                isDefined,
+                summaryBadgeLabel: isDefined ? `${cd.Cooldown_Days__c} days` : 'Not Defined',
+                summaryBadgeClass: isDefined
+                    ? 'slds-badge slds-theme_success'
+                    : 'slds-badge slds-badge_lightest'
             };
         });
     }
@@ -380,13 +378,32 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             : 'Select a channel from the list.';
     }
     get channelModalTitle() { return this.editChannel.Id ? 'Edit Channel' : 'New Channel'; }
-    get cooldownModalTitle() { return this.editCooldown.Id ? 'Edit Cooldown Rule' : 'New Cooldown Rule'; }
+    get cooldownModalTitle() { return this.editCooldown.Id ? 'Edit Cooldown Rule' : 'Define Cooldown Rule'; }
+    get cooldownModalAudienceName() {
+        const id = this.editCooldown?.Audience_Type_Dict__c;
+        const match = this._audienceTypeRecords.find(r => r.Id === id);
+        return match?.Name || '—';
+    }
+    get hasAudienceTypes() {
+        return this._audienceTypeRecords.length > 0;
+    }
     get dayRuleModalTitle() { return `Restrictions for ${this.editDayRule.Day_Of_Week__c || '—'}`; }
     get showDayRuleHourRange() { return !this.editDayRule.Is_Fully_Blocked__c; }
     get pendingDeleteName() { return this._pendingDeleteName; }
+    get deleteModalTitle() {
+        if (this._pendingDeleteType === 'cooldown') {
+            return `Clear cooldown for ${this._pendingDeleteName}?`;
+        }
+        return `Delete ${this._pendingDeleteName}?`;
+    }
+    get deleteConfirmLabel() {
+        return this._pendingDeleteType === 'cooldown' ? 'Clear Definition' : 'Delete';
+    }
     get deleteModalMessage() {
         if (this._pendingDeleteType === 'channel') return `Permanently delete the channel "${this._pendingDeleteName}" and all its rules, templates, attached template files, and placeholders?`;
-        if (this._pendingDeleteType === 'cooldown') return `Delete the cooldown rule for "${this._pendingDeleteName}"?`;
+        if (this._pendingDeleteType === 'cooldown') {
+            return `Clear the cooldown definition for "${this._pendingDeleteName}"? The Audience Type row will stay as Not Defined.`;
+        }
         if (this._pendingDeleteType === 'dayRule') return `Remove the weekly restriction ${this._pendingDeleteName}?`;
         if (this._pendingDeleteType === 'intentTarget') return `Delete intent target "${this._pendingDeleteName}"? Intents mapped to it will lose their target link.`;
         if (this._pendingDeleteType === 'intent') return `Delete intent "${this._pendingDeleteName}"?`;
@@ -542,30 +559,35 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
 
     // ── Cooldown handlers ────────────────────────────────────────────────
 
-    handleNewCooldown(event) {
+    handleEditCooldown(event) {
         const channelId = event.currentTarget.dataset.channelid;
-        const used = this._getUsedAudienceIdsForChannel(channelId);
-        const available = this._audienceTypeRecords.filter(r => !used.has(r.Id));
-        if (!available.length) {
-            this._showToast(
-                'All audience types covered',
-                'Each audience type already has a cooldown rule for this channel.',
-                'info'
-            );
-            return;
-        }
-        this.editCooldown = { ...EMPTY_COOLDOWN(), Channel__c: channelId };
+        const audienceTypeId = event.currentTarget.dataset.audienceid;
+        const cooldownId = event.currentTarget.dataset.coolid || null;
+        const ch = this._rawChannels.find(c => c.Id === channelId);
+        const found = cooldownId
+            ? ch?.Channel_Cooldowns__r?.find(cd => cd.Id === cooldownId)
+            : null;
+        this.editCooldown = found
+            ? {
+                Id: found.Id,
+                Channel__c: channelId,
+                Audience_Type_Dict__c: found.Audience_Type_Dict__c,
+                Cooldown_Days__c: found.Cooldown_Days__c
+            }
+            : {
+                ...EMPTY_COOLDOWN(),
+                Channel__c: channelId,
+                Audience_Type_Dict__c: audienceTypeId
+            };
         this.isCooldownModalOpen = true;
     }
 
-    handleEditCooldown(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        const ch = this._rawChannels.find(c => c.Id === channelId);
-        const found = ch?.Channel_Cooldowns__r?.find(cd => cd.Id === event.currentTarget.dataset.coolid);
-        this.editCooldown = found
-            ? { Id: found.Id, Channel__c: channelId, Audience_Type_Dict__c: found.Audience_Type_Dict__c, Cooldown_Days__c: found.Cooldown_Days__c }
-            : { ...EMPTY_COOLDOWN(), Channel__c: channelId };
-        this.isCooldownModalOpen = true;
+    handleGoToAudienceTypes() {
+        this.dispatchEvent(new CustomEvent('navigatetoperson', {
+            detail: { subTab: 'audienceType' },
+            bubbles: true,
+            composed: true
+        }));
     }
 
     handleCooldownFieldChange(event) {
