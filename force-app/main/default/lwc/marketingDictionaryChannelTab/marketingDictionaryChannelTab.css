@@ -154,19 +154,54 @@
     flex-direction: column;
 }
 
-/* Single tab bar row: ~90% tabs + ~10% channel actions (content is full width below) */
+.ch-detail__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    padding: 0.5rem 0.75rem 0.4rem;
+    border-bottom: 1px solid var(--md-color-border-subtle, var(--slds-g-color-border-base-2, #e8ecf0));
+}
+
+.ch-detail__identity {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.ch-detail__name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--md-color-text, var(--slds-g-color-on-surface-1, #181818));
+    white-space: nowrap;
+}
+
+.ch-detail__header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    flex: 0 0 auto;
+}
+
+/* Full-width channel settings tabs */
 .ch-detail__tab-bar {
     display: flex;
     align-items: center;
     flex-shrink: 0;
+    width: 100%;
     border-bottom: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
     min-height: 2.5rem;
     background: transparent;
 }
 
 .ch-detail__tab-nav {
-    flex: 0 0 90%;
-    max-width: 90%;
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
     display: flex;
     align-items: center;
     min-width: 0;
@@ -223,47 +258,27 @@
 }
 
 .ch-tab-nav__menu {
-    margin: 0 0.25rem;
-}
-
-.ch-detail__tab-actions {
-    flex: 0 0 10%;
-    max-width: 10%;
-    min-width: 7.25rem;
-    display: flex;
+    /* lightning-button-menu's trigger uses --slds-g-sizing-9 internally;
+       remap it on this host so the icon button shrinks without piercing shadow DOM. */
+    --slds-g-sizing-9: var(--slds-g-sizing-6, 1.5rem);
+    --slds-c-button-sizing-height: var(--slds-g-sizing-6, 1.5rem);
+    --sds-c-button-sizing-height: var(--slds-g-sizing-6, 1.5rem);
+    display: inline-flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: 0.35rem;
-    padding: 0.35rem 0.5rem;
-    border-left: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #e0e5ee));
-    background: var(--md-color-surface-elevated, var(--slds-g-color-surface-container-2, var(--md-color-neutral-bg, var(--slds-g-color-neutral-base-95, #f3f3f3))));
-    align-self: stretch;
-    flex-shrink: 0;
+    justify-content: center;
+    align-self: center;
+    margin: 0 0.35rem;
+    line-height: 1;
+    width: var(--slds-g-sizing-6, 1.5rem);
+    height: var(--slds-g-sizing-6, 1.5rem);
+    min-width: var(--slds-g-sizing-6, 1.5rem);
+    min-height: var(--slds-g-sizing-6, 1.5rem);
 }
 
 .ch-detail__body {
     flex: 1 1 auto;
     min-width: 0;
     width: 100%;
-}
-
-.ch-detail__active-toggle {
-    --slds-c-toggle-sizing-width: 1.85rem;
-    --slds-c-toggle-sizing-height: 1.05rem;
-    margin-right: 0.15rem;
-    transform: scale(0.78);
-    transform-origin: center center;
-}
-
-/* Hide Active/Inactive captions; title on the control carries state for tooltips. */
-.ch-detail__tab-actions .ch-detail__active-toggle .slds-form-element__help,
-.ch-detail__tab-actions .ch-detail__active-toggle .slds-checkbox_on,
-.ch-detail__tab-actions .ch-detail__active-toggle .slds-checkbox_off {
-    display: none !important;
-    height: 0;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
 }
 
 .tab-content {
@@ -431,8 +446,3 @@
     min-width: 0;
 }
 
-.ch-detail__value-id {
-    display: flex;
-    align-items: center;
-    margin: 0 0 0.25rem 0.25rem;
-}

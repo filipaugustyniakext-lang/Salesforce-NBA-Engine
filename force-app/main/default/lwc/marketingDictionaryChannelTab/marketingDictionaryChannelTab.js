@@ -76,6 +76,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     @track dependencyReport = null;
     @track editChannel = EMPTY_CHANNEL();
     _channelOriginalName = '';
+    _channelOriginalActive = true;
     @track editCooldown = EMPTY_COOLDOWN();
     @track editDayRule = EMPTY_DAY_RULE();
     @track intentTargetRows = [newITRow(1)];
@@ -120,10 +121,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         return this._audienceTypeRecords
             .filter(r => !used.has(r.Id) || r.Id === current)
             .map(r => ({ label: r.Name, value: r.Id }));
-    }
-
-    get activeChannelToggleTitle() {
-        return this.activeChannel?.Is_Active__c ? 'Channel active' : 'Channel inactive';
     }
 
     @wire(getChannelRecords)
@@ -479,6 +476,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     handleNewChannel() {
         this.editChannel = EMPTY_CHANNEL();
         this._channelOriginalName = '';
+        this._channelOriginalActive = true;
         this.isChannelModalOpen = true;
     }
 
@@ -486,41 +484,17 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         const found = this._rawChannels.find(c => c.Id === event.currentTarget.dataset.id);
         this.editChannel = found ? { ...found } : EMPTY_CHANNEL();
         this._channelOriginalName = this.editChannel.Name || '';
+        this._channelOriginalActive = this.editChannel.Is_Active__c !== false;
         this.isChannelModalOpen = true;
     }
 
     handleChannelFieldChange(event) {
         const field = event.currentTarget.dataset.field;
         if (!field) return;
-        const isCheckbox = event.target?.type === 'checkbox';
-        const value = isCheckbox ? event.detail.checked : event.detail.value;
+        const inputType = event.target?.type;
+        const isCheckedField = inputType === 'checkbox' || inputType === 'toggle';
+        const value = isCheckedField ? event.detail.checked : event.detail.value;
         this.editChannel = { ...this.editChannel, [field]: value };
-    }
-
-    async handleChannelActiveToggle(event) {
-        const channelId = event.target.dataset.id;
-        const isActive = event.target.checked;
-        const previous = this._rawChannels;
-        this._rawChannels = this._rawChannels.map(ch =>
-            ch.Id === channelId ? { ...ch, Is_Active__c: isActive } : ch
-        );
-        try {
-            await toggleChannelActive({ channelId, isActive });
-            this.dispatchEvent(new CustomEvent('channelactivechange', {
-                detail: { channelId, isActive },
-                bubbles: true,
-                composed: true
-            }));
-            this._showToast(
-                'Channel updated',
-                `${event.target.dataset.name} is now ${isActive ? 'active' : 'inactive'}.`,
-                'success'
-            );
-            await refreshApex(this._wiredResult);
-        } catch (e) {
-            this._rawChannels = previous;
-            this._showToast('Error', e.body?.message || e.message, 'error');
-        }
     }
 
     async handleSaveChannel() {
@@ -538,7 +512,18 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                 this.isSaving = false;
                 return;
             }
-            await saveChannelRecord({ record: this.editChannel });
+            const nextActive = this.editChannel.Is_Active__c !== false;
+            const activeChanged = nextActive !== this._channelOriginalActive;
+            const savedId = await saveChannelRecord({ record: this.editChannel });
+            const channelId = this.editChannel.Id || savedId;
+            if (channelId && activeChanged) {
+                await toggleChannelActive({ channelId, isActive: nextActive });
+                this.dispatchEvent(new CustomEvent('channelactivechange', {
+                    detail: { channelId, isActive: nextActive },
+                    bubbles: true,
+                    composed: true
+                }));
+            }
             this._showToast('Success', 'Channel saved', 'success');
             this.isChannelModalOpen = false;
             await refreshApex(this._wiredResult);
