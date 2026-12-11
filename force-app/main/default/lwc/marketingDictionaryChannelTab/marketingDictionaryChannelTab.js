@@ -8,6 +8,12 @@ import toggleChannelActive from '@salesforce/apex/MarketingDictionaryManagerCont
 import deleteDictionaryRecord from '@salesforce/apex/MarketingDictionaryManagerController.deleteDictionaryRecord';
 import saveCooldownRecord from '@salesforce/apex/MarketingDictionaryManagerController.saveCooldownRecord';
 import deleteCooldownRecord from '@salesforce/apex/MarketingDictionaryManagerController.deleteCooldownRecord';
+import getIndividualRelatedDmos from '@salesforce/apex/MarketingDictionaryManagerController.getIndividualRelatedDmos';
+import saveChannelConsent from '@salesforce/apex/MarketingDictionaryManagerController.saveChannelConsent';
+import deleteChannelConsent from '@salesforce/apex/MarketingDictionaryManagerController.deleteChannelConsent';
+import previewConsentSql from '@salesforce/apex/PersonFilterCountController.previewConsentSql';
+import countConsentDefinition from '@salesforce/apex/PersonFilterCountController.countConsentDefinition';
+import { INDIVIDUAL_DMO_API_NAME } from 'c/marketingDictionaryDmoFilterModel';
 import saveBlackoutDayRule from '@salesforce/apex/MarketingDictionaryManagerController.saveBlackoutDayRule';
 import deleteBlackoutDayRule from '@salesforce/apex/MarketingDictionaryManagerController.deleteBlackoutDayRule';
 import { confirmDictionaryRenameIfNeeded } from 'c/marketingDictionaryRenamePrompt';
@@ -50,6 +56,17 @@ const EMPTY_CHANNEL = () => ({
 });
 
 const EMPTY_COOLDOWN = () => ({ Audience_Type_Dict__c: '', Cooldown_Days__c: null, Channel__c: null });
+const EMPTY_CONSENT = () => ({
+    Id: null,
+    Channel__c: null,
+    Audience_Type_Dict__c: '',
+    Individual_Filter_JSON__c: '',
+    Related_DMO__c: '',
+    Related_Join_JSON__c: '',
+    Related_Filter_JSON__c: '',
+    Cached_Count__c: null
+});
+const CONSENT_PREVIEW_DELAY_MS = 400;
 const EMPTY_DAY_RULE = (day, channelId) => ({
     Day_Of_Week__c: day || '',
     Channel__c: channelId || null,
@@ -69,6 +86,7 @@ const defaultChState = () => ({
 export default class MarketingDictionaryChannelTab extends LightningElement {
     @track isChannelModalOpen = false;
     @track isCooldownModalOpen = false;
+    @track isConsentModalOpen = false;
     @track isDayRuleModalOpen = false;
     @track isIntentTargetModalOpen = false;
     @track isIntentModalOpen = false;
@@ -78,6 +96,20 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     _channelOriginalName = '';
     _channelOriginalActive = true;
     @track editCooldown = EMPTY_COOLDOWN();
+    @track editConsent = EMPTY_CONSENT();
+    @track _relatedDmoCatalog = [];
+    @track isLoadingRelatedDmos = false;
+    @track relatedDmoError = '';
+    @track consentSqlPreview = '';
+    @track consentSqlError = '';
+    @track isCountingConsent = false;
+    @track consentCountResult = null;
+    @track consentCountError = '';
+    _relatedDmosLoaded = false;
+    _individualFilterError = '';
+    _relatedFilterError = '';
+    _consentPreviewTimer;
+    _consentPreviewToken = 0;
     @track editDayRule = EMPTY_DAY_RULE();
     @track intentTargetRows = [newITRow(1)];
     @track intentRows = [newIntentRow()];
@@ -155,6 +187,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             }));
             const isActive = ch.Id === this._activeChannelId;
             const cooldownRows = this._buildCooldownRows(ch);
+            const consentRows = this._buildConsentRows(ch);
             const weekDays = this._buildWeekDays(ch.Blackout_Day_Rules__r || [], ch.Id);
             const activeTab = this._resolveVisibleSubTab(ch, state.activeTab);
             const tabMenuItems = this._buildTabMenuItems(ch, activeTab, displayName);
@@ -168,6 +201,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                 settingsTabs,
                 Is_Active__c: ch.Is_Active__c !== false,
                 cooldownRows,
+                consentRows,
                 weekDays,
                 isBanner: isBannerChannel(ch),
                 templatesTabLabel: `${displayName} Templates`,
@@ -211,6 +245,52 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         });
     }
 
+    _buildConsentRows(ch) {
+        const byAudience = new Map();
+        (ch.Channel_Consents__r || []).forEach(cc => {
+            if (cc.Audience_Type_Dict__c) {
+                byAudience.set(cc.Audience_Type_Dict__c, cc);
+            }
+        });
+        return this._audienceTypeRecords.map(at => {
+            const cc = byAudience.get(at.Id);
+            const isDefined = !!cc;
+            const formattedCount = cc && cc.Cached_Count__c !== null && cc.Cached_Count__c !== undefined
+                ? new Intl.NumberFormat().format(cc.Cached_Count__c)
+                : null;
+            const summaryBadgeLabel = isDefined
+                ? (formattedCount !== null ? `Definition Valid · ${formattedCount}` : 'Definition Valid')
+                : 'Not Defined';
+            return {
+                key: at.Id,
+                audienceTypeId: at.Id,
+                audienceName: at.Name,
+                channelId: ch.Id,
+                consentId: cc?.Id || null,
+                relatedDmo: cc?.Related_DMO__c || null,
+                isDefined,
+                summaryBadgeLabel,
+                summaryBadgeClass: isDefined
+                    ? 'slds-badge slds-theme_success'
+                    : 'slds-badge slds-badge_lightest'
+            };
+        });
+    }
+
+    _getUsedConsentAudienceIdsForChannel(channelId, excludeConsentId = null) {
+        const ch = this._rawChannels.find(c => c.Id === channelId);
+        const used = new Set();
+        (ch?.Channel_Consents__r || []).forEach(cc => {
+            if (excludeConsentId && cc.Id === excludeConsentId) {
+                return;
+            }
+            if (cc.Audience_Type_Dict__c) {
+                used.add(cc.Audience_Type_Dict__c);
+            }
+        });
+        return used;
+    }
+
     _getUsedAudienceIdsForChannel(channelId, excludeCooldownId = null) {
         const ch = this._rawChannels.find(c => c.Id === channelId);
         const used = new Set();
@@ -238,6 +318,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         const label = displayName || getChannelDisplayName(ch);
         const tabs = [
             { value: 'cooldown', label: 'Cooldown Rules', iconName: 'utility:waits' },
+            { value: 'consents', label: 'Consents', iconName: 'utility:record_consent' },
             { value: 'weekly', label: 'Weekly Restrictions', iconName: 'utility:restriction_policy' }
         ];
         if (this._channelUsesTemplates(ch)) {
@@ -322,11 +403,18 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     get isChannelTabCooldown() {
         return this.activeChannel?.activeTab === 'cooldown';
     }
+    get isChannelTabConsents() {
+        return this.activeChannel?.activeTab === 'consents';
+    }
     get isChannelTabWeekly() {
         return this.activeChannel?.activeTab === 'weekly';
     }
     get isChannelTabTemplates() {
         return this.activeChannel?.activeTab === 'templates';
+    }
+
+    disconnectedCallback() {
+        clearTimeout(this._consentPreviewTimer);
     }
     get showTabScrollPrev() {
         return this._showTabScrollPrev;
@@ -384,6 +472,44 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         const match = this._audienceTypeRecords.find(r => r.Id === id);
         return match?.Name || '—';
     }
+    get individualDmoApiName() { return INDIVIDUAL_DMO_API_NAME; }
+    get consentModalTitle() { return this.editConsent.Id ? 'Edit Consent Definition' : 'Define Consent Definition'; }
+    get consentModalAudienceName() {
+        const id = this.editConsent?.Audience_Type_Dict__c;
+        const match = this._audienceTypeRecords.find(r => r.Id === id);
+        return match?.Name || '—';
+    }
+    get hasSelectedRelatedDmo() { return !!this.editConsent.Related_DMO__c; }
+    get relatedDmoOptions() {
+        const opts = this._relatedDmoCatalog.map(item => ({ label: item.label, value: item.value }));
+        const current = this.editConsent?.Related_DMO__c;
+        if (current && !opts.some(o => o.value === current)) {
+            opts.unshift({ label: current, value: current });
+        }
+        return [{ label: '— None —', value: '' }, ...opts];
+    }
+    get hasRelatedDmoError() { return !!this.relatedDmoError; }
+    get consentValidationMessage() {
+        return this._individualFilterError || this._relatedFilterError || this.consentSqlError || '';
+    }
+    get hasConsentValidationError() { return !!this.consentValidationMessage; }
+    get hasConsentSqlPreview() { return !!this.consentSqlPreview; }
+    get hasConsentFilters() {
+        return !!(this.editConsent.Individual_Filter_JSON__c || this.editConsent.Related_Filter_JSON__c);
+    }
+    get canTestConsent() {
+        return this.hasConsentFilters && !this.hasConsentValidationError && !this.isCountingConsent && !this.isSaving;
+    }
+    get testConsentDisabled() { return !this.canTestConsent; }
+    get hasConsentCountResult() { return this.consentCountResult !== null; }
+    get consentCountText() {
+        if (this.consentCountResult === null) return '';
+        return `${new Intl.NumberFormat().format(this.consentCountResult)} unified individuals match`;
+    }
+    get hasConsentCountError() { return !!this.consentCountError; }
+    get saveConsentDisabled() {
+        return this.isSaving || this.isCountingConsent || this.hasConsentValidationError;
+    }
     get hasAudienceTypes() {
         return this._audienceTypeRecords.length > 0;
     }
@@ -394,15 +520,23 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         if (this._pendingDeleteType === 'cooldown') {
             return `Clear cooldown for ${this._pendingDeleteName}?`;
         }
+        if (this._pendingDeleteType === 'consent') {
+            return `Clear consent for ${this._pendingDeleteName}?`;
+        }
         return `Delete ${this._pendingDeleteName}?`;
     }
     get deleteConfirmLabel() {
-        return this._pendingDeleteType === 'cooldown' ? 'Clear Definition' : 'Delete';
+        return this._pendingDeleteType === 'cooldown' || this._pendingDeleteType === 'consent'
+            ? 'Clear Definition'
+            : 'Delete';
     }
     get deleteModalMessage() {
         if (this._pendingDeleteType === 'channel') return `Permanently delete the channel "${this._pendingDeleteName}" and all its rules, templates, attached template files, and placeholders?`;
         if (this._pendingDeleteType === 'cooldown') {
             return `Clear the cooldown definition for "${this._pendingDeleteName}"? The Audience Type row will stay as Not Defined.`;
+        }
+        if (this._pendingDeleteType === 'consent') {
+            return `Clear the consent definition for "${this._pendingDeleteName}"? The Audience Type row will stay as Not Defined.`;
         }
         if (this._pendingDeleteType === 'dayRule') return `Remove the weekly restriction ${this._pendingDeleteName}?`;
         if (this._pendingDeleteType === 'intentTarget') return `Delete intent target "${this._pendingDeleteName}"? Intents mapped to it will lose their target link.`;
@@ -626,6 +760,228 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
 
     handleCloseCooldownModal() { this.isCooldownModalOpen = false; }
 
+    // ── Consent handlers ─────────────────────────────────────────────────
+
+    handleEditConsent(event) {
+        const channelId = event.currentTarget.dataset.channelid;
+        const audienceTypeId = event.currentTarget.dataset.audienceid;
+        const consentId = event.currentTarget.dataset.consentid || null;
+        const ch = this._rawChannels.find(c => c.Id === channelId);
+        const found = consentId
+            ? ch?.Channel_Consents__r?.find(cc => cc.Id === consentId)
+            : null;
+        this.editConsent = found
+            ? {
+                Id: found.Id,
+                Channel__c: channelId,
+                Audience_Type_Dict__c: found.Audience_Type_Dict__c,
+                Individual_Filter_JSON__c: found.Individual_Filter_JSON__c || '',
+                Related_DMO__c: found.Related_DMO__c || '',
+                Related_Join_JSON__c: found.Related_Join_JSON__c || '',
+                Related_Filter_JSON__c: found.Related_Filter_JSON__c || '',
+                Cached_Count__c: found.Cached_Count__c ?? null
+            }
+            : {
+                ...EMPTY_CONSENT(),
+                Channel__c: channelId,
+                Audience_Type_Dict__c: audienceTypeId
+            };
+        this._individualFilterError = '';
+        this._relatedFilterError = '';
+        this.consentSqlPreview = '';
+        this.consentSqlError = '';
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        this.isConsentModalOpen = true;
+        if (!this._relatedDmosLoaded) {
+            this._loadRelatedDmos();
+        }
+        this._scheduleConsentPreview();
+    }
+
+    async _loadRelatedDmos() {
+        this.isLoadingRelatedDmos = true;
+        this.relatedDmoError = '';
+        try {
+            const rows = await getIndividualRelatedDmos();
+            this._relatedDmoCatalog = rows || [];
+            this._relatedDmosLoaded = true;
+        } catch (e) {
+            this._relatedDmoCatalog = [];
+            this.relatedDmoError = e.body?.message || e.message || 'Could not load related DMOs for Individual.';
+        } finally {
+            this.isLoadingRelatedDmos = false;
+        }
+    }
+
+    handleConsentIndividualFilterChange(event) {
+        const nextJson = event.detail?.value || '';
+        this.editConsent = { ...this.editConsent, Individual_Filter_JSON__c: nextJson };
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        this._scheduleConsentPreview();
+    }
+
+    handleConsentIndividualFilterValidity(event) {
+        this._individualFilterError = event.detail?.error || '';
+        if (!this._individualFilterError) {
+            this._scheduleConsentPreview();
+        } else {
+            clearTimeout(this._consentPreviewTimer);
+            this.consentSqlPreview = '';
+        }
+    }
+
+    handleConsentRelatedDmoChange(event) {
+        const nextDmo = event.detail?.value || '';
+        if (nextDmo === this.editConsent.Related_DMO__c) return;
+        const match = this._relatedDmoCatalog.find(item => item.value === nextDmo);
+        const joinJson = match
+            ? JSON.stringify({
+                fromEntity: match.fromEntity,
+                toEntity: match.toEntity,
+                fromAttribute: match.fromAttribute,
+                toAttribute: match.toAttribute,
+                cardinality: match.cardinality
+            })
+            : '';
+        this.editConsent = {
+            ...this.editConsent,
+            Related_DMO__c: nextDmo,
+            Related_Join_JSON__c: joinJson,
+            Related_Filter_JSON__c: ''
+        };
+        this._relatedFilterError = '';
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        this._scheduleConsentPreview();
+    }
+
+    handleConsentRelatedFilterChange(event) {
+        const nextJson = event.detail?.value || '';
+        this.editConsent = { ...this.editConsent, Related_Filter_JSON__c: nextJson };
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        this._scheduleConsentPreview();
+    }
+
+    handleConsentRelatedFilterValidity(event) {
+        this._relatedFilterError = event.detail?.error || '';
+        if (!this._relatedFilterError) {
+            this._scheduleConsentPreview();
+        } else {
+            clearTimeout(this._consentPreviewTimer);
+            this.consentSqlPreview = '';
+        }
+    }
+
+    _consentQueryParams() {
+        return {
+            individualFilterJson: this.editConsent.Individual_Filter_JSON__c || null,
+            relatedDmo: this.editConsent.Related_DMO__c || null,
+            relatedJoinJson: this.editConsent.Related_Join_JSON__c || null,
+            relatedFilterJson: this.editConsent.Related_Filter_JSON__c || null
+        };
+    }
+
+    _scheduleConsentPreview() {
+        clearTimeout(this._consentPreviewTimer);
+        this.consentSqlPreview = '';
+        this.consentSqlError = '';
+        if (!this.hasConsentFilters || this._individualFilterError || this._relatedFilterError) {
+            return;
+        }
+        const token = ++this._consentPreviewToken;
+        const params = this._consentQueryParams();
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this._consentPreviewTimer = setTimeout(() => {
+            previewConsentSql(params)
+                .then(sql => {
+                    if (token !== this._consentPreviewToken) return;
+                    this.consentSqlPreview = sql;
+                    this.consentSqlError = '';
+                })
+                .catch(e => {
+                    if (token !== this._consentPreviewToken) return;
+                    this.consentSqlPreview = '';
+                    this.consentSqlError = e.body?.message || e.message || 'The consent definition is not valid.';
+                });
+        }, CONSENT_PREVIEW_DELAY_MS);
+    }
+
+    async handleTestConsentCount() {
+        if (!this.canTestConsent) return;
+        this.isCountingConsent = true;
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        try {
+            const count = await countConsentDefinition(this._consentQueryParams());
+            this.consentCountResult = count;
+        } catch (e) {
+            this.consentCountError = e.body?.message || e.message || 'The consent count failed.';
+        } finally {
+            this.isCountingConsent = false;
+        }
+    }
+
+    async handleSaveConsent() {
+        if (!this.editConsent.Audience_Type_Dict__c) {
+            this._showToast('Validation', 'Audience Type is required', 'error');
+            return;
+        }
+        if (!this.hasConsentFilters) {
+            this._showToast('Validation', 'Add at least one filter condition on Individual or a related DMO.', 'error');
+            return;
+        }
+        if (this.hasConsentValidationError) {
+            this._showToast('Validation', this.consentValidationMessage, 'error');
+            return;
+        }
+        const used = this._getUsedConsentAudienceIdsForChannel(
+            this.editConsent.Channel__c,
+            this.editConsent.Id || null
+        );
+        if (used.has(this.editConsent.Audience_Type_Dict__c)) {
+            this._showToast('Validation', 'This channel already has a consent definition for that audience type.', 'error');
+            return;
+        }
+        this.isSaving = true;
+        try {
+            const count = await countConsentDefinition(this._consentQueryParams());
+            const payload = {
+                ...(this.editConsent.Id ? { Id: this.editConsent.Id } : {}),
+                Channel__c: this.editConsent.Channel__c,
+                Audience_Type_Dict__c: this.editConsent.Audience_Type_Dict__c,
+                Individual_Filter_JSON__c: this.editConsent.Individual_Filter_JSON__c || null,
+                Related_DMO__c: this.editConsent.Related_DMO__c || null,
+                Related_Join_JSON__c: this.editConsent.Related_Join_JSON__c || null,
+                Related_Filter_JSON__c: this.editConsent.Related_Filter_JSON__c || null,
+                Cached_Count__c: count
+            };
+            await saveChannelConsent({ consentJson: JSON.stringify(payload) });
+            this._showToast('Success', 'Consent definition saved', 'success');
+            this.isConsentModalOpen = false;
+            clearTimeout(this._consentPreviewTimer);
+            await refreshApex(this._wiredResult);
+        } catch (e) {
+            this._showToast('Error', e.body?.message || e.message || 'Failed to save consent definition', 'error');
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    handleDeleteConsent(event) {
+        this._pendingDeleteId = event.currentTarget.dataset.consentid;
+        this._pendingDeleteName = event.currentTarget.dataset.audience || 'this definition';
+        this._pendingDeleteType = 'consent';
+        this.isDeleteModalOpen = true;
+    }
+
+    handleCloseConsentModal() {
+        clearTimeout(this._consentPreviewTimer);
+        this.isConsentModalOpen = false;
+    }
+
     // ── Weekly Restriction handlers ──────────────────────────────────────
 
     handleNewDayRule(event) {
@@ -725,6 +1081,9 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             } else if (type === 'cooldown') {
                 await deleteCooldownRecord({ cooldownId: id });
                 this._showToast('Success', 'Cooldown rule deleted', 'success');
+            } else if (type === 'consent') {
+                await deleteChannelConsent({ consentId: id });
+                this._showToast('Success', 'Consent definition cleared', 'success');
             } else if (type === 'dayRule') {
                 await deleteBlackoutDayRule({ recordId: id });
                 this._showToast('Success', 'Weekly restriction removed', 'success');

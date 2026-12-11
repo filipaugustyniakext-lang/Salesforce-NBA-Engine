@@ -1,4 +1,14 @@
-import { filterTypeOf, modelFromJson, modelToJson, newCondition, newGroup, countConditions, OPERATORS_BY_TYPE } from 'c/marketingDictionaryDmoFilterModel';
+import {
+    DMO_API_NAME,
+    INDIVIDUAL_DMO_API_NAME,
+    filterTypeOf,
+    modelFromJson,
+    modelToJson,
+    newCondition,
+    newGroup,
+    countConditions,
+    OPERATORS_BY_TYPE
+} from 'c/marketingDictionaryDmoFilterModel';
 
 describe('marketingDictionaryDmoFilterModel', () => {
     it('maps Data360 column types to filter types', () => {
@@ -28,7 +38,7 @@ describe('marketingDictionaryDmoFilterModel', () => {
     it('round-trips conditions, lists and groups', () => {
         const json = JSON.stringify({
             version: 1,
-            dmo: 'UnifiedIndividual__dlm',
+            dmo: 'ssot__Individual__dlm',
             logic: 'OR',
             conditions: [
                 { field: 'Profile_Type__c', type: 'text', operator: 'in', values: ['B2C', 'B2B'] },
@@ -43,6 +53,14 @@ describe('marketingDictionaryDmoFilterModel', () => {
         expect(model.items[2].kind).toBe('group');
         expect(countConditions(model)).toBe(3);
         expect(JSON.parse(modelToJson(model))).toEqual(JSON.parse(json));
+    });
+
+    it('exports INDIVIDUAL_DMO_API_NAME and allows overriding dmoApiName in modelToJson', () => {
+        expect(INDIVIDUAL_DMO_API_NAME).toBe('ssot__Individual__dlm');
+        expect(DMO_API_NAME).toBe(INDIVIDUAL_DMO_API_NAME);
+        const condition = newCondition({ field: 'ssot__ConsentStatus__c', operator: 'eq', value: 'OPT_IN' });
+        const customJson = JSON.parse(modelToJson({ logic: 'AND', items: [condition] }, 'ssot__ContactPointConsent__dlm'));
+        expect(customJson.dmo).toBe('ssot__ContactPointConsent__dlm');
     });
 
     it('serialises list values from comma or line separated text and drops values of operators that take none', () => {

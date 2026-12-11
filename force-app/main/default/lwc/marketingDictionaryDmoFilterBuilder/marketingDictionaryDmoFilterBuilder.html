@@ -6,9 +6,11 @@
                 <lightning-spinner alternative-text="Loading columns" size="x-small"></lightning-spinner>
             </template>
         </div>
-        <p class="slds-text-body_small slds-text-color_weak">
-            Unified individuals (one row per person, duplicates from GCP_CUSTOMER, Contacts and Person Accounts are merged) that match this filter belong to this value. Without a filter no count is shown.
-        </p>
+        <template lwc:if={helperDescription}>
+            <p class="slds-text-body_small slds-text-color_weak">
+                {helperDescription}
+            </p>
+        </template>
 
         <template lwc:if={hasColumnError}>
             <div class="slds-text-color_error slds-text-body_small slds-m-top_x-small" role="alert">{columnError}</div>
@@ -79,24 +81,26 @@
         <template lwc:if={hasValidationError}>
             <div class="slds-text-color_error slds-text-body_small slds-m-top_x-small" role="alert">{validationError}</div>
         </template>
-        <template lwc:if={hasSql}>
-            <pre class="dmo-filter__sql">{sqlPreview}</pre>
-        </template>
+        <template lwc:if={showPreviewSection}>
+            <template lwc:if={hasSql}>
+                <pre class="dmo-filter__sql">{sqlPreview}</pre>
+            </template>
 
-        <template lwc:if={hasItems}>
-            <div class="dmo-filter__test">
-                <lightning-button label="Test count" icon-name="utility:data_mapping" disabled={testDisabled}
-                    onclick={handleTest}></lightning-button>
-                <template lwc:if={isCounting}>
-                    <lightning-spinner alternative-text="Counting" size="x-small"></lightning-spinner>
-                </template>
-                <template lwc:if={hasCountResult}>
-                    <span class="slds-text-body_regular slds-m-left_small">{countText}</span>
-                </template>
-                <template lwc:if={hasCountError}>
-                    <span class="slds-text-color_error slds-m-left_small">{countError}</span>
-                </template>
-            </div>
+            <template lwc:if={hasItems}>
+                <div class="dmo-filter__test">
+                    <lightning-button label="Test count" icon-name="utility:data_mapping" disabled={testDisabled}
+                        onclick={handleTest}></lightning-button>
+                    <template lwc:if={isCounting}>
+                        <lightning-spinner alternative-text="Counting" size="x-small"></lightning-spinner>
+                    </template>
+                    <template lwc:if={hasCountResult}>
+                        <span class="slds-text-body_regular slds-m-left_small">{countText}</span>
+                    </template>
+                    <template lwc:if={hasCountError}>
+                        <span class="slds-text-color_error slds-m-left_small">{countError}</span>
+                    </template>
+                </div>
+            </template>
         </template>
     </div>
 </template>

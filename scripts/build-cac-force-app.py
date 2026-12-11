@@ -29,6 +29,7 @@ CAC_OBJECTS = {
     "Channel_Banner_Intent_Target__c",
     "Channel_Banner_Placement__c",
     "Channel_Banner_Type__c",
+    "Channel_Consent__c",
     "Channel_Cooldown__c",
     "Channel_Template__c",
     "FamilyOfNeeds_CustomerType__c",

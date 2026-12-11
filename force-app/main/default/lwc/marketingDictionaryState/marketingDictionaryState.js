@@ -19,6 +19,7 @@ export const MAIN_TAB_VALUES = [
 
 export const CHANNEL_SUB_TAB_VALUES = [
     'cooldown',
+    'consents',
     'weekly',
     'templates'
 ];
