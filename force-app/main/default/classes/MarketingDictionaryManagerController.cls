@@ -272,6 +272,10 @@ public with sharing class MarketingDictionaryManagerController {
             SELECT Id, Name, Channel_Icon__c, Is_Active__c, Main_Channel__c, Use_Templates__c,
                    Communication_Inbound__c, Communication_Outbound__c,
                 (SELECT Id, Audience_Type_Dict__c, Audience_Type_Dict__r.Name, Cooldown_Days__c FROM Channel_Cooldowns__r ORDER BY Audience_Type_Dict__r.Name ASC),
+                (SELECT Id, Audience_Type_Dict__c, Audience_Type_Dict__r.Name,
+                        Individual_Filter_JSON__c, Related_DMO__c, Related_Join_JSON__c,
+                        Related_Filter_JSON__c, Cached_Count__c, Count_Refreshed_On__c
+                 FROM Channel_Consents__r ORDER BY Audience_Type_Dict__r.Name ASC),
                 (SELECT Id, Day_Of_Week__c, Is_Fully_Blocked__c, Blocked_From_Hour__c, Blocked_To_Hour__c
                  FROM Blackout_Day_Rules__r ORDER BY Day_Of_Week__c ASC),
                 (SELECT Id, Name, Description__c, Image_URL__c FROM Channel_Banner_Types__r ORDER BY Name ASC),
@@ -538,6 +542,73 @@ public with sharing class MarketingDictionaryManagerController {
         }
     }
 
+    /**
+     * Upserts a Channel_Consent__c child record from a JSON string.
+     * Enforces uniqueness per (Channel__c, Audience_Type_Dict__c).
+     * @param consentJson JSON-serialized Channel_Consent__c
+     * @return Saved record Id
+     */
+    @AuraEnabled
+    public static Id saveChannelConsent(String consentJson) {
+        try {
+            Channel_Consent__c consent = (Channel_Consent__c) JSON.deserialize(
+                consentJson,
+                Channel_Consent__c.class
+            );
+            if (consent.Channel__c == null) {
+                throw auraError('Channel is required.');
+            }
+            if (consent.Audience_Type_Dict__c == null) {
+                throw auraError('Audience Type is required.');
+            }
+            List<Channel_Consent__c> duplicates = [
+                SELECT Id
+                FROM Channel_Consent__c
+                WHERE Channel__c = :consent.Channel__c
+                AND Audience_Type_Dict__c = :consent.Audience_Type_Dict__c
+                AND Id != :consent.Id
+                WITH SECURITY_ENFORCED
+                LIMIT 1
+            ];
+            if (!duplicates.isEmpty()) {
+                throw auraError(
+                    'This channel already has a consent definition for the selected audience type.'
+                );
+            }
+            if (consent.Cached_Count__c != null && consent.Count_Refreshed_On__c == null) {
+                consent.Count_Refreshed_On__c = System.now();
+            }
+            upsert consent;
+            return consent.Id;
+        } catch (AuraHandledException ahe) {
+            throw ahe;
+        } catch (Exception e) {
+            throw auraError(e.getMessage());
+        }
+    }
+
+    /**
+     * Deletes a Channel_Consent__c record.
+     * @param consentId Id of the consent record to delete
+     */
+    @AuraEnabled
+    public static void deleteChannelConsent(Id consentId) {
+        try {
+            Channel_Consent__c rec = [
+                SELECT Id
+                FROM Channel_Consent__c
+                WHERE Id = :consentId
+                WITH SECURITY_ENFORCED
+                LIMIT 1
+            ];
+            delete rec;
+        } catch (AuraHandledException ahe) {
+            throw ahe;
+        } catch (Exception e) {
+            throw auraError(e.getMessage());
+        }
+    }
+
     // ─── Campaign RT ─────────────────────────────────────────────────────────
 
     /**
@@ -611,6 +682,154 @@ public with sharing class MarketingDictionaryManagerController {
         List<Map<String, String>> options = byApi.values();
         options.sort(new DmoOptionLabelSort());
         return options;
+    }
+
+    private static final String INDIVIDUAL_DMO_API_NAME = 'ssot__Individual__dlm';
+
+    /**
+     * Data360 DMOs related to Individual (ssot__Individual__dlm), discovered from CdpQuery.getAllMetadata.
+     * Prefers NTOONE relationships where toEntity is ssot__Individual__dlm.
+     */
+    @AuraEnabled
+    public static List<Map<String, String>> getIndividualRelatedDmos() {
+        List<String> spaces = dataSpaceApiNames();
+        if (spaces.isEmpty()) {
+            spaces.add(null);
+        }
+        List<Object> payloads = new List<Object>();
+        List<String> errors = new List<String>();
+        for (String spaceName : spaces) {
+            Boolean fetchedSpace = false;
+            try {
+                Object allDmos = connectApiAsUntyped(
+                    queryDataCloudMetadata('DataModelObject', null, null, spaceName)
+                );
+                if (allDmos != null) {
+                    payloads.add(allDmos);
+                    fetchedSpace = true;
+                }
+            } catch (Exception e) {
+                errors.add(e.getMessage());
+            }
+            try {
+                Object individualMeta = connectApiAsUntyped(
+                    queryDataCloudMetadata('DataModelObject', null, INDIVIDUAL_DMO_API_NAME, spaceName)
+                );
+                if (individualMeta != null) {
+                    payloads.add(individualMeta);
+                    fetchedSpace = true;
+                }
+            } catch (Exception e) {
+                if (!fetchedSpace) {
+                    errors.add(e.getMessage());
+                }
+            }
+        }
+        List<Map<String, String>> options = parseIndividualRelatedDmos(payloads);
+        if (options.isEmpty() && payloads.isEmpty() && !errors.isEmpty()) {
+            throw auraError('Related Data360 DMOs could not be loaded from Data Cloud. ' + errors[0]);
+        }
+        return options;
+    }
+
+    @TestVisible
+    private static List<Map<String, String>> parseIndividualRelatedDmos(List<Object> payloads) {
+        Map<String, String> displayNames = new Map<String, String>();
+        Map<String, Map<String, String>> bestByRelated = new Map<String, Map<String, String>>();
+        Map<String, Integer> rankByRelated = new Map<String, Integer>();
+
+        if (payloads != null) {
+            for (Object raw : payloads) {
+                if (!(raw instanceof Map<String, Object>)) {
+                    continue;
+                }
+                Object rows = ((Map<String, Object>) raw).get('metadata');
+                if (!(rows instanceof List<Object>)) {
+                    continue;
+                }
+                for (Object row : (List<Object>) rows) {
+                    if (!(row instanceof Map<String, Object>)) {
+                        continue;
+                    }
+                    Map<String, Object> entity = (Map<String, Object>) row;
+                    String api = firstString(entity, new List<String>{ 'name', 'apiName' });
+                    String display = firstString(entity, new List<String>{ 'displayName', 'label' });
+                    if (String.isNotBlank(api) && String.isNotBlank(display)) {
+                        displayNames.put(api.toLowerCase(), display);
+                    }
+                    Object rawRels = entity.get('relationships');
+                    if (rawRels == null) {
+                        rawRels = entity.get('entityRelationships');
+                    }
+                    if (!(rawRels instanceof List<Object>)) {
+                        continue;
+                    }
+                    for (Object relObj : (List<Object>) rawRels) {
+                        if (!(relObj instanceof Map<String, Object>)) {
+                            continue;
+                        }
+                        Map<String, Object> rel = (Map<String, Object>) relObj;
+                        String fromEntity = firstString(rel, new List<String>{ 'fromEntity', 'fromEntityName' });
+                        String toEntity = firstString(rel, new List<String>{ 'toEntity', 'toEntityName' });
+                        String fromAttr = firstString(rel, new List<String>{ 'fromEntityAttribute', 'fromAttribute' });
+                        String toAttr = firstString(rel, new List<String>{ 'toEntityAttribute', 'toAttribute' });
+                        String cardinality = firstString(rel, new List<String>{ 'cardinality' });
+                        if (String.isBlank(fromEntity) || String.isBlank(toEntity)
+                            || String.isBlank(fromAttr) || String.isBlank(toAttr)) {
+                            continue;
+                        }
+                        Boolean fromIsIndividual = fromEntity.equalsIgnoreCase(INDIVIDUAL_DMO_API_NAME);
+                        Boolean toIsIndividual = toEntity.equalsIgnoreCase(INDIVIDUAL_DMO_API_NAME);
+                        if ((fromIsIndividual && toIsIndividual) || (!fromIsIndividual && !toIsIndividual)) {
+                            continue;
+                        }
+                        String relatedApi = toIsIndividual ? fromEntity : toEntity;
+                        String key = relatedApi.toLowerCase();
+                        Integer rank = individualRelationshipRank(toIsIndividual, cardinality);
+                        if (!rankByRelated.containsKey(key) || rank > rankByRelated.get(key)) {
+                            rankByRelated.put(key, rank);
+                            bestByRelated.put(key, new Map<String, String>{
+                                'label' => relatedApi,
+                                'value' => relatedApi,
+                                'fromEntity' => fromEntity,
+                                'toEntity' => toEntity,
+                                'fromAttribute' => fromAttr,
+                                'toAttribute' => toAttr,
+                                'cardinality' => cardinality == null ? '' : cardinality
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        for (String key : bestByRelated.keySet()) {
+            Map<String, String> opt = bestByRelated.get(key);
+            String api = opt.get('value');
+            String display = displayNames.get(key);
+            if (String.isNotBlank(display) && !display.equalsIgnoreCase(api)) {
+                opt.put('label', display + ' (' + api + ')');
+            }
+        }
+
+        List<Map<String, String>> options = bestByRelated.values();
+        options.sort(new DmoOptionLabelSort());
+        return options;
+    }
+
+    private static Integer individualRelationshipRank(Boolean toIsIndividual, String cardinality) {
+        String normCard = cardinality == null ? '' : cardinality.replace('_', '').toUpperCase();
+        Boolean isNToOne = normCard == 'NTOONE' || normCard == 'MANYTOONE';
+        if (toIsIndividual && isNToOne) {
+            return 3;
+        }
+        if (toIsIndividual) {
+            return 2;
+        }
+        if (isNToOne || normCard == 'ONETOONE') {
+            return 1;
+        }
+        return 0;
     }
 
     private static final List<String> DMO_CATEGORIES = new List<String>{

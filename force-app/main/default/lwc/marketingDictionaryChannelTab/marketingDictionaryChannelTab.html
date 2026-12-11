@@ -6,55 +6,88 @@
                 <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{channelCount}</span>
             </h2>
         </div>
-        <div class="slds-col slds-no-flex">
-            <lightning-button label="New Channel" icon-name="utility:add" variant="brand" onclick={handleNewChannel}></lightning-button>
-        </div>
     </div>
 
     <template lwc:if={isLoading}>
         <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
     </template>
 
-    <template lwc:elseif={hasChannels}>
+    <template lwc:else>
         <div class="ch-layout">
 
             <!-- Vertical channel list -->
             <div class="ch-sidebar">
-                <template for:each={channels} for:item="ch">
-                    <button key={ch.Id}
-                        class={ch.sidebarClass}
-                        data-id={ch.Id}
-                        title={ch.statusLabel}
-                        onclick={handleSelectChannel}>
-                        <template lwc:if={ch.Channel_Icon__c}>
-                            <lightning-icon icon-name={ch.Channel_Icon__c} size="x-small"
-                                alternative-text={ch.Name} class="slds-m-right_x-small">
-                            </lightning-icon>
-                        </template>
-                        <div class="ch-sidebar__name-row">
-                            <span class="ch-sidebar__name">{ch.displayName}</span>
-                            <span class="ch-sidebar__comm-badges">
-                                <template for:each={ch.commBadges} for:item="badge">
-                                    <span key={badge.key} class="slds-badge ch-sidebar__comm-badge">{badge.label}</span>
-                                </template>
-                            </span>
-                        </div>
-                        <template lwc:if={ch.mainChannelBadge}>
-                            <span class="slds-badge slds-badge_lightest ch-sidebar__main-badge">{ch.mainChannelBadge}</span>
-                        </template>
-                        <span class={ch.statusClass}>{ch.statusLabel}</span>
-                    </button>
-                </template>
+                <div class="ch-sidebar__list">
+                    <template for:each={channels} for:item="ch">
+                        <button key={ch.Id}
+                            class={ch.sidebarClass}
+                            data-id={ch.Id}
+                            title={ch.statusLabel}
+                            onclick={handleSelectChannel}>
+                            <template lwc:if={ch.Channel_Icon__c}>
+                                <lightning-icon icon-name={ch.Channel_Icon__c} size="x-small"
+                                    alternative-text={ch.Name} class="slds-m-right_x-small">
+                                </lightning-icon>
+                            </template>
+                            <div class="ch-sidebar__name-row">
+                                <span class="ch-sidebar__name">{ch.displayName}</span>
+                                <span class="ch-sidebar__comm-badges">
+                                    <template for:each={ch.commBadges} for:item="badge">
+                                        <span key={badge.key} class="slds-badge ch-sidebar__comm-badge">{badge.label}</span>
+                                    </template>
+                                </span>
+                            </div>
+                            <template lwc:if={ch.mainChannelBadge}>
+                                <span class="slds-badge slds-badge_lightest ch-sidebar__main-badge">{ch.mainChannelBadge}</span>
+                            </template>
+                            <span class={ch.statusClass}>{ch.statusLabel}</span>
+                        </button>
+                    </template>
+                </div>
+                <div class="ch-sidebar__add">
+                    <lightning-button
+                        label="New Channel Definition"
+                        stretch
+                        icon-name="utility:add"
+                        variant="neutral"
+                        title="New Channel Definition"
+                        onclick={handleNewChannel}>
+                    </lightning-button>
+                </div>
             </div>
 
             <!-- Detail panel -->
             <div class="ch-detail">
                 <template lwc:if={activeChannel}>
 
-                    <div class="ch-detail__value-id">
-                        <span class="slds-text-body_small slds-text-color_weak">{activeChannel.displayName}</span>
-                        <c-marketing-dictionary-value-id record-id={activeChannel.Id}></c-marketing-dictionary-value-id>
+                    <div class="ch-detail__header">
+                        <div class="ch-detail__identity">
+                            <span class="ch-detail__name">{activeChannel.displayName}</span>
+                            <c-marketing-dictionary-value-id record-id={activeChannel.Id}></c-marketing-dictionary-value-id>
+                        </div>
+                        <div class="ch-detail__header-actions" role="toolbar" aria-label="Channel definition actions">
+                            <lightning-button-icon
+                                icon-name="utility:edit"
+                                variant="border-filled"
+                                size="small"
+                                alternative-text="Edit channel"
+                                title="Edit channel"
+                                data-id={activeChannel.Id}
+                                onclick={handleEditChannel}>
+                            </lightning-button-icon>
+                            <lightning-button-icon
+                                icon-name="utility:delete"
+                                variant="destructive"
+                                size="small"
+                                alternative-text="Delete channel"
+                                title="Delete channel"
+                                data-id={activeChannel.Id}
+                                data-name={activeChannel.displayName}
+                                onclick={handleDeleteChannel}>
+                            </lightning-button-icon>
+                        </div>
                     </div>
+                    <div class="ch-detail__settings">
                     <div class="ch-detail__tab-bar">
                         <div class="ch-detail__tab-nav">
                             <template lwc:if={showTabScrollPrev}>
@@ -110,80 +143,104 @@
                                 </template>
                             </lightning-button-menu>
                         </div>
-                        <div class="ch-detail__tab-actions" role="toolbar" aria-label="Channel actions">
-                            <lightning-input
-                                type="toggle"
-                                label="Channel availability"
-                                variant="label-hidden"
-                                message-toggle-active=""
-                                message-toggle-inactive=""
-                                title={activeChannelToggleTitle}
-                                checked={activeChannel.Is_Active__c}
-                                data-id={activeChannel.Id}
-                                data-name={activeChannel.displayName}
-                                onchange={handleChannelActiveToggle}
-                                class="ch-detail__active-toggle">
-                            </lightning-input>
-                            <lightning-button-icon
-                                icon-name="utility:edit"
-                                variant="border-filled"
-                                size="small"
-                                alternative-text="Edit channel"
-                                title="Edit channel"
-                                data-id={activeChannel.Id}
-                                onclick={handleEditChannel}>
-                            </lightning-button-icon>
-                            <lightning-button-icon
-                                icon-name="utility:delete"
-                                variant="destructive"
-                                size="small"
-                                alternative-text="Delete channel"
-                                title="Delete channel"
-                                data-id={activeChannel.Id}
-                                data-name={activeChannel.displayName}
-                                onclick={handleDeleteChannel}>
-                            </lightning-button-icon>
-                        </div>
                     </div>
 
                     <div class="ch-detail__body">
                             <template lwc:if={isChannelTabCooldown}>
                                 <div class="tab-content slds-p-around_small">
-                                    <div class="slds-grid slds-grid_vertical-align-center slds-m-bottom_x-small">
-                                        <div class="slds-col"></div>
-                                        <div class="slds-col slds-no-flex">
-                                            <lightning-button label="Add Rule" icon-name="utility:add" variant="brand-outline"
-                                                size="x-small" data-channelid={activeChannel.Id} onclick={handleNewCooldown}
-                                                disabled={activeChannel.cooldownAddDisabled}>
-                                            </lightning-button>
-                                        </div>
-                                    </div>
-                                    <template lwc:if={activeChannel.Channel_Cooldowns__r}>
+                                    <template lwc:if={hasAudienceTypes}>
                                         <ul class="slds-has-dividers_top-space">
-                                            <template for:each={activeChannel.Channel_Cooldowns__r} for:item="cool">
-                                                <li key={cool.Id} class="slds-item slds-grid slds-grid_vertical-align-center slds-p-vertical_xx-small">
+                                            <template for:each={activeChannel.cooldownRows} for:item="row">
+                                                <li key={row.key} class="slds-item slds-grid slds-grid_vertical-align-center slds-p-vertical_xx-small">
                                                     <div class="slds-col">
-                                                        <span class="slds-badge slds-badge_lightest slds-m-right_x-small">{cool.audienceName}</span>
-                                                        <span class="slds-text-body_small slds-text-color_weak">{cool.Cooldown_Days__c} days</span>
+                                                        <span class="slds-badge slds-badge_lightest slds-m-right_x-small">{row.audienceName}</span>
+                                                        <span class={row.summaryBadgeClass}>{row.summaryBadgeLabel}</span>
                                                     </div>
                                                     <div class="slds-col slds-no-flex">
                                                         <lightning-button-icon icon-name="utility:edit" variant="border-filled" size="x-small"
-                                                            alternative-text="Edit" title="Edit rule"
-                                                            data-coolid={cool.Id} data-channelid={activeChannel.Id}
+                                                            alternative-text="Edit cooldown" title="Edit cooldown"
+                                                            data-channelid={row.channelId}
+                                                            data-audienceid={row.audienceTypeId}
+                                                            data-coolid={row.cooldownId}
                                                             onclick={handleEditCooldown} class="slds-m-right_xx-small">
                                                         </lightning-button-icon>
-                                                        <lightning-button-icon icon-name="utility:delete" variant="border-filled" size="x-small"
-                                                            alternative-text="Delete" title="Delete rule"
-                                                            data-coolid={cool.Id} data-audience={cool.audienceName}
-                                                            onclick={handleDeleteCooldown}>
-                                                        </lightning-button-icon>
+                                                        <template lwc:if={row.isDefined}>
+                                                            <lightning-button-icon icon-name="utility:delete" variant="border-filled" size="x-small"
+                                                                alternative-text="Clear cooldown" title="Clear cooldown definition"
+                                                                data-coolid={row.cooldownId} data-audience={row.audienceName}
+                                                                onclick={handleDeleteCooldown}>
+                                                            </lightning-button-icon>
+                                                        </template>
                                                     </div>
                                                 </li>
                                             </template>
                                         </ul>
                                     </template>
                                     <template lwc:else>
-                                        <p class="slds-text-body_small slds-text-color_weak">No cooldown rules yet.</p>
+                                        <lightning-empty-state
+                                            illustration-name="success:new"
+                                            title="Audience Types are not configured">
+                                            <p slot="description">
+                                                Define Audience Types in the Person dictionary before configuring cooldown rules per audience.
+                                            </p>
+                                            <lightning-button
+                                                slot="footer"
+                                                label="Go to Person → Audience Types"
+                                                variant="brand"
+                                                onclick={handleGoToAudienceTypes}>
+                                            </lightning-button>
+                                        </lightning-empty-state>
+                                    </template>
+                                </div>
+                            </template>
+
+                            <template lwc:if={isChannelTabConsents}>
+                                <div class="tab-content slds-p-around_small">
+                                    <template lwc:if={hasAudienceTypes}>
+                                        <ul class="slds-has-dividers_top-space">
+                                            <template for:each={activeChannel.consentRows} for:item="row">
+                                                <li key={row.key} class="slds-item slds-grid slds-grid_vertical-align-center slds-p-vertical_xx-small">
+                                                    <div class="slds-col">
+                                                        <span class="slds-badge slds-badge_lightest slds-m-right_x-small">{row.audienceName}</span>
+                                                        <span class={row.summaryBadgeClass}>{row.summaryBadgeLabel}</span>
+                                                        <template lwc:if={row.relatedDmo}>
+                                                            <span class="slds-text-body_small slds-text-color_weak slds-m-left_x-small">{row.relatedDmo}</span>
+                                                        </template>
+                                                    </div>
+                                                    <div class="slds-col slds-no-flex">
+                                                        <lightning-button-icon icon-name="utility:edit" variant="border-filled" size="x-small"
+                                                            alternative-text="Edit consent" title="Edit consent definition"
+                                                            data-channelid={row.channelId}
+                                                            data-audienceid={row.audienceTypeId}
+                                                            data-consentid={row.consentId}
+                                                            onclick={handleEditConsent} class="slds-m-right_xx-small">
+                                                        </lightning-button-icon>
+                                                        <template lwc:if={row.isDefined}>
+                                                            <lightning-button-icon icon-name="utility:delete" variant="border-filled" size="x-small"
+                                                                alternative-text="Clear consent" title="Clear consent definition"
+                                                                data-consentid={row.consentId} data-audience={row.audienceName}
+                                                                onclick={handleDeleteConsent}>
+                                                            </lightning-button-icon>
+                                                        </template>
+                                                    </div>
+                                                </li>
+                                            </template>
+                                        </ul>
+                                    </template>
+                                    <template lwc:else>
+                                        <lightning-empty-state
+                                            illustration-name="success:new"
+                                            title="Audience Types are not configured">
+                                            <p slot="description">
+                                                Define Audience Types in the Person dictionary before configuring consent definitions per audience.
+                                            </p>
+                                            <lightning-button
+                                                slot="footer"
+                                                label="Go to Person → Audience Types"
+                                                variant="brand"
+                                                onclick={handleGoToAudienceTypes}>
+                                            </lightning-button>
+                                        </lightning-empty-state>
                                     </template>
                                 </div>
                             </template>
@@ -252,225 +309,18 @@
                                 </div>
                             </template>
 
-                            <template lwc:if={isChannelTabPlacements}>
-                                    <div class="tab-content slds-p-around_small">
-                                        <div class="tab-toolbar slds-m-bottom_x-small">
-                                            <lightning-input
-                                                type="search"
-                                                variant="label-hidden"
-                                                placeholder="Search placeholders..."
-                                                value={activeChannel.placementSearch}
-                                                data-channelid={activeChannel.Id}
-                                                onchange={handlePlacementSearch}
-                                                class="tab-toolbar__search">
-                                            </lightning-input>
-                                            <lightning-combobox
-                                                variant="label-hidden"
-                                                label="Product family filter"
-                                                placeholder="All product families"
-                                                options={activeChannel.placementFamilyOptions}
-                                                value={activeChannel.placementFamily}
-                                                data-channelid={activeChannel.Id}
-                                                onchange={handlePlacementFamilyFilter}
-                                                class="tab-toolbar__filter">
-                                            </lightning-combobox>
-                                            <div class="tab-toolbar__actions">
-                                                <lightning-button label="Edit All" icon-name="utility:edit" variant="neutral"
-                                                    size="x-small" data-channelid={activeChannel.Id} onclick={handleEditAllPlacements}>
-                                                </lightning-button>
-                                                <lightning-button label="Add Placeholders" icon-name="utility:add" variant="neutral"
-                                                    size="x-small" data-channelid={activeChannel.Id} onclick={handleNewPlacement}
-                                                    class="slds-m-left_xx-small">
-                                                </lightning-button>
-                                            </div>
-                                        </div>
-                                        <template lwc:if={activeChannel.filteredPlacements}>
-                                            <div class="placement-scroll-container">
-                                                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_fixed-layout placement-table">
-                                                    <thead>
-                                                        <tr class="slds-line-height_reset">
-                                                            <th class="sortable-col" data-channelid={activeChannel.Id} data-col="Name" onclick={handlePlacementSort}>
-                                                                <div class="slds-grid slds-grid_vertical-align-center">
-                                                                    <span class="slds-truncate">Placeholder ID</span>
-                                                                    <lightning-icon icon-name={activeChannel.sortIconName} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
-                                                                </div>
-                                                            </th>
-                                                            <th class="sortable-col" data-channelid={activeChannel.Id} data-col="App_Screen__c" onclick={handlePlacementSort}>
-                                                                <div class="slds-grid slds-grid_vertical-align-center">
-                                                                    <span class="slds-truncate">Screen</span>
-                                                                    <lightning-icon icon-name={activeChannel.sortIconScreen} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
-                                                                </div>
-                                                            </th>
-                                                            <th class="sortable-col" data-channelid={activeChannel.Id} data-col="Banner_Type__r.Name" onclick={handlePlacementSort}>
-                                                                <div class="slds-grid slds-grid_vertical-align-center">
-                                                                    <span class="slds-truncate">Type</span>
-                                                                    <lightning-icon icon-name={activeChannel.sortIconType} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
-                                                                </div>
-                                                            </th>
-                                                            <th class="sortable-col" data-channelid={activeChannel.Id} data-col="Product_Family_Dict__r.Name" onclick={handlePlacementSort}>
-                                                                <div class="slds-grid slds-grid_vertical-align-center">
-                                                                    <span class="slds-truncate">Product Family</span>
-                                                                    <lightning-icon icon-name={activeChannel.sortIconFamily} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
-                                                                </div>
-                                                            </th>
-                                                            <th><div class="slds-truncate">Position</div></th>
-                                                            <th class="placement-col-flag">
-                                                                <div class="placement-th-inline">
-                                                                    <span class="slds-truncate" title="Is Main Channel">Is Main Channel</span>
-                                                                    <lightning-helptext class="slds-m-left_xx-small" content={impactScoreLogicHelp}>
-                                                                    </lightning-helptext>
-                                                                </div>
-                                                            </th>
-                                                            <th class="action-col"></th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        <template for:each={activeChannel.filteredPlacements} for:item="pl">
-                                                            <tr key={pl.Id}>
-                                                                <td><div class="vid-row"><div class="slds-truncate slds-text-body_small" title={pl.Name}>{pl.Name}</div><c-marketing-dictionary-value-id record-id={pl.Id}></c-marketing-dictionary-value-id></div></td>
-                                                                <td><div class="slds-truncate slds-text-body_small" title={pl.App_Screen__c}>{pl.App_Screen__c}</div></td>
-                                                                <td><div class="slds-truncate slds-text-body_small">{pl.bannerTypeName}</div></td>
-                                                                <td><div class="slds-truncate slds-text-body_small" title={pl.productFamilyName}>{pl.productFamilyName}</div></td>
-                                                                <td><div class="placement-desc slds-text-body_small">{pl.Position_Description__c}</div></td>
-                                                                <td class="placement-col-flag">
-                                                                    <template lwc:if={pl.Impact_Campaign_Score_Logic__c}>
-                                                                        <lightning-icon icon-name="utility:check" size="xx-small"
-                                                                            alternative-text="Yes" title="Is Main Channel" class="placement-check-icon">
-                                                                        </lightning-icon>
-                                                                    </template>
-                                                                </td>
-                                                                <td class="action-col">
-                                                                    <lightning-button-icon icon-name="utility:edit" variant="border-filled" size="x-small"
-                                                                        alternative-text="Edit" title="Edit"
-                                                                        data-plid={pl.Id} data-channelid={activeChannel.Id}
-                                                                        onclick={handleEditPlacement} class="slds-m-right_xx-small">
-                                                                    </lightning-button-icon>
-                                                                    <lightning-button-icon icon-name="utility:delete" variant="border-filled" size="x-small"
-                                                                        alternative-text="Delete" title="Delete"
-                                                                        data-plid={pl.Id} data-name={pl.Name}
-                                                                        onclick={handleDeletePlacement}>
-                                                                    </lightning-button-icon>
-                                                                </td>
-                                                            </tr>
-                                                        </template>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">{activeChannel.placementCountLabel}</p>
-                                        </template>
-                                        <template lwc:else>
-                                            <p class="slds-text-body_small slds-text-color_weak">{activeChannel.placementEmptyLabel}</p>
-                                        </template>
-                                    </div>
-                            </template>
-
-                            <template lwc:if={isChannelTabIntents}>
-                                    <div class="tab-content slds-p-around_small">
-                                        <div class="tab-toolbar slds-m-bottom_x-small">
-                                            <lightning-input
-                                                type="search"
-                                                variant="label-hidden"
-                                                placeholder="Search intents..."
-                                                value={activeChannel.intentSearch}
-                                                data-channelid={activeChannel.Id}
-                                                onchange={handleIntentSearch}
-                                                class="tab-toolbar__search">
-                                            </lightning-input>
-                                            <div class="tab-toolbar__actions">
-                                                <lightning-button label="Add Targets" icon-name="utility:add" variant="neutral"
-                                                    size="x-small" data-channelid={activeChannel.Id} onclick={handleNewIntentTarget}>
-                                                </lightning-button>
-                                                <lightning-button label="Edit All" icon-name="utility:edit" variant="neutral"
-                                                    size="x-small" data-channelid={activeChannel.Id} onclick={handleEditAllIntents}
-                                                    class="slds-m-left_xx-small">
-                                                </lightning-button>
-                                                <lightning-button label="Add Intents" icon-name="utility:add" variant="neutral"
-                                                    size="x-small" data-channelid={activeChannel.Id} onclick={handleNewIntent}
-                                                    class="slds-m-left_xx-small">
-                                                </lightning-button>
-                                            </div>
-                                        </div>
-                                        <template lwc:if={activeChannel.Channel_Banner_Intent_Targets__r}>
-                                            <div class="slds-grid slds-wrap slds-gutters_xx-small slds-m-bottom_small">
-                                                <template for:each={activeChannel.Channel_Banner_Intent_Targets__r} for:item="it">
-                                                    <div key={it.Id} class="slds-col slds-no-flex slds-m-bottom_xx-small">
-                                                        <span class="slds-badge intent-target-badge">
-                                                            {it.Name}<c-marketing-dictionary-value-id record-id={it.Id}></c-marketing-dictionary-value-id>
-                                                            <lightning-button-icon icon-name="utility:close" variant="bare-inverse"
-                                                                size="xx-small" alternative-text="Remove" title="Remove"
-                                                                data-itid={it.Id} data-name={it.Name}
-                                                                onclick={handleDeleteIntentTarget} class="slds-m-left_xx-small">
-                                                            </lightning-button-icon>
-                                                        </span>
-                                                    </div>
-                                                </template>
-                                            </div>
-                                        </template>
-                                        <template lwc:else>
-                                            <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">No intent targets defined.</p>
-                                        </template>
-                                        <template lwc:if={activeChannel.filteredIntents}>
-                                            <div class="placement-scroll-container">
-                                                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_fixed-layout placement-table">
-                                                    <thead>
-                                                        <tr class="slds-line-height_reset">
-                                                            <th class="sortable-col" data-channelid={activeChannel.Id} data-col="Name" onclick={handleIntentSort}>
-                                                                <div class="slds-grid slds-grid_vertical-align-center">
-                                                                    <span class="slds-truncate">Intent Value</span>
-                                                                    <lightning-icon icon-name={activeChannel.intentSortIconValue} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
-                                                                </div>
-                                                            </th>
-                                                            <th class="sortable-col" data-channelid={activeChannel.Id} data-col="Intent_Target__r.Name" onclick={handleIntentSort}>
-                                                                <div class="slds-grid slds-grid_vertical-align-center">
-                                                                    <span class="slds-truncate">Target</span>
-                                                                    <lightning-icon icon-name={activeChannel.intentSortIconTarget} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
-                                                                </div>
-                                                            </th>
-                                                            <th class="action-col"></th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        <template for:each={activeChannel.filteredIntents} for:item="intent">
-                                                            <tr key={intent.Id}>
-                                                                <td><div class="vid-row"><div class="slds-truncate slds-text-body_small" title={intent.Name}>{intent.Name}</div><c-marketing-dictionary-value-id record-id={intent.Id}></c-marketing-dictionary-value-id></div></td>
-                                                                <td><div class="slds-truncate slds-text-body_small">{intent.intentTargetName}</div></td>
-                                                                <td class="action-col">
-                                                                    <lightning-button-icon icon-name="utility:edit" variant="border-filled" size="x-small"
-                                                                        alternative-text="Edit" title="Edit"
-                                                                        data-intentid={intent.Id} data-channelid={activeChannel.Id}
-                                                                        onclick={handleEditIntent} class="slds-m-right_xx-small">
-                                                                    </lightning-button-icon>
-                                                                    <lightning-button-icon icon-name="utility:delete" variant="border-filled" size="x-small"
-                                                                        alternative-text="Delete" title="Delete"
-                                                                        data-intentid={intent.Id} data-name={intent.Name}
-                                                                        onclick={handleDeleteIntent}>
-                                                                    </lightning-button-icon>
-                                                                </td>
-                                                            </tr>
-                                                        </template>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                            <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">{activeChannel.intentCountLabel}</p>
-                                        </template>
-                                        <template lwc:else>
-                                            <p class="slds-text-body_small slds-text-color_weak">No intents defined yet.</p>
-                                        </template>
-                                    </div>
-                            </template>
-
+                    </div>
                     </div>
 
+                </template>
+                <template lwc:else>
+                    <div class="slds-p-around_medium">
+                        <p class="slds-text-body_small slds-text-color_weak">{emptyChannelsMessage}</p>
+                    </div>
                 </template>
             </div>
 
         </div>
-    </template>
-
-    <template lwc:else>
-        <template lwc:if={isEmpty}>
-            <p class="slds-text-body_small slds-text-color_weak">No channels defined yet.</p>
-        </template>
     </template>
 
     <!-- Channel modal -->
@@ -508,8 +358,19 @@
                             </template>
                         </div>
                     </div>
-                    <div class="slds-grid slds-gutters_medium slds-m-top_medium">
-                        <div class="slds-col slds-size_1-of-2">
+                    <div class="slds-grid slds-gutters_medium slds-m-top_medium slds-grid_vertical-align-center">
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                            <lightning-input
+                                type="toggle"
+                                label="Active"
+                                checked={editChannel.Is_Active__c}
+                                message-toggle-active="Active"
+                                message-toggle-inactive="Inactive"
+                                data-field="Is_Active__c"
+                                onchange={handleChannelFieldChange}>
+                            </lightning-input>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3">
                             <lightning-input
                                 type="checkbox"
                                 label="Main Channel"
@@ -518,7 +379,7 @@
                                 onchange={handleChannelFieldChange}>
                             </lightning-input>
                         </div>
-                        <div class="slds-col slds-size_1-of-2">
+                        <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3">
                             <lightning-input
                                 type="checkbox"
                                 label="Use Templates"
@@ -578,14 +439,12 @@
                     <h2 id="cooldown-modal-heading" class="slds-modal__title">{cooldownModalTitle}</h2>
                 </header>
                 <div class="slds-modal__content slds-p-around_medium">
-                    <lightning-combobox label="Audience Type"
-                        value={editCooldown.Audience_Type_Dict__c}
-                        options={cooldownModalAudienceOptions}
-                        placeholder="Select an Audience Type..."
-                        required
-                        data-field="Audience_Type_Dict__c"
-                        onchange={handleCooldownFieldChange}>
-                    </lightning-combobox>
+                    <div class="slds-form-element">
+                        <label class="slds-form-element__label" for="cooldown-audience-locked">Audience Type</label>
+                        <div id="cooldown-audience-locked" class="slds-form-element__control">
+                            <p class="slds-text-body_regular">{cooldownModalAudienceName}</p>
+                        </div>
+                    </div>
                     <div class="slds-m-top_small">
                         <lightning-input type="number" label="Cooldown Days" value={editCooldown.Cooldown_Days__c}
                             min="0" step="1" required
@@ -597,6 +456,127 @@
                     <lightning-button label="Cancel" onclick={handleCloseCooldownModal}></lightning-button>
                     <lightning-button variant="brand" label="Save" disabled={isSaving}
                         onclick={handleSaveCooldown} class="slds-m-left_x-small">
+                    </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+
+    <!-- Consent modal -->
+    <template lwc:if={isConsentModalOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true"
+                 aria-labelledby="consent-modal-heading" class="slds-modal slds-fade-in-open slds-modal_medium">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                            title="Close" onclick={handleCloseConsentModal}>
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
+                    </button>
+                    <h2 id="consent-modal-heading" class="slds-modal__title">{consentModalTitle}</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <div class="slds-form-element">
+                        <label class="slds-form-element__label" for="consent-audience-locked">Audience Type</label>
+                        <div id="consent-audience-locked" class="slds-form-element__control">
+                            <p class="slds-text-body_regular">{consentModalAudienceName}</p>
+                        </div>
+                    </div>
+
+                    <div class="consent-path slds-m-top_small slds-p-around_x-small" aria-label="Data360 join path">
+                        <span class="slds-text-title_caps slds-text-color_weak slds-m-right_x-small">Join Path:</span>
+                        <span class="consent-path__node">UnifiedIndividual</span>
+                        <span class="consent-path__sep" aria-hidden="true">→</span>
+                        <span class="consent-path__node">IndividualIdentityLink</span>
+                        <span class="consent-path__sep" aria-hidden="true">→</span>
+                        <span class="consent-path__node">Individual</span>
+                        <template lwc:if={hasSelectedRelatedDmo}>
+                            <span class="consent-path__sep" aria-hidden="true">→</span>
+                            <span class="consent-path__node consent-path__node_related">{editConsent.Related_DMO__c}</span>
+                        </template>
+                    </div>
+
+                    <div class="slds-m-top_medium">
+                        <c-marketing-dictionary-dmo-filter-builder
+                            data-role="individual-filter"
+                            dmo-api-name={individualDmoApiName}
+                            value={editConsent.Individual_Filter_JSON__c}
+                            hide-preview
+                            description="Filter conditions evaluated on ssot__Individual__dlm."
+                            onfilterchange={handleConsentIndividualFilterChange}
+                            onvaliditychange={handleConsentIndividualFilterValidity}>
+                        </c-marketing-dictionary-dmo-filter-builder>
+                    </div>
+
+                    <div class="slds-m-top_medium">
+                        <div class="slds-grid slds-grid_vertical-align-end slds-gutters_x-small">
+                            <div class="slds-col">
+                                <lightning-combobox
+                                    name="relatedDmo"
+                                    label="Related DMO (from Individual)"
+                                    value={editConsent.Related_DMO__c}
+                                    options={relatedDmoOptions}
+                                    placeholder="Select a DMO related to Individual (optional)"
+                                    disabled={isLoadingRelatedDmos}
+                                    onchange={handleConsentRelatedDmoChange}>
+                                </lightning-combobox>
+                            </div>
+                            <template lwc:if={isLoadingRelatedDmos}>
+                                <div class="slds-col slds-no-flex slds-p-bottom_x-small">
+                                    <lightning-spinner alternative-text="Loading related DMOs" size="x-small"></lightning-spinner>
+                                </div>
+                            </template>
+                        </div>
+                        <template lwc:if={hasRelatedDmoError}>
+                            <div class="slds-text-color_error slds-text-body_small slds-m-top_x-small" role="alert">{relatedDmoError}</div>
+                        </template>
+                    </div>
+
+                    <template lwc:if={hasSelectedRelatedDmo}>
+                        <div class="slds-m-top_medium">
+                            <c-marketing-dictionary-dmo-filter-builder
+                                data-role="related-filter"
+                                dmo-api-name={editConsent.Related_DMO__c}
+                                value={editConsent.Related_Filter_JSON__c}
+                                hide-preview
+                                description="Filter conditions evaluated on the selected related DMO."
+                                onfilterchange={handleConsentRelatedFilterChange}
+                                onvaliditychange={handleConsentRelatedFilterValidity}>
+                            </c-marketing-dictionary-dmo-filter-builder>
+                        </div>
+                    </template>
+
+                    <template lwc:if={hasConsentValidationError}>
+                        <div class="slds-text-color_error slds-text-body_small slds-m-top_small" role="alert">{consentValidationMessage}</div>
+                    </template>
+                    <template lwc:if={hasConsentSqlPreview}>
+                        <pre class="consent-sql-preview slds-m-top_small">{consentSqlPreview}</pre>
+                    </template>
+
+                    <template lwc:if={hasConsentFilters}>
+                        <div class="consent-test-bar slds-m-top_small slds-grid slds-grid_vertical-align-center">
+                            <lightning-button
+                                label="Test count"
+                                icon-name="utility:data_mapping"
+                                disabled={testConsentDisabled}
+                                onclick={handleTestConsentCount}>
+                            </lightning-button>
+                            <template lwc:if={isCountingConsent}>
+                                <lightning-spinner alternative-text="Counting" size="x-small" class="slds-m-left_small"></lightning-spinner>
+                            </template>
+                            <template lwc:if={hasConsentCountResult}>
+                                <span class="slds-text-body_regular slds-m-left_small">{consentCountText}</span>
+                            </template>
+                            <template lwc:if={hasConsentCountError}>
+                                <span class="slds-text-color_error slds-m-left_small">{consentCountError}</span>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCloseConsentModal}></lightning-button>
+                    <lightning-button variant="brand" label="Save" disabled={saveConsentDisabled}
+                        onclick={handleSaveConsent} class="slds-m-left_x-small">
                     </lightning-button>
                 </footer>
             </div>
@@ -657,266 +637,6 @@
         <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
     </template>
 
-    <!-- Banner Placeholder modal -->
-    <template lwc:if={isPlacementModalOpen}>
-        <section role="dialog" tabindex="-1" aria-modal="true"
-                 aria-labelledby="pl-modal-heading" class="slds-modal slds-fade-in-open slds-modal_large">
-            <div class="slds-modal__container">
-                <header class="slds-modal__header">
-                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
-                            title="Close" onclick={handleClosePlacementModal}>
-                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
-                    </button>
-                    <h2 id="pl-modal-heading" class="slds-modal__title">{placementModalTitle}</h2>
-                </header>
-                <div class="slds-modal__content slds-p-around_medium">
-                    <template lwc:if={isEditOnePlacementMode}>
-                        <div class="slds-grid slds-gutters_small slds-wrap">
-                            <div class="slds-col slds-size_1-of-2">
-                                <lightning-input label="Placeholder ID" value={editPlacement.Name} required
-                                    placeholder="e.g. PH_HOME_MAIN"
-                                    data-field="Name" onchange={handlePlacementFieldChange}>
-                                </lightning-input>
-                            </div>
-                            <div class="slds-col slds-size_1-of-2">
-                                <lightning-input label="App Screen" value={editPlacement.App_Screen__c}
-                                    placeholder="e.g. HOME_PAGE"
-                                    data-field="App_Screen__c" onchange={handlePlacementFieldChange}>
-                                </lightning-input>
-                            </div>
-                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
-                                <lightning-combobox label="Banner Type" value={editPlacement.Banner_Type__c}
-                                    options={activeBannerTypeOptions} placeholder="Select..."
-                                    data-field="Banner_Type__c" onchange={handlePlacementFieldChange}>
-                                </lightning-combobox>
-                            </div>
-                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
-                                <lightning-combobox label="Product Family" value={editPlacement.Product_Family_Dict__c}
-                                    options={productFamilyPickerOptions} placeholder="None"
-                                    field-level-help="Optional. Leave empty when this placeholder does not belong to a product family."
-                                    data-field="Product_Family_Dict__c" onchange={handlePlacementFieldChange}>
-                                </lightning-combobox>
-                            </div>
-                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
-                                <lightning-textarea label="Position Description" value={editPlacement.Position_Description__c}
-                                    placeholder="Describe where on screen this placeholder appears..."
-                                    data-field="Position_Description__c" onchange={handlePlacementFieldChange}>
-                                </lightning-textarea>
-                            </div>
-                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
-                                <div class="placement-flag-field">
-                                    <lightning-input type="checkbox" label="Is Main Channel"
-                                        checked={editPlacement.Impact_Campaign_Score_Logic__c}
-                                        onchange={handlePlacementImpactChange}>
-                                    </lightning-input>
-                                    <lightning-helptext content={impactScoreLogicHelp}></lightning-helptext>
-                                </div>
-                            </div>
-                        </div>
-                    </template>
-                    <template lwc:else>
-                        <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
-                            <template lwc:if={isEditAllPlacementMode}>Edit existing placeholders below.</template>
-                            <template lwc:else>Enter one placeholder per row.</template>
-                        </p>
-                        <template for:each={placementRows} for:item="row">
-                            <div key={row.key} class="slds-grid slds-gutters_x-small slds-m-bottom_x-small slds-grid_vertical-align-end">
-                                <div class="slds-col slds-size_2-of-12">
-                                    <lightning-input label="Placeholder ID" value={row.placeholderId}
-                                        placeholder="PH_HOME_MAIN"
-                                        data-key={row.key} data-rowfield="placeholderId"
-                                        onchange={handlePlacementRowChange}>
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_2-of-12">
-                                    <lightning-input label="Screen" value={row.appScreen}
-                                        placeholder="HOME_PAGE"
-                                        data-key={row.key} data-rowfield="appScreen"
-                                        onchange={handlePlacementRowChange}>
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_2-of-12">
-                                    <lightning-combobox label="Banner Type" value={row.bannerTypeId}
-                                        options={activeBannerTypeOptions} placeholder="Select..."
-                                        data-key={row.key} data-rowfield="bannerTypeId"
-                                        onchange={handlePlacementRowChange}>
-                                    </lightning-combobox>
-                                </div>
-                                <div class="slds-col slds-size_2-of-12">
-                                    <lightning-combobox label="Product Family" value={row.productFamilyId}
-                                        options={productFamilyPickerOptions} placeholder="None"
-                                        data-key={row.key} data-rowfield="productFamilyId"
-                                        onchange={handlePlacementRowChange}>
-                                    </lightning-combobox>
-                                </div>
-                                <div class="slds-col slds-size_2-of-12">
-                                    <lightning-input label="Position" value={row.description}
-                                        placeholder="Where on screen..."
-                                        data-key={row.key} data-rowfield="description"
-                                        onchange={handlePlacementRowChange}>
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_2-of-12">
-                                    <lightning-input type="checkbox" label="Is Main Channel" checked={row.impact}
-                                        field-level-help={impactScoreLogicHelp}
-                                        data-key={row.key} onchange={handlePlacementRowImpactChange}>
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-no-flex slds-p-bottom_xx-small">
-                                    <lightning-button-icon icon-name="utility:close" variant="bare"
-                                        alternative-text="Remove" title="Remove"
-                                        data-key={row.key} onclick={handleRemovePlacementRow}
-                                        disabled={isSinglePlacementRow}>
-                                    </lightning-button-icon>
-                                </div>
-                            </div>
-                        </template>
-                        <lightning-button label="Add row" icon-name="utility:add" variant="neutral"
-                            onclick={handleAddPlacementRow} class="slds-m-top_x-small">
-                        </lightning-button>
-                    </template>
-                </div>
-                <footer class="slds-modal__footer">
-                    <lightning-button label="Cancel" onclick={handleClosePlacementModal}></lightning-button>
-                    <lightning-button variant="brand" label={placementSaveLabel} disabled={isSaving}
-                        onclick={handleSavePlacement} class="slds-m-left_x-small">
-                    </lightning-button>
-                </footer>
-            </div>
-        </section>
-        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
-    </template>
-
-    <!-- Intent Target modal -->
-    <template lwc:if={isIntentTargetModalOpen}>
-        <section role="dialog" tabindex="-1" aria-modal="true"
-                 aria-labelledby="it-modal-heading" class="slds-modal slds-fade-in-open">
-            <div class="slds-modal__container">
-                <header class="slds-modal__header">
-                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
-                            title="Close" onclick={handleCloseIntentTargetModal}>
-                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
-                    </button>
-                    <h2 id="it-modal-heading" class="slds-modal__title">Add Intent Targets</h2>
-                </header>
-                <div class="slds-modal__content slds-p-around_medium">
-                    <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
-                        Enter one target app view name per row (e.g. Dashboard/Home, Settings, Payment).
-                    </p>
-                    <template for:each={intentTargetRows} for:item="row">
-                        <div key={row.key} class="slds-grid slds-gutters_x-small slds-m-bottom_x-small slds-grid_vertical-align-end">
-                            <div class="slds-col">
-                                <lightning-input label={row.label} value={row.name}
-                                    placeholder="e.g. Dashboard/Home"
-                                    data-key={row.key} onchange={handleIntentTargetRowChange}>
-                                </lightning-input>
-                            </div>
-                            <div class="slds-col slds-no-flex slds-p-bottom_xx-small">
-                                <lightning-button-icon icon-name="utility:close" variant="bare"
-                                    alternative-text="Remove" title="Remove"
-                                    data-key={row.key} onclick={handleRemoveIntentTargetRow}
-                                    disabled={isSingleIntentTargetRow}>
-                                </lightning-button-icon>
-                            </div>
-                        </div>
-                    </template>
-                    <lightning-button label="Add another" icon-name="utility:add" variant="neutral"
-                        onclick={handleAddIntentTargetRow} class="slds-m-top_x-small">
-                    </lightning-button>
-                </div>
-                <footer class="slds-modal__footer">
-                    <lightning-button label="Cancel" onclick={handleCloseIntentTargetModal}></lightning-button>
-                    <lightning-button variant="brand" label={intentTargetSaveLabel} disabled={isSaving}
-                        onclick={handleSaveIntentTargets} class="slds-m-left_x-small">
-                    </lightning-button>
-                </footer>
-            </div>
-        </section>
-        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
-    </template>
-
-    <!-- Intent modal -->
-    <template lwc:if={isIntentModalOpen}>
-        <section role="dialog" tabindex="-1" aria-modal="true"
-                 aria-labelledby="intent-modal-heading" class="slds-modal slds-fade-in-open slds-modal_large">
-            <div class="slds-modal__container">
-                <header class="slds-modal__header">
-                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
-                            title="Close" onclick={handleCloseIntentModal}>
-                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
-                    </button>
-                    <h2 id="intent-modal-heading" class="slds-modal__title">{intentModalTitle}</h2>
-                </header>
-                <div class="slds-modal__content slds-p-around_medium">
-
-                    <!-- Add mode: pick target once, paste list of intents -->
-                    <template lwc:if={isAddIntentMode}>
-                        <div class="slds-grid slds-gutters_small slds-wrap slds-m-bottom_small">
-                            <div class="slds-col slds-size_1-of-2">
-                                <lightning-combobox label="Intent Target (applies to all intents below)"
-                                    value={intentPasteTargetId}
-                                    options={activeIntentTargetOptions}
-                                    placeholder="Select target..."
-                                    onchange={handleIntentPasteTargetChange}>
-                                </lightning-combobox>
-                            </div>
-                        </div>
-                        <lightning-textarea label="Intent Values"
-                            value={intentPasteText}
-                            placeholder="Paste one intent per line, e.g.:&#10;SHOW_DASHBOARD&#10;SHOW_HISTORY&#10;SHOW_CARDS"
-                            max-length="10000"
-                            class="intent-paste-textarea"
-                            onchange={handleIntentPasteTextChange}>
-                        </lightning-textarea>
-                        <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
-                            Each line becomes one intent record mapped to the target above.
-                        </p>
-                    </template>
-
-                    <!-- Edit-all mode: one editable row per existing intent -->
-                    <template lwc:else>
-                        <template for:each={intentRows} for:item="row">
-                            <div key={row.key} class="slds-grid slds-gutters_x-small slds-m-bottom_x-small slds-grid_vertical-align-end">
-                                <div class="slds-col slds-size_5-of-12">
-                                    <lightning-input label="Intent Value" value={row.intentValue}
-                                        placeholder="e.g. SHOW_DASHBOARD"
-                                        data-key={row.key} data-rowfield="intentValue"
-                                        onchange={handleIntentRowChange}>
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_5-of-12">
-                                    <lightning-combobox label="Intent Target" value={row.intentTargetId}
-                                        options={activeIntentTargetOptions} placeholder="Select target..."
-                                        data-key={row.key} data-rowfield="intentTargetId"
-                                        onchange={handleIntentRowChange}>
-                                    </lightning-combobox>
-                                </div>
-                                <div class="slds-col slds-no-flex slds-p-bottom_xx-small">
-                                    <lightning-button-icon icon-name="utility:close" variant="bare"
-                                        alternative-text="Remove" title="Remove"
-                                        data-key={row.key} onclick={handleRemoveIntentRow}
-                                        disabled={isSingleIntentRow}>
-                                    </lightning-button-icon>
-                                </div>
-                            </div>
-                        </template>
-                        <lightning-button label="Add row" icon-name="utility:add" variant="neutral"
-                            onclick={handleAddIntentRow} class="slds-m-top_x-small">
-                        </lightning-button>
-                    </template>
-
-                </div>
-                <footer class="slds-modal__footer">
-                    <lightning-button label="Cancel" onclick={handleCloseIntentModal}></lightning-button>
-                    <lightning-button variant="brand" label={intentSaveLabel} disabled={isSaving}
-                        onclick={handleSaveIntents} class="slds-m-left_x-small">
-                    </lightning-button>
-                </footer>
-            </div>
-        </section>
-        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
-    </template>
-
     <!-- Delete confirmation -->
     <template lwc:if={isDeleteModalOpen}>
         <section role="alertdialog" tabindex="-1" aria-modal="true" aria-label="Delete confirmation"
@@ -926,14 +646,14 @@
                     <lightning-icon icon-name="utility:warning" variant="inverse" size="small"
                         class="slds-m-right_x-small" alternative-text="Warning">
                     </lightning-icon>
-                    <h2 class="slds-modal__title">Delete {pendingDeleteName}?</h2>
+                    <h2 class="slds-modal__title">{deleteModalTitle}</h2>
                 </header>
                 <div class="slds-modal__content slds-p-around_medium">
                     <p>{deleteModalMessage}</p>
                 </div>
                 <footer class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={handleCancelDelete}></lightning-button>
-                    <lightning-button variant="destructive" label="Delete"
+                    <lightning-button variant="destructive" label={deleteConfirmLabel}
                         onclick={handleConfirmDelete} class="slds-m-left_x-small">
                     </lightning-button>
                 </footer>

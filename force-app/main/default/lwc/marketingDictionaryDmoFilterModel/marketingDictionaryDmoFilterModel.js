@@ -1,5 +1,6 @@
 /** Pure helpers for the Data360 filter builder: filter model, JSON (de)serialisation and column types. */
-export const DMO_API_NAME = 'UnifiedIndividual__dlm';
+export const INDIVIDUAL_DMO_API_NAME = 'ssot__Individual__dlm';
+export const DMO_API_NAME = INDIVIDUAL_DMO_API_NAME;
 export const MAX_CONDITIONS = 25;
 
 export const OPERATOR_LABELS = {
@@ -114,11 +115,11 @@ function conditionToJson(condition) {
     return node;
 }
 
-export function modelToJson(model) {
+export function modelToJson(model, dmoApiName = DMO_API_NAME) {
     if (!model.items.length) return '';
     return JSON.stringify({
         version: 1,
-        dmo: DMO_API_NAME,
+        dmo: dmoApiName || DMO_API_NAME,
         logic: model.logic,
         conditions: model.items.map(item => (item.kind === 'group'
             ? { logic: item.logic, conditions: item.items.map(conditionToJson) }

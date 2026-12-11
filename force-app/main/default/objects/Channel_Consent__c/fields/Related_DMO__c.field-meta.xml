@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Related_DMO__c</fullName>
+    <description>Optional Data360 DMO related to Individual that holds consent attributes for this channel/audience.</description>
+    <externalId>false</externalId>
+    <label>Related DMO</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

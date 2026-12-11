@@ -1,0 +1,401 @@
+<template>
+    <div class="slds-is-relative">
+        <template lwc:if={isLoading}>
+            <lightning-spinner alternative-text="Loading Content Tagging" size="small"></lightning-spinner>
+        </template>
+
+        <div class="ct-toolbar">
+            <div class="ct-toolbar-left">
+                <lightning-input
+                    class="ct-search"
+                    type="search"
+                    label="Search tags"
+                    variant="label-hidden"
+                    placeholder="Search label, code, category, description..."
+                    value={searchTerm}
+                    onchange={handleSearchChange}>
+                </lightning-input>
+                <lightning-input
+                    type="checkbox"
+                    label="Show inactive"
+                    checked={showInactive}
+                    onchange={handleShowInactiveChange}>
+                </lightning-input>
+            </div>
+            <div>
+                <template lwc:if={canManageCategories}>
+                    <lightning-button
+                        label={categoriesToggleLabel}
+                        icon-name="utility:list"
+                        class="slds-m-right_x-small"
+                        onclick={handleToggleCategories}>
+                    </lightning-button>
+                </template>
+                <lightning-button
+                    variant="brand"
+                    label="New Tag"
+                    icon-name="utility:add"
+                    disabled={isSubjectTab}
+                    onclick={handleNewTag}>
+                </lightning-button>
+            </div>
+        </div>
+
+        <lightning-tabset active-tab-value={activeDimension} variant="scoped">
+            <template for:each={dimensionTabs} for:item="tab">
+                <lightning-tab
+                    key={tab.value}
+                    value={tab.value}
+                    label={tab.labelWithCount}
+                    onactive={handleDimensionActive}>
+                </lightning-tab>
+            </template>
+        </lightning-tabset>
+
+        <div class="slds-m-top_medium">
+            <div class="ct-dim-meta">
+                <template lwc:if={activeDimensionMeta.required}>
+                    <span class="ct-badge-req">Required</span>
+                </template>
+                <template lwc:else>
+                    <span class="ct-badge-opt">Optional</span>
+                </template>
+                <span class="slds-text-body_small slds-text-color_weak">{activeDimensionMeta.selectionRule}</span>
+            </div>
+
+            <template lwc:if={isSubjectTab}>
+                <div class="ct-info-banner">
+                    <strong>Subject</strong> values are pulled automatically from <strong>Product Family</strong> records in the <strong>Products</strong> tab. Manage them there so Content Center stays in sync.
+                </div>
+                <div class="ct-table-wrap">
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_fixed-layout ct-table">
+                        <thead>
+                            <tr class="slds-line-height_reset">
+                                <th scope="col" style="width:50%"><div class="slds-truncate">Product Family (Subject)</div></th>
+                                <th scope="col" style="width:35%"><div class="slds-truncate">Record Id</div></th>
+                                <th scope="col" style="width:15%"><div class="slds-truncate">Status</div></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={filteredSubjects} for:item="subj">
+                                <tr key={subj.id} class={subj.rowClass}>
+                                    <td><div class="slds-truncate"><strong>{subj.name}</strong></div></td>
+                                    <td><span class="ct-code">{subj.id}</span></td>
+                                    <td>{subj.statusLabel}</td>
+                                </tr>
+                            </template>
+                            <template lwc:if={hasNoSubjects}>
+                                <tr>
+                                    <td colspan="3" class="slds-text-align_center slds-p-around_medium slds-text-color_weak">
+                                        No Product Family records found.
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+
+            <template lwc:else>
+                <template lwc:if={showCategoriesPanel}>
+                    <div class="ct-categories slds-m-bottom_medium">
+                        <div class="ct-categories-header">
+                            <strong>Categories — {activeDimension}</strong>
+                            <lightning-button
+                                label="New Category"
+                                icon-name="utility:add"
+                                onclick={handleNewCategory}>
+                            </lightning-button>
+                        </div>
+                        <div class="ct-table-wrap">
+                            <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_fixed-layout ct-table">
+                                <thead>
+                                    <tr class="slds-line-height_reset">
+                                        <th scope="col" style="width:25%"><div class="slds-truncate">Category</div></th>
+                                        <th scope="col" style="width:48%"><div class="slds-truncate">Description</div></th>
+                                        <th scope="col" style="width:8%"><div class="slds-truncate">Tags</div></th>
+                                        <th scope="col" style="width:19%" class="slds-text-align_right"><div class="slds-truncate">Actions</div></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={activeCategories} for:item="cat">
+                                        <tr key={cat.id}>
+                                            <td><div class="slds-truncate" title={cat.name}><strong>{cat.name}</strong></div></td>
+                                            <td><div class="slds-truncate" title={cat.description}>{cat.description}</div></td>
+                                            <td>{cat.tagCount}</td>
+                                            <td class="slds-text-align_right">
+                                                <lightning-button-group>
+                                                    <lightning-button label="Edit" data-id={cat.id} onclick={handleEditCategory}></lightning-button>
+                                                    <lightning-button label="Delete" data-id={cat.id} onclick={handleDeleteCategory}></lightning-button>
+                                                </lightning-button-group>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <template lwc:if={hasNoCategories}>
+                                        <tr>
+                                            <td colspan="4" class="slds-text-align_center slds-p-around_medium slds-text-color_weak">
+                                                No categories in this dimension yet.
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </template>
+                <div class="ct-table-wrap">
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_fixed-layout ct-table">
+                        <thead>
+                            <tr class="slds-line-height_reset">
+                                <th scope="col" style={labelColumnStyle}><div class="slds-truncate">Label</div></th>
+                                <th scope="col" style="width:14%"><div class="slds-truncate">Code</div></th>
+                                <th scope="col" style="width:12%"><div class="slds-truncate">External Key</div></th>
+                                <template lwc:if={isContextTab}>
+                                    <th scope="col" style="width:9%"><div class="slds-truncate">Sub-Group</div></th>
+                                </template>
+                                <template lwc:if={canManageCategories}>
+                                    <th scope="col" style="width:15%"><div class="slds-truncate">Category</div></th>
+                                </template>
+                                <th scope="col" style={tooltipColumnStyle}><div class="slds-truncate">Tooltip</div></th>
+                                <th scope="col" style="width:7%"><div class="slds-truncate">Status</div></th>
+                                <th scope="col" style="width:11%" class="slds-text-align_right"><div class="slds-truncate">Actions</div></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={filteredTags} for:item="tag">
+                                <tr key={tag.id} class={tag.rowClass}>
+                                    <td>
+                                        <div class="ct-cell-with-tip">
+                                            <template lwc:if={tag.hasDescription}>
+                                                <span class="ct-has-tip" title={tag.description}><strong>{tag.name}</strong></span>
+                                                <lightning-helptext class="ct-tip-icon" content={tag.description}></lightning-helptext>
+                                            </template>
+                                            <template lwc:else>
+                                                <span class="slds-truncate"><strong>{tag.name}</strong></span>
+                                            </template>
+                                        </div>
+                                    </td>
+                                    <td><span class="ct-code" title={tag.code}>{tag.code}</span></td>
+                                    <td><span class="ct-code" title={tag.externalKey}>{tag.externalKey}</span></td>
+                                    <template lwc:if={isContextTab}>
+                                        <td><div class="slds-truncate">{tag.subGroup}</div></td>
+                                    </template>
+                                    <template lwc:if={canManageCategories}>
+                                        <td>
+                                            <div class="ct-cell-with-tip">
+                                                <template lwc:if={tag.hasCategoryDescription}>
+                                                    <span class="ct-has-tip" title={tag.categoryDescription}>{tag.category}</span>
+                                                    <lightning-helptext class="ct-tip-icon" content={tag.categoryDescription}></lightning-helptext>
+                                                </template>
+                                                <template lwc:else>
+                                                    <span class="slds-truncate" title={tag.category}>{tag.category}</span>
+                                                </template>
+                                            </div>
+                                        </td>
+                                    </template>
+                                    <td>
+                                        <div class="ct-cell-with-tip">
+                                            <template lwc:if={tag.hasTooltip}>
+                                                <span class="ct-has-tip" title={tag.tooltip}>{tag.tooltip}</span>
+                                                <lightning-helptext class="ct-tip-icon" content={tag.tooltip}></lightning-helptext>
+                                            </template>
+                                            <template lwc:else>
+                                                <span class="slds-truncate slds-text-color_weak">—</span>
+                                            </template>
+                                        </div>
+                                    </td>
+                                    <td>{tag.statusLabel}</td>
+                                    <td class="slds-text-align_right">
+                                        <lightning-button-group>
+                                            <lightning-button
+                                                label="Edit"
+                                                data-id={tag.id}
+                                                onclick={handleEditTag}>
+                                            </lightning-button>
+                                            <lightning-button
+                                                label={tag.toggleLabel}
+                                                data-id={tag.id}
+                                                onclick={handleToggleActive}>
+                                            </lightning-button>
+                                        </lightning-button-group>
+                                    </td>
+                                </tr>
+                            </template>
+                            <template lwc:if={hasNoTags}>
+                                <tr>
+                                    <td colspan={emptyRowColspan} class="slds-text-align_center slds-p-around_medium slds-text-color_weak">
+                                        No tags in this dimension yet. Click <strong>New Tag</strong> to add one.
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+        </div>
+
+        <template lwc:if={isModalOpen}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">{modalTitle}</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <div class="slds-grid slds-wrap slds-gutters_small">
+                            <div class="slds-col slds-size_1-of-2">
+                                <lightning-input
+                                    label="Label (Name)"
+                                    name="name"
+                                    value={form.name}
+                                    required
+                                    onchange={handleFormChange}>
+                                </lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-2">
+                                <lightning-input
+                                    label="Tag Code"
+                                    name="code"
+                                    placeholder="#vp_fast"
+                                    value={form.code}
+                                    required
+                                    onchange={handleFormChange}>
+                                </lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                <lightning-combobox
+                                    label="Dimension"
+                                    name="dimension"
+                                    value={form.dimension}
+                                    options={dimensionOptions}
+                                    required
+                                    onchange={handleFormChange}>
+                                </lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                <lightning-input
+                                    label="External Key (immutable)"
+                                    name="externalKey"
+                                    placeholder="Auto-generated from code if blank"
+                                    value={form.externalKey}
+                                    disabled={isEditingExisting}
+                                    onchange={handleFormChange}>
+                                </lightning-input>
+                            </div>
+                            <template lwc:if={isFormContext}>
+                                <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                    <lightning-combobox
+                                        label="Context Sub-Group"
+                                        name="subGroup"
+                                        value={form.subGroup}
+                                        options={subGroupOptions}
+                                        onchange={handleFormChange}>
+                                    </lightning-combobox>
+                                </div>
+                            </template>
+                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                <lightning-combobox
+                                    label="Category"
+                                    name="categoryId"
+                                    value={form.categoryId}
+                                    options={formCategoryOptions}
+                                    placeholder={formCategoryPlaceholder}
+                                    disabled={isFormCategoryDisabled}
+                                    field-level-help="Categories are managed in the Categories section of each dimension."
+                                    onchange={handleCategoryChange}>
+                                </lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
+                                <lightning-textarea
+                                    label="Tag Description (used for search)"
+                                    name="description"
+                                    value={form.description}
+                                    onchange={handleFormChange}>
+                                </lightning-textarea>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-m-top_small">
+                                <lightning-textarea
+                                    label="Tooltip Description (shown on hover)"
+                                    name="tooltip"
+                                    value={form.tooltip}
+                                    onchange={handleFormChange}>
+                                </lightning-textarea>
+                            </div>
+                            <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                <lightning-input
+                                    type="number"
+                                    label="Display Order"
+                                    name="displayOrder"
+                                    value={form.displayOrder}
+                                    onchange={handleFormChange}>
+                                </lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-2 slds-m-top_large">
+                                <lightning-input
+                                    type="checkbox"
+                                    label="Active"
+                                    name="isActive"
+                                    checked={form.isActive}
+                                    onchange={handleFormCheckboxChange}>
+                                </lightning-input>
+                            </div>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={handleCloseModal}></lightning-button>
+                        <lightning-button
+                            variant="brand"
+                            label="Save"
+                            class="slds-m-left_x-small"
+                            disabled={isSaving}
+                            onclick={handleSaveTag}>
+                        </lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <template lwc:if={isCategoryModalOpen}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-modal__title">{categoryModalTitle}</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-input
+                            label="Dimension"
+                            value={categoryForm.dimension}
+                            disabled>
+                        </lightning-input>
+                        <lightning-input
+                            class="slds-m-top_small"
+                            label="Category Name"
+                            name="name"
+                            value={categoryForm.name}
+                            required
+                            onchange={handleCategoryFormChange}>
+                        </lightning-input>
+                        <lightning-textarea
+                            class="slds-m-top_small"
+                            label="Category Description (hover tooltip on category)"
+                            name="description"
+                            value={categoryForm.description}
+                            onchange={handleCategoryFormChange}>
+                        </lightning-textarea>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={handleCloseCategoryModal}></lightning-button>
+                        <lightning-button
+                            variant="brand"
+                            label="Save"
+                            class="slds-m-left_x-small"
+                            disabled={isCategorySaving}
+                            onclick={handleSaveCategory}>
+                        </lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

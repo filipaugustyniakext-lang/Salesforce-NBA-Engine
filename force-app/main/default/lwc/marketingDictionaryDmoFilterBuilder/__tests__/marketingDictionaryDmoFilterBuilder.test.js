@@ -26,8 +26,11 @@ const button = (element, label) => all(element, '.dmo-filter__actions lightning-
 const field = (root, tag, label) => Array.from(root.querySelectorAll(tag)).find(item => item.label === label);
 const inShadow = (element, tag, label) => field(element.shadowRoot, tag, label);
 
-async function mount(value) {
+async function mount(value, props = {}) {
     const element = createElement('c-marketing-dictionary-dmo-filter-builder', { is: MarketingDictionaryDmoFilterBuilder });
+    Object.entries(props).forEach(([key, val]) => {
+        element[key] = val;
+    });
     if (value !== undefined) element.value = value;
     const events = [];
     element.addEventListener('filterchange', event => events.push(['filter', event.detail.value]));
@@ -56,11 +59,29 @@ describe('c-marketing-dictionary-dmo-filter-builder', () => {
 
     it('loads the DMO columns and starts without conditions', async () => {
         const { element, events } = await mount();
-        expect(getData360DmoFields).toHaveBeenCalledWith({ dmoApiName: 'UnifiedIndividual__dlm' });
+        expect(getData360DmoFields).toHaveBeenCalledWith({ dmoApiName: 'ssot__Individual__dlm' });
         expect(all(element, '.dmo-filter__condition')).toHaveLength(0);
         expect(button(element, 'Add condition').disabled).toBe(false);
         expect(button(element, 'Test count')).toBeUndefined();
         expect(events).toEqual([]);
+    });
+
+    it('uses custom dmoApiName for column lookup, header and serialised JSON', async () => {
+        const { element, events } = await mount(undefined, { dmoApiName: 'ssot__ContactPointConsent__dlm', hidePreview: true });
+        expect(getData360DmoFields).toHaveBeenCalledWith({ dmoApiName: 'ssot__ContactPointConsent__dlm' });
+        expect(element.shadowRoot.textContent).toContain('Filter on ssot__ContactPointConsent__dlm');
+
+        button(element, 'Add condition').click();
+        await flush();
+        inShadow(element, 'lightning-combobox', 'Column').dispatchEvent(new CustomEvent('change', { detail: { value: 'Profile_Type__c' } }));
+        inShadow(element, 'lightning-input', 'Value').dispatchEvent(new CustomEvent('change', { detail: { value: 'OPT_IN' } }));
+        await flush();
+        expect(lastFilter(events).dmo).toBe('ssot__ContactPointConsent__dlm');
+        expect(button(element, 'Test count')).toBeUndefined();
+
+        element.dmoApiName = 'ssot__ContactPointEmail__dlm';
+        await flush();
+        expect(getData360DmoFields).toHaveBeenCalledWith({ dmoApiName: 'ssot__ContactPointEmail__dlm' });
     });
 
     it('reports a column load failure and blocks adding conditions', async () => {
@@ -90,7 +111,7 @@ describe('c-marketing-dictionary-dmo-filter-builder', () => {
         await flush();
         expect(lastFilter(events)).toEqual({
             version: 1,
-            dmo: 'UnifiedIndividual__dlm',
+            dmo: 'ssot__Individual__dlm',
             logic: 'AND',
             conditions: [{ field: 'age__c', type: 'number', operator: 'gte', value: '18' }]
         });
@@ -202,7 +223,7 @@ describe('c-marketing-dictionary-dmo-filter-builder', () => {
     });
 
     it('tests the count and shows it with its share of the total', async () => {
-        const json = JSON.stringify({ version: 1, dmo: 'UnifiedIndividual__dlm', logic: 'AND', conditions: [{ field: 'Profile_Type__c', type: 'text', operator: 'eq', value: 'B2C' }] });
+        const json = JSON.stringify({ version: 1, dmo: 'ssot__Individual__dlm', logic: 'AND', conditions: [{ field: 'Profile_Type__c', type: 'text', operator: 'eq', value: 'B2C' }] });
         const { element } = await mount(json);
         jest.advanceTimersByTime(500);
         await flush();

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tag_Description__c</fullName>
+    <description>Full description of the tag used for search filtering and operator guidance.</description>
+    <label>Tag Description</label>
+    <length>1000</length>
+    <visibleLines>3</visibleLines>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+</CustomField>

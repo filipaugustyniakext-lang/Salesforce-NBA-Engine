@@ -792,4 +792,124 @@ private class MarketingDictionaryManagerControllerTest {
         }
         System.assertEquals(true, failed);
     }
+
+    @IsTest
+    static void channelConsentSaveUpdateDuplicateAndDelete() {
+        Id channelRt = Schema.SObjectType.Marketing_Dictionary__c
+            .getRecordTypeInfosByDeveloperName().get('Channel').getRecordTypeId();
+        Marketing_Dictionary__c channel = new Marketing_Dictionary__c(
+            Name = 'ConsentEmail' + String.valueOf(Datetime.now().getTime()),
+            RecordTypeId = channelRt,
+            Is_Active__c = true
+        );
+        Marketing_Dictionary__c audience = new Marketing_Dictionary__c(
+            Name = 'Customer' + String.valueOf(Datetime.now().getTime()),
+            RecordTypeId = productDictRt(),
+            Dictionary_Sub_Type__c = 'Audience Type'
+        );
+        insert new List<Marketing_Dictionary__c>{ channel, audience };
+
+        String consentPayload = JSON.serialize(new Map<String, Object>{
+            'Channel__c' => channel.Id,
+            'Audience_Type_Dict__c' => audience.Id,
+            'Individual_Filter_JSON__c' => '{"version":1,"dmo":"ssot__Individual__dlm","logic":"AND","conditions":[]}',
+            'Related_DMO__c' => 'ssot__ContactPointConsent__dlm',
+            'Related_Join_JSON__c' => '{"fromEntity":"ssot__ContactPointConsent__dlm","toEntity":"ssot__Individual__dlm","fromAttribute":"ssot__PartyId__c","toAttribute":"ssot__Id__c","cardinality":"NTOONE"}',
+            'Related_Filter_JSON__c' => '{"version":1,"dmo":"ssot__ContactPointConsent__dlm","logic":"AND","conditions":[]}',
+            'Cached_Count__c' => 42
+        });
+
+        Id savedId = MarketingDictionaryManagerController.saveChannelConsent(consentPayload);
+        System.assertNotEquals(null, savedId);
+
+        Channel_Consent__c saved = [
+            SELECT Id, Channel__c, Audience_Type_Dict__c, Related_DMO__c, Cached_Count__c, Count_Refreshed_On__c
+            FROM Channel_Consent__c
+            WHERE Id = :savedId
+        ];
+        System.assertEquals(42, saved.Cached_Count__c);
+        System.assertNotEquals(null, saved.Count_Refreshed_On__c);
+
+        Boolean duplicateRejected = false;
+        try {
+            MarketingDictionaryManagerController.saveChannelConsent(consentPayload);
+        } catch (AuraHandledException e) {
+            duplicateRejected = true;
+            System.assert(e.getMessage().contains('already has a consent definition'), e.getMessage());
+        }
+        System.assertEquals(true, duplicateRejected);
+
+        List<Marketing_Dictionary__c> channels = MarketingDictionaryManagerController.getChannelRecords();
+        Boolean foundChild = false;
+        for (Marketing_Dictionary__c ch : channels) {
+            if (ch.Id == channel.Id && ch.Channel_Consents__r != null && ch.Channel_Consents__r.size() == 1) {
+                foundChild = ch.Channel_Consents__r[0].Id == savedId
+                    && ch.Channel_Consents__r[0].Cached_Count__c == 42;
+            }
+        }
+        System.assertEquals(true, foundChild, 'getChannelRecords should include Channel_Consents__r');
+
+        MarketingDictionaryManagerController.deleteChannelConsent(savedId);
+        System.assertEquals(0, [SELECT COUNT() FROM Channel_Consent__c WHERE Id = :savedId]);
+    }
+
+    @IsTest
+    static void parseIndividualRelatedDmosPrefersNToOnePointingToIndividual() {
+        Map<String, Object> payload = new Map<String, Object>{
+            'metadata' => new List<Object>{
+                new Map<String, Object>{
+                    'name' => 'ssot__Individual__dlm',
+                    'displayName' => 'Individual',
+                    'relationships' => new List<Object>{
+                        new Map<String, Object>{
+                            'fromEntity' => 'ssot__Individual__dlm',
+                            'toEntity' => 'ssot__ContactPointConsent__dlm',
+                            'fromEntityAttribute' => 'ssot__Id__c',
+                            'toEntityAttribute' => 'ssot__PartyId__c',
+                            'cardinality' => 'ONETOMANY'
+                        },
+                        new Map<String, Object>{
+                            'fromEntity' => 'ssot__Individual__dlm',
+                            'toEntity' => 'ssot__Individual__dlm',
+                            'fromEntityAttribute' => 'ssot__Id__c',
+                            'toEntityAttribute' => 'ssot__Id__c',
+                            'cardinality' => 'ONETOONE'
+                        }
+                    }
+                },
+                new Map<String, Object>{
+                    'name' => 'ssot__ContactPointConsent__dlm',
+                    'displayName' => 'Contact Point Consent',
+                    'relationships' => new List<Object>{
+                        new Map<String, Object>{
+                            'fromEntity' => 'ssot__ContactPointConsent__dlm',
+                            'toEntity' => 'ssot__Individual__dlm',
+                            'fromEntityAttribute' => 'ssot__PartyId__c',
+                            'toEntityAttribute' => 'ssot__Id__c',
+                            'cardinality' => 'NTOONE'
+                        },
+                        new Map<String, Object>{
+                            'fromEntity' => 'ssot__ContactPointConsent__dlm',
+                            'toEntity' => 'ssot__Account__dlm',
+                            'fromEntityAttribute' => 'ssot__AccountId__c',
+                            'toEntityAttribute' => 'ssot__Id__c',
+                            'cardinality' => 'NTOONE'
+                        }
+                    }
+                }
+            }
+        };
+
+        List<Map<String, String>> related = MarketingDictionaryManagerController.parseIndividualRelatedDmos(
+            new List<Object>{ payload }
+        );
+        System.assertEquals(1, related.size(), related);
+        System.assertEquals('Contact Point Consent (ssot__ContactPointConsent__dlm)', related[0].get('label'));
+        System.assertEquals('ssot__ContactPointConsent__dlm', related[0].get('value'));
+        System.assertEquals('ssot__ContactPointConsent__dlm', related[0].get('fromEntity'));
+        System.assertEquals('ssot__Individual__dlm', related[0].get('toEntity'));
+        System.assertEquals('ssot__PartyId__c', related[0].get('fromAttribute'));
+        System.assertEquals('ssot__Id__c', related[0].get('toAttribute'));
+        System.assertEquals('NTOONE', related[0].get('cardinality'));
+    }
 }
