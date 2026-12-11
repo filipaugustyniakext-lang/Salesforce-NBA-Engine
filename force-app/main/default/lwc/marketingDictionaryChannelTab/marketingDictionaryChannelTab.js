@@ -377,6 +377,11 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     get channelCount() { return getVisibleChannelRecords(this._rawChannels).length; }
     get hasChannels() { return !this.isLoading && this.channelCount > 0; }
     get isEmpty() { return !this.isLoading && this.channelCount === 0; }
+    get emptyChannelsMessage() {
+        return this.isEmpty
+            ? 'No channels defined yet. Use + to create a channel.'
+            : 'Select a channel from the list.';
+    }
     get channelModalTitle() { return this.editChannel.Id ? 'Edit Channel' : 'New Channel'; }
     get cooldownModalTitle() { return this.editCooldown.Id ? 'Edit Cooldown Rule' : 'New Cooldown Rule'; }
     get dayRuleModalTitle() { return `Restrictions for ${this.editDayRule.Day_Of_Week__c || '—'}`; }

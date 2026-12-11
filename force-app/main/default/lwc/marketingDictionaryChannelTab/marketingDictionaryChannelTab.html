@@ -6,45 +6,51 @@
                 <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{channelCount}</span>
             </h2>
         </div>
-        <div class="slds-col slds-no-flex">
-            <lightning-button label="New Channel" icon-name="utility:add" variant="brand" onclick={handleNewChannel}></lightning-button>
-        </div>
     </div>
 
     <template lwc:if={isLoading}>
         <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
     </template>
 
-    <template lwc:elseif={hasChannels}>
+    <template lwc:else>
         <div class="ch-layout">
 
             <!-- Vertical channel list -->
             <div class="ch-sidebar">
-                <template for:each={channels} for:item="ch">
-                    <button key={ch.Id}
-                        class={ch.sidebarClass}
-                        data-id={ch.Id}
-                        title={ch.statusLabel}
-                        onclick={handleSelectChannel}>
-                        <template lwc:if={ch.Channel_Icon__c}>
-                            <lightning-icon icon-name={ch.Channel_Icon__c} size="x-small"
-                                alternative-text={ch.Name} class="slds-m-right_x-small">
-                            </lightning-icon>
-                        </template>
-                        <div class="ch-sidebar__name-row">
-                            <span class="ch-sidebar__name">{ch.displayName}</span>
-                            <span class="ch-sidebar__comm-badges">
-                                <template for:each={ch.commBadges} for:item="badge">
-                                    <span key={badge.key} class="slds-badge ch-sidebar__comm-badge">{badge.label}</span>
-                                </template>
-                            </span>
-                        </div>
-                        <template lwc:if={ch.mainChannelBadge}>
-                            <span class="slds-badge slds-badge_lightest ch-sidebar__main-badge">{ch.mainChannelBadge}</span>
-                        </template>
-                        <span class={ch.statusClass}>{ch.statusLabel}</span>
-                    </button>
-                </template>
+                <div class="ch-sidebar__list">
+                    <template for:each={channels} for:item="ch">
+                        <button key={ch.Id}
+                            class={ch.sidebarClass}
+                            data-id={ch.Id}
+                            title={ch.statusLabel}
+                            onclick={handleSelectChannel}>
+                            <template lwc:if={ch.Channel_Icon__c}>
+                                <lightning-icon icon-name={ch.Channel_Icon__c} size="x-small"
+                                    alternative-text={ch.Name} class="slds-m-right_x-small">
+                                </lightning-icon>
+                            </template>
+                            <div class="ch-sidebar__name-row">
+                                <span class="ch-sidebar__name">{ch.displayName}</span>
+                                <span class="ch-sidebar__comm-badges">
+                                    <template for:each={ch.commBadges} for:item="badge">
+                                        <span key={badge.key} class="slds-badge ch-sidebar__comm-badge">{badge.label}</span>
+                                    </template>
+                                </span>
+                            </div>
+                            <template lwc:if={ch.mainChannelBadge}>
+                                <span class="slds-badge slds-badge_lightest ch-sidebar__main-badge">{ch.mainChannelBadge}</span>
+                            </template>
+                            <span class={ch.statusClass}>{ch.statusLabel}</span>
+                        </button>
+                    </template>
+                </div>
+                <button type="button"
+                    class="ch-sidebar__add"
+                    title="Add Channel Definition +"
+                    aria-label="Add Channel Definition +"
+                    onclick={handleNewChannel}>
+                    <span class="ch-sidebar__add-label">Add Channel Definition +</span>
+                </button>
             </div>
 
             <!-- Detail panel -->
@@ -255,15 +261,14 @@
                     </div>
 
                 </template>
+                <template lwc:else>
+                    <div class="slds-p-around_medium">
+                        <p class="slds-text-body_small slds-text-color_weak">{emptyChannelsMessage}</p>
+                    </div>
+                </template>
             </div>
 
         </div>
-    </template>
-
-    <template lwc:else>
-        <template lwc:if={isEmpty}>
-            <p class="slds-text-body_small slds-text-color_weak">No channels defined yet.</p>
-        </template>
     </template>
 
     <!-- Channel modal -->
