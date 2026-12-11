@@ -1,0 +1,48 @@
+---
+description: Prevent overwriting Dominik Machowiak's work during Salesforce MCP deployments for Marketing Dictionary Custom App
+globs: **/*
+alwaysApply: true
+---
+
+# Salesforce MCP Deployment Guardrail — Marketing Dictionary Custom App
+
+## Core Rule
+Before **every** deployment to any Salesforce org (Marketing Cloud Next) via MCP, you **must** check whether the deployment could overwrite, revert, or conflict with work belonging to **Dominik Machowiak**.
+
+Never run a deploy MCP tool blindly when potential overlap exists. If you detect any area of potential overwrite, **pause deployment** and ask the user explicitly **where** (file/component/org path) and **what** (specific metadata, fields, logic, layout, or config) could be overwritten so we can decide together how to proceed.
+
+---
+
+## Mandatory Pre-Deploy Check (Run Before Any Deploy)
+
+1. **Identify Candidate Metadata & Files**
+   - List all local files, metadata components, and Salesforce items included in the planned deployment.
+   - Map each item to its component type (e.g., LWC, Apex, Flow, Data Cloud / Marketing Cloud Next config, Custom Object/Field, Permission Set, FlexiPage, Experience/App config).
+
+2. **Check Git / Repo Activity via MCP**
+   - Fetch latest remote state and inspect recent commits, branches, stashes, or open PRs/diffs touching the same paths or metadata components.
+   - Flag any file or component modified by **Dominik Machowiak** (match by git author name, email, or commit/PR attribution) that overlaps with or sits adjacent to the deployment set.
+
+3. **Check Target Salesforce Org State via MCP (When Org Read/Query Tools Are Available)**
+   - Inspect target org metadata/records/timestamps (`LastModifiedBy`, `LastModifiedDate`, or retrieved metadata diff) for the components being deployed.
+   - Flag any component in the target org modified by Dominik Machowiak—or differing from the local/deployed baseline in a way that local files would clobber—especially shared containers (e.g., Lightning App, FlexiPage, Permission Set, shared Apex/LWC utilities, Data Cloud / MC Next mappings).
+
+4. **Check Ownership Boundaries (Marketing Dictionary Custom App)**
+   - Verify whether any component falls outside the current user's assigned area or touches shared/cross-cutting artifacts where Dominik works. Treat shared artifacts as high-risk even if line/hunk diffs look small.
+
+---
+
+## When Potential Overwrite Is Found: Stop & Report Clearly
+
+Do **not** execute the deployment yet. Present a concise report containing:
+
+1. **Where** — Exact file paths, metadata API names/types, and target Salesforce org/environment.
+2. **What** — Specific elements at risk of being overwritten (e.g., functions, fields, flow nodes, layout assignments, permissions, or config entries) and why the conflict exists (e.g., Dominik modified on branch/commit `X`, org has newer `LastModifiedBy` Dominik, or shared parent file).
+3. **Decision Options** — Ask the user how to handle each conflict before deploying (for example: deploy only non-conflicting components, merge/incorporate Dominik's changes first, inspect diff details, or explicitly confirm overwrite).
+
+---
+
+## Safe-to-Proceed Condition
+Only trigger the MCP deployment tool when:
+- The pre-deploy check found **no** conflicting or potentially overwritten work from Dominik Machowiak, **or**
+- The user has explicitly reviewed the reported **where** and **what** conflicts and confirmed the exact action to take.
