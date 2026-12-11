@@ -306,7 +306,8 @@ public with sharing class MarketingDictionaryController {
     @AuraEnabled(cacheable=true)
     public static List<Marketing_Dictionary__c> getChannelDictionaryRecords() {
         return [
-            SELECT Id, Name, Channel_Icon__c, Is_Active__c, Main_Channel__c, Use_Templates__c
+            SELECT Id, Name, Channel_Icon__c, Is_Active__c, Main_Channel__c, Use_Templates__c,
+                (SELECT Id FROM Channel_Consents__r LIMIT 1)
             FROM Marketing_Dictionary__c
             WHERE RecordType.DeveloperName = 'Channel'
             ORDER BY Name ASC

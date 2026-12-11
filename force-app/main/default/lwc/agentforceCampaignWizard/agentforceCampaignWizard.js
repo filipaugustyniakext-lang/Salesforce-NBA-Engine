@@ -560,6 +560,7 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
 
     /** Channel type → dictionary Channel_Icon__c (first row wins per type). */
     channelIconByType = {};
+    _channelConsentByName = {};
 
     // --- EDIT MODE PRE-SELECTED VALUES ---
     editProductFamilyValues = null;
@@ -1571,6 +1572,7 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         if (data) {
             const groupMap = {};
             const allChannels = [];
+            const consentByName = {};
 
             const iconByType = {};
             data.forEach(rec => {
@@ -1591,13 +1593,16 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
                 const isActive = this.editChannelValues
                     ? this.editChannelValues.includes(rec.Name)
                     : false;
+                const hasConsent = Array.isArray(rec.Channel_Consents__r) && rec.Channel_Consents__r.length > 0;
+                consentByName[rec.Name] = hasConsent;
                 allChannels.push({
                     label: rec.Name,
                     value: rec.Name,
                     channelType: type,
                     icon,
                     checked: isActive,
-                    disabled
+                    disabled,
+                    hasConsent
                 });
                 groupMap[type].items.push({
                     label: rec.Name,
@@ -1615,6 +1620,7 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             });
 
             this.channelIconByType = iconByType;
+            this._channelConsentByName = consentByName;
             this.channelGroups = Object.values(groupMap);
             this.channels = allChannels;
             const enabledChannels = allChannels.filter(c => !c.disabled);
@@ -3493,6 +3499,36 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             issues.push(this._issue('channels', 'Enable at least one channel on Channels & Copy.'));
         }
         return issues;
+    }
+
+    get tierHonorsMarketingConsents() {
+        return this.selectedTierRecord?.Honor_Marketing_Consents__c === true;
+    }
+
+    get enabledChannelsMissingConsent() {
+        const consentByName = this._channelConsentByName || {};
+        return (this.channels || [])
+            .filter(ch => ch.checked && !ch.disabled && consentByName[ch.value] !== true)
+            .map(ch => ch.label || ch.value);
+    }
+
+    get showConsentWarning() {
+        return this.tierHonorsMarketingConsents && this.enabledChannelsMissingConsent.length > 0;
+    }
+
+    get showConsentNotRequiredInfo() {
+        return !this.tierHonorsMarketingConsents && this.hasSelectedChannel;
+    }
+
+    get consentWarningMessage() {
+        const names = this.enabledChannelsMissingConsent;
+        if (!names.length) return '';
+        const list = names.join(', ');
+        return `This campaign tier honors marketing consents, but these enabled channels have no consent definition yet: ${list}. Configure them under Marketing Dictionary → Channels → Consents.`;
+    }
+
+    get consentInfoMessage() {
+        return 'Marketing consents are not required by the selected campaign tier. Channel consent definitions are optional for this campaign.';
     }
 
     get topicOfferingActivationIssues() {

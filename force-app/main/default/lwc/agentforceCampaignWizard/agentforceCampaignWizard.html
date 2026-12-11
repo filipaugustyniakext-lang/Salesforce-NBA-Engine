@@ -1039,6 +1039,25 @@
                                             Enable channels with the toggles, then assign published message variants per channel.
                                         </p>
 
+                                        <template lwc:if={showConsentWarning}>
+                                            <div class="slds-notify slds-notify_alert slds-alert_warning slds-m-bottom_medium" role="alert">
+                                                <span class="slds-assistive-text">warning</span>
+                                                <span class="slds-icon_container slds-icon-utility-warning slds-m-right_x-small">
+                                                    <lightning-icon icon-name="utility:warning" size="x-small" alternative-text="Warning"></lightning-icon>
+                                                </span>
+                                                <h2>{consentWarningMessage}</h2>
+                                            </div>
+                                        </template>
+                                        <template lwc:elseif={showConsentNotRequiredInfo}>
+                                            <div class="slds-notify slds-notify_alert slds-theme_info slds-m-bottom_medium" role="status">
+                                                <span class="slds-assistive-text">info</span>
+                                                <span class="slds-icon_container slds-icon-utility-info slds-m-right_x-small">
+                                                    <lightning-icon icon-name="utility:info" size="x-small" alternative-text="Info"></lightning-icon>
+                                                </span>
+                                                <h2>{consentInfoMessage}</h2>
+                                            </div>
+                                        </template>
+
                                         <div class="copy-assignment-layout slds-grid">
                                             <!-- Vertical Channel Tabs (all active dictionary channel types) -->
                                             <div class="slds-col slds-size_1-of-6 copy-tabs-sidebar">

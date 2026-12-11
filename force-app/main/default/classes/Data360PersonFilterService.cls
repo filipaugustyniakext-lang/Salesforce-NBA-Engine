@@ -1,21 +1,27 @@
 /**
- * Person values (Customer Type and Audience Type) are defined by a filter on the Data360 DMO UnifiedIndividual__dlm,
- * which has one row per unified person (the Individual DMO holds a row per source record, so customers coming from
- * GCP_CUSTOMER, their CRM Person Accounts and Contacts would be counted several times).
- * The filter is stored as JSON on Marketing_Dictionary__c.Data360_Filter_JSON__c:
- *   { "version": 1, "dmo": "UnifiedIndividual__dlm", "logic": "AND|OR", "conditions": [
- *       { "field": "Profile_Type__c", "type": "text", "operator": "eq", "value": "B2C" },
- *       { "logic": "OR", "conditions": [ ... ] } ] }
+ * Shared Data360 filter SQL for Person Audience/Customer filters and Channel Consents.
+ * Counts distinct Unified Individuals via:
+ *   UnifiedIndividual__dlm → IndividualIdentityLink__dlm → ssot__Individual__dlm
+ * Filters apply on Individual (alias ind). Optional consent related DMOs join as alias rel.
+ * Filter JSON:
+ *   { "version": 1, "dmo": "ssot__Individual__dlm", "logic": "AND|OR", "conditions": [ ... ] }
+ * Legacy filters with dmo UnifiedIndividual__dlm are still accepted; conditions still bind to ind.
  * Operators: eq neq gt gte lt lte between in notIn contains startsWith endsWith isNull isNotNull.
- * Types: text number date timestamp boolean. Values are never concatenated raw: each is parsed for its declared
- * type and rendered as a literal, so the generated SQL is safe whatever the JSON contains.
+ * Types: text number date timestamp boolean. Values are never concatenated raw.
  */
 public with sharing class Data360PersonFilterService {
-    public static final String DEFAULT_DMO = 'UnifiedIndividual__dlm';
+    public static final String UNIFIED_DMO = 'UnifiedIndividual__dlm';
+    public static final String LINK_DMO = 'IndividualIdentityLink__dlm';
+    public static final String INDIVIDUAL_DMO = 'ssot__Individual__dlm';
+    /** Preferred DMO written by new filter builders. */
+    public static final String DEFAULT_DMO = INDIVIDUAL_DMO;
+    /** Legacy Person filters stored against UnifiedIndividual. */
+    public static final String LEGACY_DMO = UNIFIED_DMO;
     public static final Integer MAX_CONDITIONS = 25;
     public static final Integer MAX_VALUES = 100;
     public static final Integer MAX_VALUE_LENGTH = 255;
     public static final Integer MAX_JSON_LENGTH = 30000;
+    private static final Pattern DMO_PATTERN = Pattern.compile('^[A-Za-z][A-Za-z0-9_]{0,79}$');
 
     public class FilterException extends Exception {}
 
@@ -60,10 +66,10 @@ public with sharing class Data360PersonFilterService {
     }
 
     public static String buildCountSql(String filterJson) {
-        Map<String, Object> root = parseRoot(filterJson);
+        Map<String, Object> root = parseRoot(filterJson, personAllowedDmos());
         Counter counter = new Counter();
-        String clause = buildGroup(root, 0, counter);
-        return 'SELECT COUNT(*) AS cnt FROM ' + DEFAULT_DMO + ' WHERE ' + clause;
+        String clause = buildGroup(root, 0, counter, 'ind');
+        return 'SELECT COUNT(DISTINCT ui.ssot__Id__c) AS cnt FROM ' + individualJoinFromClause() + ' WHERE ' + clause;
     }
 
     public static Long count(String filterJson) {
@@ -71,12 +77,90 @@ public with sharing class Data360PersonFilterService {
     }
 
     public static Long totalCount() {
-        return executor.count('SELECT COUNT(*) AS cnt FROM ' + DEFAULT_DMO);
+        return executor.count('SELECT COUNT(DISTINCT ui.ssot__Id__c) AS cnt FROM ' + individualJoinFromClause());
+    }
+
+    /**
+     * Channel Consent count SQL: Individual filters on ind, optional related DMO join as rel.
+     * At least one of individualFilterJson or relatedDmo must be provided.
+     */
+    public static String buildConsentCountSql(
+        String individualFilterJson,
+        String relatedDmo,
+        String relatedJoinJson,
+        String relatedFilterJson
+    ) {
+        Boolean hasIndividual = String.isNotBlank(individualFilterJson);
+        Boolean hasRelated = String.isNotBlank(relatedDmo);
+        if (!hasIndividual && !hasRelated) {
+            throw new FilterException('Add an Individual filter and/or a related consent DMO.');
+        }
+
+        String sql = 'SELECT COUNT(DISTINCT ui.ssot__Id__c) AS cnt FROM ' + individualJoinFromClause();
+        List<String> whereParts = new List<String>();
+
+        if (hasIndividual) {
+            Map<String, Object> individualRoot = parseRoot(individualFilterJson, personAllowedDmos());
+            Counter counter = new Counter();
+            whereParts.add(buildGroup(individualRoot, 0, counter, 'ind'));
+        }
+
+        if (hasRelated) {
+            String dmo = relatedDmo.trim();
+            if (!DMO_PATTERN.matcher(dmo).matches() || !dmo.toLowerCase().endsWith('__dlm')) {
+                throw new FilterException('"' + safeLabel(dmo) + '" is not a valid related DMO API name.');
+            }
+            Map<String, Object> join = parseRelatedJoin(relatedJoinJson);
+            String fromAttr = text(join.get('fromAttribute'));
+            String toAttr = text(join.get('toAttribute'));
+            if (String.isBlank(fromAttr) || !COLUMN_PATTERN.matcher(fromAttr).matches()) {
+                throw new FilterException('Related join fromAttribute is not a valid column name.');
+            }
+            if (String.isBlank(toAttr) || !COLUMN_PATTERN.matcher(toAttr).matches()) {
+                throw new FilterException('Related join toAttribute is not a valid column name.');
+            }
+            sql += ' INNER JOIN ' + dmo + ' rel ON rel.' + fromAttr + ' = ind.' + toAttr;
+            if (String.isNotBlank(relatedFilterJson)) {
+                Map<String, Object> relatedRoot = parseRoot(relatedFilterJson, new Set<String>{ dmo, DEFAULT_DMO, LEGACY_DMO });
+                Counter relatedCounter = new Counter();
+                whereParts.add(buildGroup(relatedRoot, 0, relatedCounter, 'rel'));
+            }
+        }
+
+        if (!whereParts.isEmpty()) {
+            sql += ' WHERE ' + String.join(whereParts, ' AND ');
+        }
+        return sql;
+    }
+
+    public static Long countConsent(
+        String individualFilterJson,
+        String relatedDmo,
+        String relatedJoinJson,
+        String relatedFilterJson
+    ) {
+        return executor.count(buildConsentCountSql(
+            individualFilterJson,
+            relatedDmo,
+            relatedJoinJson,
+            relatedFilterJson
+        ));
+    }
+
+    @TestVisible
+    private static String individualJoinFromClause() {
+        return UNIFIED_DMO + ' ui'
+            + ' INNER JOIN ' + LINK_DMO + ' iil ON iil.UnifiedRecordId__c = ui.ssot__Id__c'
+            + ' INNER JOIN ' + INDIVIDUAL_DMO + ' ind ON ind.ssot__Id__c = iil.SourceRecordId__c';
+    }
+
+    private static Set<String> personAllowedDmos() {
+        return new Set<String>{ DEFAULT_DMO, LEGACY_DMO };
     }
 
     // ─── Parsing ─────────────────────────────────────────────────────────────
 
-    private static Map<String, Object> parseRoot(String filterJson) {
+    private static Map<String, Object> parseRoot(String filterJson, Set<String> allowedDmos) {
         if (String.isBlank(filterJson)) {
             throw new FilterException('No filter is defined.');
         }
@@ -98,16 +182,32 @@ public with sharing class Data360PersonFilterService {
             throw new FilterException('Unsupported filter version ' + version + '.');
         }
         Object dmo = root.get('dmo');
-        if (dmo != null && String.valueOf(dmo) != DEFAULT_DMO) {
+        if (dmo != null && (allowedDmos == null || !allowedDmos.contains(String.valueOf(dmo)))) {
             throw new FilterException(
                 'This filter was built on ' + safeLabel(String.valueOf(dmo)) + '. Filters now use ' + DEFAULT_DMO
-                + ' (one row per unified person): open the value and rebuild the filter.'
+                + ' (Individual via Identity Link): open the value and rebuild the filter.'
             );
         }
         return root;
     }
 
-    private static String buildGroup(Map<String, Object> node, Integer depth, Counter counter) {
+    private static Map<String, Object> parseRelatedJoin(String relatedJoinJson) {
+        if (String.isBlank(relatedJoinJson)) {
+            throw new FilterException('Related DMO join metadata is required.');
+        }
+        Object parsed;
+        try {
+            parsed = JSON.deserializeUntyped(relatedJoinJson);
+        } catch (Exception e) {
+            throw new FilterException('Related join metadata is not valid JSON.');
+        }
+        if (!(parsed instanceof Map<String, Object>)) {
+            throw new FilterException('Related join metadata must be a JSON object.');
+        }
+        return (Map<String, Object>) parsed;
+    }
+
+    private static String buildGroup(Map<String, Object> node, Integer depth, Counter counter, String alias) {
         String logic = node.get('logic') == null ? 'AND' : String.valueOf(node.get('logic')).toUpperCase();
         if (logic != 'AND' && logic != 'OR') {
             throw new FilterException('Group logic must be AND or OR.');
@@ -126,13 +226,13 @@ public with sharing class Data360PersonFilterService {
                 if (depth >= 1) {
                     throw new FilterException('Groups can only be nested once.');
                 }
-                parts.add('(' + buildGroup(child, depth + 1, counter) + ')');
+                parts.add('(' + buildGroup(child, depth + 1, counter, alias) + ')');
             } else {
                 counter.conditions++;
                 if (counter.conditions > MAX_CONDITIONS) {
                     throw new FilterException('A filter can have at most ' + MAX_CONDITIONS + ' conditions.');
                 }
-                parts.add(buildCondition(child));
+                parts.add(buildCondition(child, alias));
             }
         }
         return String.join(parts, ' ' + logic + ' ');
@@ -140,11 +240,12 @@ public with sharing class Data360PersonFilterService {
 
     // ─── Conditions ──────────────────────────────────────────────────────────
 
-    private static String buildCondition(Map<String, Object> node) {
+    private static String buildCondition(Map<String, Object> node, String alias) {
         String field = text(node.get('field'));
         if (String.isBlank(field) || !COLUMN_PATTERN.matcher(field).matches()) {
             throw new FilterException('"' + safeLabel(field) + '" is not a valid column name.');
         }
+        String col = String.isBlank(alias) ? field : alias + '.' + field;
         String type = String.isBlank(text(node.get('type'))) ? 'text' : text(node.get('type')).toLowerCase();
         Set<String> allowed = operatorsFor(type);
         String operator = text(node.get('operator'));
@@ -152,10 +253,10 @@ public with sharing class Data360PersonFilterService {
             throw new FilterException('The operator "' + safeLabel(operator) + '" cannot be used on ' + type + ' column ' + field + '.');
         }
         if (operator == 'isNull') {
-            return field + ' IS NULL';
+            return col + ' IS NULL';
         }
         if (operator == 'isNotNull') {
-            return field + ' IS NOT NULL';
+            return col + ' IS NOT NULL';
         }
         if (operator == 'in' || operator == 'notIn') {
             List<String> values = listValues(node);
@@ -163,22 +264,22 @@ public with sharing class Data360PersonFilterService {
             for (String raw : values) {
                 literals.add(literal(type, raw, field));
             }
-            return field + (operator == 'in' ? ' IN (' : ' NOT IN (') + String.join(literals, ', ') + ')';
+            return col + (operator == 'in' ? ' IN (' : ' NOT IN (') + String.join(literals, ', ') + ')';
         }
         String value = requiredValue(node.get('value'), field);
         if (operator == 'contains' || operator == 'startsWith' || operator == 'endsWith') {
             String pattern = escapeLike(value.toLowerCase());
             String sqlPattern = operator == 'contains' ? '%' + pattern + '%' : operator == 'startsWith' ? pattern + '%' : '%' + pattern;
-            return 'LOWER(' + field + ') LIKE ' + quote(sqlPattern) + LIKE_ESCAPE;
+            return 'LOWER(' + col + ') LIKE ' + quote(sqlPattern) + LIKE_ESCAPE;
         }
         if (type == 'timestamp' && isDateOnly(value)) {
-            return timestampByDay(field, operator, value, operator == 'between' ? requiredValue(node.get('value2'), field) : null);
+            return timestampByDay(col, operator, value, operator == 'between' ? requiredValue(node.get('value2'), field) : null);
         }
         if (operator == 'between') {
             String upper = requiredValue(node.get('value2'), field);
-            return field + ' BETWEEN ' + literal(type, value, field) + ' AND ' + literal(type, upper, field);
+            return col + ' BETWEEN ' + literal(type, value, field) + ' AND ' + literal(type, upper, field);
         }
-        return field + ' ' + COMPARISON_SQL.get(operator) + ' ' + literal(type, value, field);
+        return col + ' ' + COMPARISON_SQL.get(operator) + ' ' + literal(type, value, field);
     }
 
     private static Set<String> operatorsFor(String type) {
