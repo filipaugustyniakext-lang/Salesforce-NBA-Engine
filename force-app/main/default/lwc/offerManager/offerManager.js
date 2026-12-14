@@ -1517,15 +1517,19 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     // --- HANDLERS: Navigation ---
 
     handleWizardStepFocus(event) {
-        const index = parseInt(event.detail.index, 10);
-        if (Number.isNaN(index)) {
+        // Same as Campaign Wizard: path clicks navigate to the focused step.
+        const index = parseInt(event.detail?.index, 10);
+        if (Number.isNaN(index) || index < 0 || index >= this.totalSteps) {
             return;
         }
         const stepNum = index + 1;
-        // Path clicks may only move backward (same gate as the previous step markers).
-        if (stepNum < this.currentStep) {
+        if (stepNum !== this.currentStep) {
             this.currentStep = stepNum;
         }
+    }
+
+    handleWizardStepBlur() {
+        // Parity with Campaign Wizard progress-step blur hook (no-op).
     }
 
     async handleNextStep() {

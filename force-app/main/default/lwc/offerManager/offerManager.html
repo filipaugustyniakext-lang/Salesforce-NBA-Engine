@@ -23,10 +23,11 @@
                     aria-label="Offer wizard progress">
                     <template for:each={wizardSteps} for:item="step">
                         <lightning-progress-step
-                            key={step.value}
+                            key={step.progressValue}
                             label={step.label}
                             value={step.progressValue}
-                            onstepfocus={handleWizardStepFocus}>
+                            onstepfocus={handleWizardStepFocus}
+                            onstepblur={handleWizardStepBlur}>
                         </lightning-progress-step>
                     </template>
                 </lightning-progress-indicator>
