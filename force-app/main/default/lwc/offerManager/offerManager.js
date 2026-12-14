@@ -468,9 +468,10 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     }
 
     get modalTitle() {
-        if (this.wizardMode === 'new-version') return `New version — ${this.existingOfferName}`;
-        if (this.wizardMode === 'clone')       return `Clone — ${this.existingOfferName}`;
-        if (this.wizardMode === 'edit')        return `Edit — ${this.existingOfferName}`;
+        // Mode is shown via the header badge (Edit Mode / Clone / New Version) — title is the name only.
+        if (this.wizardMode === 'new-version' || this.wizardMode === 'clone' || this.wizardMode === 'edit') {
+            return this.existingOfferName || this.generatedOfferName;
+        }
         return this.isExistingOffer ? this.existingOfferName : this.generatedOfferName;
     }
 
