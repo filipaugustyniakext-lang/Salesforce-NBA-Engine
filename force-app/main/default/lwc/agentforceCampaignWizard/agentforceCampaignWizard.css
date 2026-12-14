@@ -2185,8 +2185,23 @@
     padding-bottom: 0.5rem;
 }
 
+.copy-assignment-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.copy-assignment-table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 40rem;
+}
+
 .copy-assignment-col-select {
     width: 3.75rem;
+}
+
+.copy-assignment-col-name {
+    width: auto;
 }
 
 .copy-assignment-col-variant {
@@ -2205,8 +2220,18 @@
     width: 6.5rem;
 }
 
-.copy-assignment-col-open {
-    width: 3rem;
+.copy-assignment-col-open,
+.copy-assignment-open-cell {
+    width: 3.25rem;
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--slds-g-color-neutral-base-100, #ffffff);
+    box-shadow: -0.25rem 0 0.35rem rgba(0, 0, 0, 0.04);
+}
+
+.copy-assignment-table thead .copy-assignment-col-open {
+    background: var(--slds-g-color-neutral-base-95, #f3f3f3);
 }
 
 .copy-assignment-list-scroll {
