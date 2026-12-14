@@ -103,6 +103,13 @@
     flex-shrink: 0;
 }
 
+/* Searchable CTA Intent combobox */
+.cta-intent-dropdown {
+    max-height: 16rem;
+    overflow-y: auto;
+    z-index: 9000;
+}
+
 .wizard-progress-indicator {
     display: block;
     width: 100%;

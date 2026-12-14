@@ -108,6 +108,8 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     @track _activeLocales = [];
     _localeLabels = new Map();
     @track ctaIntentOptions = [];
+    @track ctaIntentSearch = '';
+    @track ctaIntentDropdownOpen = false;
     @track offerStatus = 'Draft';
     @track isActive = false;
     @track isPromo = false;
@@ -196,11 +198,39 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
                     options.unshift({ label: `${this.ctaIntent} (custom)`, value: this.ctaIntent });
                 }
                 this.ctaIntentOptions = options;
+                if (this.ctaIntent && !this.ctaIntentSearch) {
+                    this.ctaIntentSearch = this.ctaIntent;
+                }
             })
             .catch(err => {
                 console.error('Error loading CTA intents:', err);
                 this.ctaIntentOptions = [];
             });
+    }
+
+    get ctaIntentComboboxClass() {
+        return this.ctaIntentDropdownOpen
+            ? 'slds-combobox slds-dropdown-trigger slds-dropdown-trigger_click slds-is-open'
+            : 'slds-combobox slds-dropdown-trigger slds-dropdown-trigger_click';
+    }
+
+    get filteredCtaIntentOptions() {
+        const q = (this.ctaIntentSearch || '').trim().toLowerCase();
+        const selected = this.ctaIntent;
+        return (this.ctaIntentOptions || [])
+            .filter(o => !q || (o.label || o.value || '').toLowerCase().includes(q))
+            .map(o => ({
+                label: o.label || o.value,
+                value: o.value,
+                isSelected: o.value === selected,
+                optionClass: o.value === selected
+                    ? 'slds-media slds-listbox__option slds-listbox__option_plain slds-media_small slds-is-selected'
+                    : 'slds-media slds-listbox__option slds-listbox__option_plain slds-media_small'
+            }));
+    }
+
+    get ctaIntentNoMatches() {
+        return this.ctaIntentDropdownOpen && this.filteredCtaIntentOptions.length === 0;
     }
 
     _countryFromLocaleName(name) {
@@ -1429,8 +1459,74 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     handleCtaUrlChange(event)    { this.ctaUrl    = event.target.value; }
     handleCtaDurlChange(event)   { this.ctaDurl   = event.target.value; }
-    handleCtaIntentChange(event) {
-        this.ctaIntent = event.detail?.value ?? event.target?.value ?? '';
+    handleCtaIntentFocus() {
+        if (this.areCtaFieldsReadOnly) return;
+        this.ctaIntentDropdownOpen = true;
+    }
+
+    handleCtaIntentSearchInput(event) {
+        this.ctaIntentSearch = event.target.value || '';
+        this.ctaIntentDropdownOpen = true;
+        // Typing clears a prior selection until an option is chosen (or exact match on blur).
+        if (this.ctaIntent && this.ctaIntentSearch !== this.ctaIntent) {
+            this.ctaIntent = '';
+        }
+    }
+
+    handleCtaIntentKeydown(event) {
+        if (event.key === 'Escape') {
+            this.ctaIntentDropdownOpen = false;
+            this.ctaIntentSearch = this.ctaIntent || '';
+            event.target.blur();
+            return;
+        }
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            const matches = this.filteredCtaIntentOptions;
+            if (matches.length === 1) {
+                this._applyCtaIntent(matches[0].value);
+            } else if (matches.length > 0) {
+                const exact = matches.find(m => m.value.toLowerCase() === (this.ctaIntentSearch || '').trim().toLowerCase());
+                if (exact) this._applyCtaIntent(exact.value);
+            }
+        }
+        if (event.key === 'ArrowDown') {
+            this.ctaIntentDropdownOpen = true;
+        }
+    }
+
+    handleCtaIntentBlur() {
+        // Delay so option click (mousedown) can apply before the list closes.
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        setTimeout(() => {
+            this.ctaIntentDropdownOpen = false;
+            if (!this.ctaIntent) {
+                const exact = (this.ctaIntentOptions || []).find(
+                    o => (o.value || '').toLowerCase() === (this.ctaIntentSearch || '').trim().toLowerCase()
+                );
+                if (exact) {
+                    this._applyCtaIntent(exact.value);
+                    return;
+                }
+            }
+            this.ctaIntentSearch = this.ctaIntent || this.ctaIntentSearch || '';
+        }, 150);
+    }
+
+    handleCtaIntentDropdownMouseDown(event) {
+        // Keep focus on the input so blur does not race the option click.
+        event.preventDefault();
+    }
+
+    handleCtaIntentSelect(event) {
+        const value = event.currentTarget.dataset.value;
+        this._applyCtaIntent(value);
+    }
+
+    _applyCtaIntent(value) {
+        this.ctaIntent = value || '';
+        this.ctaIntentSearch = this.ctaIntent;
+        this.ctaIntentDropdownOpen = false;
     }
     handleRegUrlChange(event)    { this.regUrl    = event.target.value; }
 
@@ -1765,6 +1861,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         this.ctaUrl    = version.CTA_URL__c    || '';
         this.ctaDurl   = version.CTA_DURL__c   || '';
         this.ctaIntent = version.CTA_Intent__c || '';
+        this.ctaIntentSearch = this.ctaIntent;
         this.regUrl    = version.REG_URL__c    || '';
         this.loadIntentOptions();
 
