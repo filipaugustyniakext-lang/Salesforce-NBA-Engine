@@ -1737,10 +1737,19 @@
 }
 
 .offer-list-col-select {
-    width: 3.75rem;
+    width: 2.75rem;
+    padding-left: 0.25rem !important;
+    padding-right: 0.25rem !important;
+    text-align: left;
+    vertical-align: middle;
 }
 
-.offer-list-col-expand,
+.offer-list-col-expand {
+    width: 2.25rem;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
 .offer-list-col-open,
 .offer-list-open-cell {
     width: 3.25rem;
@@ -1758,6 +1767,19 @@
     background: inherit;
 }
 
+.offer-expand-btn {
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    --slds-c-icon-color-foreground-default: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #706e6b));
+}
+
+.offer-expand-btn:hover,
+.offer-expand-btn:focus {
+    background: transparent;
+    --slds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+}
+
 .offer-preview-row td {
     border-top: none;
     background: var(--slds-g-color-neutral-base-95, #f3f3f3);
@@ -1768,9 +1790,9 @@
 }
 
 .offer-preview-panel {
-    margin: 0 0.75rem 0.75rem 3.75rem;
-    padding: 0.75rem 1rem;
-    border-left: 3px solid var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+    margin: 0;
+    padding: 0.75rem 0.75rem 0.85rem;
+    border-top: 1px solid var(--slds-g-color-border-base-1, #e5e5e5);
     background: var(--slds-g-color-neutral-base-100, #ffffff);
 }
 
@@ -1827,10 +1849,6 @@
 @media (max-width: 48rem) {
     .offer-preview-grid {
         grid-template-columns: 1fr;
-    }
-
-    .offer-preview-panel {
-        margin-left: 0.75rem;
     }
 }
 

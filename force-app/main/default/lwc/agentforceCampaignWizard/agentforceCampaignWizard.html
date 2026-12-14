@@ -986,7 +986,7 @@
                                                             <template lwc:if={filteredMatchingOffers.length}>
                                                                 <template for:each={filteredMatchingOffers} for:item="offer">
                                                                     <tr key={offer.id} aria-selected={offer.selected} class={offer.rowClass}>
-                                                                        <td class="slds-text-align_right offer-list-col-select" role="gridcell">
+                                                                        <td class="offer-list-col-select" role="gridcell">
                                                                             <button
                                                                                 type="button"
                                                                                 class="slds-button slds-button_icon slds-button_icon-border-filled offer-add-btn"
@@ -997,7 +997,7 @@
                                                                                 <span class="slds-assistive-text">{offer.toggleAssistive}</span>
                                                                             </button>
                                                                         </td>
-                                                                        <td role="gridcell" class="slds-p-horizontal_medium">
+                                                                        <td role="gridcell" class="slds-p-horizontal_small">
                                                                             <div class="offer-name-cell">
                                                                                 <span class="slds-truncate offer-name-text" title={offer.name}>{offer.name}</span>
                                                                                 <span class="fon-tooltip-container offer-match-tooltip" data-tooltip={offer.matchReason} tabindex="0" onclick={handleIconClick}>
@@ -1005,10 +1005,10 @@
                                                                                 </span>
                                                                             </div>
                                                                         </td>
-                                                                        <td class="slds-text-align_right offer-list-col-expand" role="gridcell">
+                                                                        <td class="slds-text-align_center offer-list-col-expand" role="gridcell">
                                                                             <button
                                                                                 type="button"
-                                                                                class="slds-button slds-button_icon slds-button_icon-border"
+                                                                                class="slds-button slds-button_icon offer-expand-btn"
                                                                                 data-id={offer.id}
                                                                                 title={offer.expandTitle}
                                                                                 aria-expanded={offer.expandAriaExpanded}
