@@ -168,7 +168,11 @@ export default class CcTemplateWizard extends LightningElement {
     }
 
     get title() {
-        return this.templateId ? `Edit template ${this.basics.slug || ''}` : `New template for ${this.channelName || 'channel'}`;
+        return this.templateId ? `Edit template ${this.basics.slug || ''}`.trim() : `New template for ${this.channelName || 'channel'}`;
+    }
+
+    get isEditMode() {
+        return !!this.templateId;
     }
 
     get statusBadgeClass() {
@@ -231,6 +235,14 @@ export default class CcTemplateWizard extends LightningElement {
 
     handleClose() {
         this.dispatchEvent(new CustomEvent('close', { detail: { templateId: this.templateId } }));
+    }
+
+    handleContainerClick(event) {
+        event.stopPropagation();
+    }
+
+    handleBackdropClick() {
+        this.handleClose();
     }
 
     // ─── Step 1 & 2 ──────────────────────────────────────────────────────────
