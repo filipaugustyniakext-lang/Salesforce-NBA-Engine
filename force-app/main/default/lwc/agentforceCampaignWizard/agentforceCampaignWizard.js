@@ -4317,25 +4317,42 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         if (!variantId) {
             return;
         }
-        const variant = this.copyVariantData.find(v => v.id === variantId);
-        const messageType = variant?.messageType || variant?.channel || '';
+        // Standalone Copy Editor tab (Copy_Center_Editor flexipage). Do not use
+        // Copy_Cockpit_Editor — that tab hosts the cockpit list. Never Navigate in
+        // this tab: the Campaign Wizard must stay put.
         const pageRef = {
             type: 'standard__navItemPage',
-            attributes: { apiName: 'Copy_Cockpit_Editor' },
-            state: {
-                c__RecordID: variantId,
-                c__MessageType: messageType
-            }
+            attributes: { apiName: 'Copy_Center_Editor' },
+            state: { c__recordId: variantId }
         };
         this[NavigationMixin.GenerateUrl](pageRef)
             .then(url => {
+                if (!url) {
+                    this.dispatchEvent(new ShowToastEvent({
+                        title: 'Copy Editor',
+                        message: 'Could not open Copy Editor in a new tab. Allow pop-ups for this site, or open Copy Center from the app launcher.',
+                        variant: 'warning',
+                        mode: 'sticky'
+                    }));
+                    return;
+                }
                 const opened = window.open(url, '_blank', 'noopener,noreferrer');
                 if (!opened) {
-                    this[NavigationMixin.Navigate](pageRef);
+                    this.dispatchEvent(new ShowToastEvent({
+                        title: 'Copy Editor',
+                        message: 'Pop-up blocked. Allow pop-ups for Salesforce to open the Copy Editor without leaving this campaign.',
+                        variant: 'warning',
+                        mode: 'sticky'
+                    }));
                 }
             })
             .catch(() => {
-                this[NavigationMixin.Navigate](pageRef);
+                this.dispatchEvent(new ShowToastEvent({
+                    title: 'Copy Editor',
+                    message: 'Could not open Copy Editor in a new tab. The Campaign Wizard was left open so your work is safe.',
+                    variant: 'error',
+                    mode: 'sticky'
+                }));
             });
     }
 

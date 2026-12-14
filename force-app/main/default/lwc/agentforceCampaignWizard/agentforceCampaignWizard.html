@@ -1096,7 +1096,7 @@
                                                         </div>
                                                     </div>
                                                     <div class="copy-assignment-list-scroll">
-                                                        <div class="slds-scrollable_none">
+                                                        <div class="copy-assignment-table-wrap">
                                                             <table
                                                                 aria-multiselectable="true"
                                                                 class="slds-table slds-table_cell-buffer slds-table_bordered copy-assignment-table"
@@ -1105,7 +1105,7 @@
                                                                 <thead>
                                                                     <tr class="slds-line-height_reset">
                                                                         <th scope="col" class="copy-assignment-col-select" aria-label="Select"></th>
-                                                                        <th scope="col"><div class="slds-truncate" title="Message Name">Message Name</div></th>
+                                                                        <th scope="col" class="copy-assignment-col-name"><div class="slds-truncate" title="Message Name">Message Name</div></th>
                                                                         <th scope="col" class="copy-assignment-col-variant"><div class="slds-truncate" title="Message Variant">Variant #</div></th>
                                                                         <th scope="col" class="copy-assignment-col-weight"><div class="slds-truncate" title="Display Weight">Weight</div></th>
                                                                         <th scope="col" class="copy-assignment-col-normalized"><div class="slds-truncate" title="Normalized Weight">Normalized Weight</div></th>
@@ -1142,15 +1142,15 @@
                                                                                 <td role="gridcell">
                                                                                     <span class={variant.statusClass}>{variant.status}</span>
                                                                                 </td>
-                                                                                <td class="slds-text-align_right" role="gridcell">
+                                                                                <td class="slds-text-align_right copy-assignment-open-cell" role="gridcell">
                                                                                     <button
                                                                                         type="button"
                                                                                         class="slds-button slds-button_icon slds-button_icon-border"
                                                                                         data-id={variant.id}
-                                                                                        title="Open in Copy Center"
+                                                                                        title="Open in Copy Editor"
                                                                                         onclick={handleCopyVariantPreview}>
-                                                                                        <lightning-icon icon-name="utility:chevronright" size="xx-small" alternative-text="Open in Copy Center"></lightning-icon>
-                                                                                        <span class="slds-assistive-text">Open in Copy Center</span>
+                                                                                        <lightning-icon icon-name="utility:chevronright" size="xx-small" alternative-text="Open in Copy Editor"></lightning-icon>
+                                                                                        <span class="slds-assistive-text">Open in Copy Editor</span>
                                                                                     </button>
                                                                                 </td>
                                                                             </tr>

@@ -2707,6 +2707,10 @@
         <visibility>Visible</visibility>
     </tabSettings>
     <tabSettings>
+        <tab>Copy_Center_Editor</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
         <tab>Marketing_Dictionary</tab>
         <visibility>Visible</visibility>
     </tabSettings>
