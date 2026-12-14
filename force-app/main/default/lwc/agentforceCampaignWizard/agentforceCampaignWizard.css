@@ -1727,6 +1727,113 @@
     background-color: var(--md-color-highlight-bg, var(--slds-g-color-info-container-1, #eef4ff));
 }
 
+.offer-list-table-wrap {
+    width: 100%;
+}
+
+.offer-list-table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.offer-list-col-select {
+    width: 3.75rem;
+}
+
+.offer-list-col-expand,
+.offer-list-col-open,
+.offer-list-open-cell {
+    width: 3.25rem;
+}
+
+.offer-list-open-cell {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--slds-g-color-neutral-base-100, #ffffff);
+}
+
+.offer-row-expanded .offer-list-open-cell,
+.offer-row-selected .offer-list-open-cell {
+    background: inherit;
+}
+
+.offer-preview-row td {
+    border-top: none;
+    background: var(--slds-g-color-neutral-base-95, #f3f3f3);
+}
+
+.offer-preview-cell {
+    padding: 0 !important;
+}
+
+.offer-preview-panel {
+    margin: 0 0.75rem 0.75rem 3.75rem;
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+    background: var(--slds-g-color-neutral-base-100, #ffffff);
+}
+
+.offer-preview-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.75rem;
+}
+
+.offer-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 1rem;
+    margin: 0;
+}
+
+.offer-preview-kv {
+    min-width: 0;
+}
+
+.offer-preview-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #706e6b));
+}
+
+.offer-preview-value {
+    margin: 0.1rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--md-color-text, var(--slds-g-color-on-surface-1, #181818));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.offer-preview-params {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--slds-g-color-border-base-1, #e5e5e5);
+}
+
+.offer-preview-params-title {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--md-color-text-muted, var(--slds-g-color-on-surface-2, #706e6b));
+    margin-bottom: 0.5rem;
+}
+
+@media (max-width: 48rem) {
+    .offer-preview-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .offer-preview-panel {
+        margin-left: 0.75rem;
+    }
+}
+
 .md-app-root .slds-table tbody tr {
     background-color: transparent;
     color: var(--md-color-text, var(--slds-g-color-on-surface-1, #181818));
