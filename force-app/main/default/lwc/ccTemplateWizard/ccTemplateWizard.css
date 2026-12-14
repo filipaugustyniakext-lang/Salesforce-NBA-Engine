@@ -23,12 +23,13 @@
     justify-content: center;
 }
 
+.custom-modal-frame .custom-modal-container,
 .custom-modal-container {
     display: flex;
     flex-direction: column;
-    height: 90vh;
-    max-width: 75rem !important;
-    width: 90% !important;
+    height: calc(100vh - 2rem);
+    max-width: none !important;
+    width: calc(100vw - 2rem) !important;
     border-radius: 24px;
     overflow: hidden;
     background: var(--md-color-surface, var(--slds-g-color-surface-container-1, #ffffff));
