@@ -1,6 +1,6 @@
 <template>
     <section role="dialog" tabindex="-1" aria-modal="true" class="custom-modal-frame" onclick={handleBackdropClick}>
-        <div class="custom-modal-container" onclick={handleContainerClick}>
+        <div class="custom-modal-container md-app-root" onclick={handleContainerClick}>
 
             <template lwc:if={isLoading}>
                 <lightning-spinner alternative-text="Processing..." size="medium" variant="brand"></lightning-spinner>
@@ -291,30 +291,35 @@
                                     <p class="slds-text-body_small slds-text-color_weak slds-p-vertical_small">Select a customer type to see product families.</p>
                                 </template>
                                 <template lwc:else>
-                                    <div class="slds-m-top_small" role="radiogroup" aria-label="Product Family">
-                                        <template for:each={offerProductFamilyRadios} for:item="pf">
-                                            <div key={pf.value} class="slds-form-element slds-p-vertical_x-small">
-                                                <div class="slds-form-element__control">
-                                                    <div class="slds-radio">
-                                                        <input
-                                                            type="radio"
-                                                            name="offer-target-product-family"
-                                                            id={pf.inputId}
-                                                            checked={pf.checked}
-                                                            data-value={pf.value}
-                                                            disabled={areFieldsReadOnly}
-                                                            onchange={handleProductFamilyChange}
-                                                            style="position: absolute; opacity: 0; width: 0; height: 0;" />
-                                                        <label class="slds-radio__label" for={pf.inputId} style="display: inline-flex; align-items: flex-start; width: 100%;">
-                                                            <span class="slds-radio_faux"></span>
-                                                            <span class="slds-form-element__label pf-checkbox-label-wrapper" style="padding-top:0;">
-                                                                <span class="pf-label-text">{pf.label}</span>
-                                                            </span>
-                                                        </label>
+                                    <div class="slds-m-top_medium">
+                                        <span class="pf-group-header">Product</span>
+                                        <div class="slds-grid pf-group-body slds-wrap slds-m-top_x-small" role="radiogroup" aria-label="Product Family">
+                                            <template for:each={offerProductFamilyRadios} for:item="pf">
+                                                <div key={pf.value} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                                    <div class="slds-form-element">
+                                                        <div class="slds-form-element__control">
+                                                            <div class="slds-radio">
+                                                                <input
+                                                                    type="radio"
+                                                                    name="offer-target-product-family"
+                                                                    id={pf.inputId}
+                                                                    checked={pf.checked}
+                                                                    data-value={pf.value}
+                                                                    disabled={areFieldsReadOnly}
+                                                                    onchange={handleProductFamilyChange}
+                                                                    style="position: absolute; opacity: 0; width: 0; height: 0;" />
+                                                                <label class="slds-radio__label" for={pf.inputId} style="display: inline-flex; align-items: flex-start; width: 100%;">
+                                                                    <span class="slds-radio_faux"></span>
+                                                                    <span class="slds-form-element__label pf-checkbox-label-wrapper" style="padding-top:0;">
+                                                                        <span class="pf-label-text">{pf.label}</span>
+                                                                    </span>
+                                                                </label>
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                            </div>
-                                        </template>
+                                            </template>
+                                        </div>
                                         <template lwc:if={showOfferNoFamilies}>
                                             <p class="slds-text-body_small slds-text-color_weak">No product families match this customer type.</p>
                                         </template>
