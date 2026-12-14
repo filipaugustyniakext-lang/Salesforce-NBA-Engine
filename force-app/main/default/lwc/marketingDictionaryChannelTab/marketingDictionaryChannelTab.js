@@ -190,8 +190,8 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             const consentRows = this._buildConsentRows(ch);
             const weekDays = this._buildWeekDays(ch.Blackout_Day_Rules__r || [], ch.Id);
             const activeTab = this._resolveVisibleSubTab(ch, state.activeTab);
-            const tabMenuItems = this._buildTabMenuItems(ch, activeTab, displayName);
-            const settingsTabs = this._buildSettingsTabs(ch, activeTab, displayName);
+            const tabMenuItems = this._buildTabMenuItems(ch, activeTab);
+            const settingsTabs = this._buildSettingsTabs(ch, activeTab);
             return {
                 ...ch,
                 displayName,
@@ -204,7 +204,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                 consentRows,
                 weekDays,
                 isBanner: isBannerChannel(ch),
-                templatesTabLabel: `${displayName} Templates`,
+                templatesTabLabel: 'Templates',
                 statusLabel: ch.Is_Active__c === false ? 'Inactive' : 'Active',
                 statusClass: ch.Is_Active__c === false
                     ? 'slds-badge channel-status channel-status_inactive'
@@ -314,29 +314,28 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         return allowed.has(requested) ? requested : 'cooldown';
     }
 
-    _settingsTabDefinitions(ch, displayName) {
-        const label = displayName || getChannelDisplayName(ch);
+    _settingsTabDefinitions(ch) {
         const tabs = [
             { value: 'cooldown', label: 'Cooldown Rules', iconName: 'utility:waits' },
             { value: 'consents', label: 'Consents', iconName: 'utility:record_consent' },
             { value: 'weekly', label: 'Weekly Restrictions', iconName: 'utility:restriction_policy' }
         ];
         if (this._channelUsesTemplates(ch)) {
-            tabs.push({ value: 'templates', label: `${label} Templates`, iconName: 'utility:insert_template' });
+            tabs.push({ value: 'templates', label: 'Templates', iconName: 'utility:insert_template' });
         }
         return tabs;
     }
 
-    _buildSettingsTabs(ch, activeTab, displayName) {
-        const tabs = this._settingsTabDefinitions(ch, displayName);
+    _buildSettingsTabs(ch, activeTab) {
+        const tabs = this._settingsTabDefinitions(ch);
         return tabs.map(tab => ({
             ...tab,
             navClass: `ch-tab-nav__btn${tab.value === activeTab ? ' ch-tab-nav__btn_active' : ''}`
         }));
     }
 
-    _buildTabMenuItems(ch, activeTab, displayName) {
-        return this._buildSettingsTabs(ch, activeTab, displayName).map(item => ({
+    _buildTabMenuItems(ch, activeTab) {
+        return this._buildSettingsTabs(ch, activeTab).map(item => ({
             value: item.value,
             label: item.label,
             checked: item.value === activeTab
