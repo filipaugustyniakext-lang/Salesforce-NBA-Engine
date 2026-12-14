@@ -8,6 +8,9 @@
 
             <header class="custom-modal-header">
                 <div class="wizard-header-title-row">
+                    <template lwc:if={showWizardModeBadge}>
+                        <span class="slds-badge slds-badge_inverse wizard-edit-mode-badge">{wizardModeBadgeLabel}</span>
+                    </template>
                     <h2 class="slds-text-heading_medium wizard-header-title">{modalTitle}</h2>
                     <template lwc:if={hasAttractivenessScore}>
                         <span class="offer-attractiveness-badge slds-badge" title="Attractiveness score">{attractivenessScoreDisplay}</span>
@@ -651,8 +654,8 @@
                             </template>
                         </div>
 
-                        <!-- Reference properties: informational MD benchmarks (read-only) -->
-                        <template lwc:if={hasMdAttributes}>
+                        <!-- Reference Properties: informational MD benchmarks (always on Attributes when a family is set) -->
+                        <template lwc:if={showReferencePropertiesPanel}>
                             <div class="form-module-card reference-properties-card slds-m-bottom_large">
                                 <lightning-icon
                                     icon-name="utility:info"
@@ -664,19 +667,31 @@
                                 <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
                                     Standardized values from the Marketing Dictionary for this product family.
                                 </p>
-                                <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
-                                    <template for:each={mdAttributeViewModels} for:item="attr">
-                                        <div key={attr.key} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
-                                            <lightning-input
-                                                type="text"
-                                                label={attr.label}
-                                                value={attr.displayValue}
-                                                field-level-help={attr.helpText}
-                                                readonly>
-                                            </lightning-input>
-                                        </div>
-                                    </template>
-                                </div>
+                                <template lwc:if={isLoadingAttributes}>
+                                    <div class="slds-m-top_medium slds-align_absolute-center">
+                                        <lightning-spinner alternative-text="Loading reference properties..." size="small" variant="brand"></lightning-spinner>
+                                    </div>
+                                </template>
+                                <template lwc:elseif={hasMdAttributes}>
+                                    <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
+                                        <template for:each={mdAttributeViewModels} for:item="attr">
+                                            <div key={attr.key} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                                <lightning-input
+                                                    type="text"
+                                                    label={attr.label}
+                                                    value={attr.displayValue}
+                                                    field-level-help={attr.helpText}
+                                                    readonly>
+                                                </lightning-input>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template lwc:else>
+                                    <p class="slds-m-top_medium slds-text-body_small slds-text-color_weak">
+                                        No reference values are configured for this product family in the Marketing Dictionary.
+                                    </p>
+                                </template>
                             </div>
                         </template>
                     </template>

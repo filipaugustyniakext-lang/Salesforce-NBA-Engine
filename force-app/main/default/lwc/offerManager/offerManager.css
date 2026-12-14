@@ -99,6 +99,10 @@
     margin: 0;
 }
 
+.wizard-edit-mode-badge {
+    flex-shrink: 0;
+}
+
 .wizard-progress-indicator {
     display: block;
     width: 100%;
@@ -790,21 +794,25 @@ button.slds-button.slds-progress__marker.slds-progress__marker_icon {
     z-index: 9998;
 }
 
-/* Informational Reference Properties panel */
+/* Informational Reference Properties panel (Campaign Wizard–style info treatment) */
+.md-app-root .form-module-card.reference-properties-card,
 .md-app-root .reference-properties-card,
 .reference-properties-card {
     position: relative;
-    background: var(--md-color-neutral-bg, var(--slds-g-color-neutral-base-95, #f3f3f3)) !important;
-    background-color: var(--md-color-neutral-bg, var(--slds-g-color-neutral-base-95, #f3f3f3)) !important;
-    border: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #c9c9c9)) !important;
-    border-color: var(--md-color-border, var(--slds-g-color-border-base-1, #c9c9c9)) !important;
-    padding-left: 2.25rem;
+    background: var(--slds-g-color-neutral-base-95, #f3f3f3) !important;
+    background-color: var(--slds-g-color-neutral-base-95, #f3f3f3) !important;
+    border: 1px solid var(--slds-g-color-border-base-1, #c9c9c9) !important;
+    border-color: var(--slds-g-color-border-base-1, #c9c9c9) !important;
+    padding-top: 1.25rem;
+    padding-left: 2.5rem;
+    padding-right: 1.5rem;
+    padding-bottom: 1.25rem;
 }
 
 .reference-properties-info-icon {
     position: absolute;
-    top: 1rem;
-    left: 0.85rem;
+    top: 1.15rem;
+    left: 0.9rem;
     --slds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
 }
 

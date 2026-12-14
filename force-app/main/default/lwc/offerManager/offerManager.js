@@ -445,6 +445,28 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     // --- GETTERS ---
 
+    get isEditMode() {
+        return this.wizardMode === 'edit' || (!!this._recordId && !this.wizardMode);
+    }
+
+    get isCloneMode() {
+        return this.wizardMode === 'clone';
+    }
+
+    get isNewVersionMode() {
+        return this.wizardMode === 'new-version';
+    }
+
+    get showWizardModeBadge() {
+        return this.isEditMode || this.isCloneMode || this.isNewVersionMode;
+    }
+
+    get wizardModeBadgeLabel() {
+        if (this.isCloneMode) return 'Clone';
+        if (this.isNewVersionMode) return 'New Version';
+        return 'Edit Mode';
+    }
+
     get modalTitle() {
         if (this.wizardMode === 'new-version') return `New version — ${this.existingOfferName}`;
         if (this.wizardMode === 'clone')       return `Clone — ${this.existingOfferName}`;
@@ -882,21 +904,48 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     }
 
     // Reference Properties card: read-only benchmark values from the Marketing Dictionary.
-    // Only attributes with a linked reference value belong here — custom attributes
-    // without a benchmark are captured as editable inputs above, not reference values.
+    // Prefer an explicit referenceValue; fall back to a bound range so the panel still
+    // surfaces dictionary guidance when only min/max benchmarks exist.
     get mdAttributeViewModels() {
         return (this.mdAttributes || [])
-            .filter(a => a.referenceValue !== null && a.referenceValue !== undefined && a.referenceValue !== '')
-            .map(a => ({
-                key: a.ruleId || a.attributeId,
-                label: a.label,
-                helpText: a.helpText,
-                displayValue: a.referenceValue
-            }));
+            .map(a => {
+                let displayValue = a.referenceValue;
+                if (displayValue === null || displayValue === undefined || displayValue === '') {
+                    const hasLo = a.boundMin !== null && a.boundMin !== undefined && a.boundMin !== '';
+                    const hasHi = a.boundMax !== null && a.boundMax !== undefined && a.boundMax !== '';
+                    if (hasLo || hasHi) {
+                        const fmt = n => Number(n).toLocaleString();
+                        if (hasLo && hasHi) displayValue = `${fmt(a.boundMin)} – ${fmt(a.boundMax)}`;
+                        else if (hasLo) displayValue = `min ${fmt(a.boundMin)}`;
+                        else displayValue = `max ${fmt(a.boundMax)}`;
+                    } else if (
+                        a.referenceValueMin !== null && a.referenceValueMin !== undefined
+                        && a.referenceValueMax !== null && a.referenceValueMax !== undefined
+                    ) {
+                        displayValue = `${a.referenceValueMin} – ${a.referenceValueMax}`;
+                    }
+                }
+                if (displayValue === null || displayValue === undefined || displayValue === '') {
+                    return null;
+                }
+                return {
+                    key: a.ruleId || a.attributeId,
+                    label: a.label,
+                    helpText: a.helpText,
+                    displayValue: String(displayValue)
+                };
+            })
+            .filter(Boolean);
     }
 
     get hasMdAttributes() {
         return this.mdAttributeViewModels.length > 0;
+    }
+
+    // Keep the Reference Properties panel on Attributes whenever a family is selected
+    // (redesign only — never drop the component from the step).
+    get showReferencePropertiesPanel() {
+        return this.hasProductFamilySelected;
     }
     get isLastStep() { return this.currentStep === this.totalSteps; }
 
