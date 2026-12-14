@@ -27,13 +27,15 @@
 /* Header */
 .custom-modal-header {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     justify-content: center;
     padding: 1.5rem;
     background: #ffffff;
     border-bottom: 1px solid #e5e5e5;
     border-top-left-radius: 24px;
     border-top-right-radius: 24px;
+    text-align: center;
 }
 
 .custom-modal-header h2 {
@@ -43,11 +45,37 @@
     letter-spacing: -0.02em;
 }
 
-.live-score {
-    margin-left: 0.75rem;
+.wizard-header-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.wizard-header-title-row .wizard-header-title {
+    margin: 0;
+}
+
+.wizard-progress-indicator {
+    display: block;
+    width: 100%;
+    margin: 0;
+    --slds-c-path-color-background-current: #0176d3;
+    --slds-c-path-color-border-current: #0176d3;
+}
+
+.offer-attractiveness-badge {
+    flex-shrink: 0;
+    font-size: 1.1rem;
     font-weight: 700;
-    font-size: 1.35rem;
-    color: #ba0517;
+    line-height: 1;
+    padding: 0.4rem 0.75rem;
+    border-radius: 0.25rem;
+    background: #0176d3;
+    color: #ffffff;
+    border: none;
 }
 
 /* Body */
@@ -454,7 +482,7 @@
     text-decoration: underline;
 }
 
-/* Customer Type Badges */
+/* Customer Type Badges (legacy; wizard-aligned pills below) */
 .customer-type-badges {
     display: flex;
     gap: 0.75rem;
@@ -484,6 +512,82 @@
 
 .ct-badge-unselected:hover {
     background: #e5e5e5;
+}
+
+/* Campaign Wizard–aligned Product Family filter bar */
+.wizard-offering-panel {
+    color: #181818;
+}
+
+.custom-label-style {
+    width: 100%;
+    font-weight: 600;
+}
+
+.pf-filter-bar {
+    padding-bottom: 10px;
+    margin-bottom: 4px;
+}
+
+.pf-filter-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #706e6b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    display: block;
+    margin-bottom: 4px;
+}
+
+.pf-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.pf-filter-pill {
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+    border: 1px solid #c9c9c9;
+    background-color: #ffffff;
+    color: #3e3e3c;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.pf-filter-pill:hover {
+    background-color: #f3f3f3;
+}
+
+.pf-filter-pill-active {
+    background-color: #0176d3 !important;
+    color: #ffffff !important;
+    border-color: #0176d3 !important;
+}
+
+.pf-filter-pill-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.pf-checkbox-label-wrapper {
+    display: inline-flex !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    gap: 6px !important;
+    width: calc(100% - 20px) !important;
+    padding-left: 8px !important;
+    margin: 0 !important;
+}
+
+.pf-label-text {
+    font-weight: 500;
+    color: #1b1b1b;
+    white-space: normal;
 }
 
 /* Validation Error Box */

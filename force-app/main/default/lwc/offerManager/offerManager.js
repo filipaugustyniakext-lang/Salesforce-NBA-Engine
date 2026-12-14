@@ -790,7 +790,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     get attractivenessScoreDisplay() {
         const s = this.attractivenessScore;
-        return s === null || Number.isNaN(s) ? '0.000000' : s.toFixed(6);
+        return s === null || Number.isNaN(s) ? '0.00' : s.toFixed(2);
     }
 
     @track _dictionaryScore = null;
@@ -834,25 +834,20 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         }
     }
 
-    get progressBarValue() {
-        return Math.round(((this.currentStep - 1) / (this.totalSteps - 1)) * 100);
-    }
-
-    get progressBarStyle() {
-        return `width: ${this.progressBarValue}%`;
-    }
-
     get wizardSteps() {
         const labels = ['Basic Setup', 'Properties', 'Summary'];
         return labels.map((label, idx) => {
             const stepNum = idx + 1;
-            const isComplete = stepNum < this.currentStep;
-            const isActive = stepNum === this.currentStep;
-            let className = 'slds-progress__item';
-            if (isComplete) className += ' slds-is-completed';
-            else if (isActive) className += ' slds-is-active';
-            return { value: stepNum, label, className, isComplete, isActive };
+            return {
+                value: stepNum,
+                label,
+                progressValue: String(stepNum)
+            };
         });
+    }
+
+    get wizardCurrentStepValue() {
+        return String(this.currentStep);
     }
 
     // Customer Type — options come from the Marketing Dictionary; value is the dictionary Id.
@@ -870,6 +865,67 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         }));
     }
 
+    // Wizard-aligned Customer Type pills (same selection state as customerTypeOptions).
+    get offerCustomerTypeFilterOptions() {
+        const picked = this.selectedCustomerTypes;
+        const readOnly = this.areFieldsReadOnly;
+        return this.customerTypeDictOptions
+            .filter(o => picked.length === 0 || picked.includes(o.id))
+            .map(o => {
+                const isSelected = picked.includes(o.id);
+                const isDisabled = readOnly;
+                let className = 'pf-filter-pill';
+                if (isSelected) className += ' pf-filter-pill-active';
+                if (isDisabled) className += ' pf-filter-pill-disabled';
+                return {
+                    value: o.id,
+                    label: o.name,
+                    isSelected,
+                    isDisabled,
+                    className
+                };
+            });
+    }
+
+    // Offers target Products only — Service is shown disabled for parity with the wizard filter bar.
+    get offerRecordTypeFilterOptions() {
+        return [
+            {
+                value: 'Product',
+                label: 'Product',
+                isSelected: true,
+                isDisabled: false,
+                title: 'Offers target Product record types',
+                className: 'pf-filter-pill pf-filter-pill-active'
+            },
+            {
+                value: 'Service',
+                label: 'Service',
+                isSelected: false,
+                isDisabled: true,
+                title: 'Offers cannot target Service record types',
+                className: 'pf-filter-pill pf-filter-pill-disabled'
+            }
+        ];
+    }
+
+    get showOfferProductFamilyGuide() {
+        return this.selectedCustomerTypes.length === 0;
+    }
+
+    get offerProductFamilyRadios() {
+        return this.filteredProductFamilyOptions.map(f => ({
+            label: f.label,
+            value: f.value,
+            checked: this.selectedProductFamily === f.value,
+            inputId: `offer-pf-${f.value.replace(/[^a-zA-Z0-9_-]/g, '_')}`
+        }));
+    }
+
+    get showOfferNoFamilies() {
+        return !this.showOfferProductFamilyGuide && this.offerProductFamilyRadios.length === 0;
+    }
+
     get summaryCustomerType() {
         if (this.selectedCustomerTypes.length === 0) return 'None';
         return this.selectedCustomerTypes
@@ -877,16 +933,16 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
             .join(', ');
     }
 
-    // Product Families filtered by customer type
+    // Product Families filtered by customer type + Product record type (offers are products only).
     get filteredProductFamilyOptions() {
         let families = [...this.allProductFamilies];
 
         if (this.selectedCustomerTypes.length > 0) {
             const validFamilies = new Set();
             this.allProducts.forEach(p => {
-                if (this.productMatchesCustomerType(p)) {
-                    if (p.family) validFamilies.add(p.family);
-                }
+                if (!this.productMatchesCustomerType(p)) return;
+                if (!this.productIsOfferRecordType(p)) return;
+                if (p.family) validFamilies.add(p.family);
             });
             families = families.filter(f => validFamilies.has(f));
         }
@@ -899,7 +955,9 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     }
 
     get availableProductOptions() {
-        let products = this.allProducts.filter(p => p.family === this.selectedProductFamily);
+        let products = this.allProducts.filter(p =>
+            p.family === this.selectedProductFamily && this.productIsOfferRecordType(p)
+        );
 
         if (this.selectedCustomerTypes.length > 0) {
             products = products.filter(p => this.productMatchesCustomerType(p));
@@ -934,6 +992,13 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         // selectedCustomerTypes are dictionary Ids; product customer types are names.
         const selectedNames = this.selectedCustomerTypes.map(id => this.ctNameById[id]);
         return selectedNames.some(name => name && productTypes.includes(name));
+    }
+
+    // Offers only bind Product-typed catalog items. Empty recordType is treated as Product
+    // so legacy rows without productTypeName still appear.
+    productIsOfferRecordType(product) {
+        const rt = (product.recordType || '').trim().toLowerCase();
+        return !rt || rt === 'product';
     }
 
     toCamelCase(str) {
@@ -1261,10 +1326,15 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     // --- HANDLERS: Navigation ---
 
-    handleStepClick(event) {
-        const step = parseInt(event.currentTarget.dataset.step, 10);
-        if (step < this.currentStep) {
-            this.currentStep = step;
+    handleWizardStepFocus(event) {
+        const index = parseInt(event.detail.index, 10);
+        if (Number.isNaN(index)) {
+            return;
+        }
+        const stepNum = index + 1;
+        // Path clicks may only move backward (same gate as the previous step markers).
+        if (stepNum < this.currentStep) {
+            this.currentStep = stepNum;
         }
     }
 
@@ -1330,7 +1400,9 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     handleCountryCodeChange(event) { this.countryCode = event.detail.value; }
 
     handleCustomerTypeToggle(event) {
+        if (this.areFieldsReadOnly) return;
         const value = event.currentTarget.dataset.value;
+        if (!value) return;
         this.selectedCustomerTypes = this.selectedCustomerTypes.includes(value)
             ? this.selectedCustomerTypes.filter(t => t !== value)
             : [value];
@@ -1347,7 +1419,11 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     }
 
     handleProductFamilyChange(event) {
-        this.selectedProductFamily = event.detail.value;
+        if (this.areFieldsReadOnly) return;
+        // Combobox uses detail.value; native radios use data-value on the input.
+        const value = event.detail?.value ?? event.currentTarget?.dataset?.value ?? event.target?.dataset?.value;
+        if (!value) return;
+        this.selectedProductFamily = value;
         this.offerParams = {};
         this.autoSelectProducts();
         this.loadMdAttributes();
