@@ -790,6 +790,28 @@ button.slds-button.slds-progress__marker.slds-progress__marker_icon {
     z-index: 9998;
 }
 
+/* Informational Reference Properties panel */
+.md-app-root .reference-properties-card,
+.reference-properties-card {
+    position: relative;
+    background: var(--md-color-neutral-bg, var(--slds-g-color-neutral-base-95, #f3f3f3)) !important;
+    background-color: var(--md-color-neutral-bg, var(--slds-g-color-neutral-base-95, #f3f3f3)) !important;
+    border: 1px solid var(--md-color-border, var(--slds-g-color-border-base-1, #c9c9c9)) !important;
+    border-color: var(--md-color-border, var(--slds-g-color-border-base-1, #c9c9c9)) !important;
+    padding-left: 2.25rem;
+}
+
+.reference-properties-info-icon {
+    position: absolute;
+    top: 1rem;
+    left: 0.85rem;
+    --slds-c-icon-color-foreground-default: var(--md-color-accent, var(--slds-g-color-accent-2, #0176d3));
+}
+
+.reference-properties-title {
+    display: inline-block;
+}
+
 /* Reference range guidance under number inputs */
 .param-weight {
     display: flex;

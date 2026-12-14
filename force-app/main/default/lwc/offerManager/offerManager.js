@@ -23,12 +23,24 @@ import resolveDateOverlap from '@salesforce/apex/OfferController.resolveDateOver
 import getOfferAttributesForFamily from '@salesforce/apex/OfferAttributeController.getOfferAttributesForFamily';
 import scoreOffer from '@salesforce/apex/OfferAttractivenessCalculator.scoreOffer';
 import scoreIssues from '@salesforce/apex/OfferAttractivenessCalculator.scoreIssues';
+import getActiveLocales from '@salesforce/apex/MarketingDictionaryController.getActiveLocales';
+import getBannerIntentOptions from '@salesforce/apex/MarketingDictionaryController.getBannerIntentOptions';
+import getSalesforceLocales from '@salesforce/apex/SalesforceLocaleController.getSalesforceLocales';
+import {
+    buildLocaleLabelMap,
+    localeDisplay
+} from 'c/salesforceLocaleUtils';
+
+const ATTR_WEIGHT_HELP =
+    'This percentage is the weight of this attribute’s value in the total attractiveness score — how strongly the chosen value affects the final attractiveness calculation.';
+
+const OFFER_COUNTRY_CODES = new Set(['PL', 'ES', 'PT']);
 
 // Offer_Version__c parameter fields copied into offerParams when prefilling an
 // existing version (edit / clone / new-version). This is NOT a rendering catalog:
-// Step 2 fields, labels, required-ness, types and picklist options all come from
-// the Marketing Dictionary (mdAttributes). This list only tells prefill which
-// version fields carry offer-parameter values worth restoring into the form.
+// Offer Attributes step fields, labels, required-ness, types and picklist options
+// all come from the Marketing Dictionary (mdAttributes). This list only tells
+// prefill which version fields carry offer-parameter values worth restoring.
 const VERSION_PARAM_FIELDS = [
     'Minimal_Amount__c', 'Maximum_Amount__c', 'Maximum_Tenure__c', 'RRSO__c',
     'Commission_Amount_Flat_Fee__c', 'Representative_Example__c', 'Duration_Days__c',
@@ -91,6 +103,11 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     @track offerName = '';
     @track existingOfferName = '';
     @track countryCode = '';
+    @track selectedLocaleId = '';
+    @track selectedLocaleName = '';
+    @track _activeLocales = [];
+    _localeLabels = new Map();
+    @track ctaIntentOptions = [];
     @track offerStatus = 'Draft';
     @track isActive = false;
     @track isPromo = false;
@@ -141,9 +158,88 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     @track isLoadingAttributes = false;
     @track _pendingSourceProducts = '';
 
-    totalSteps = 3;
+    totalSteps = 4;
 
+    connectedCallback() {
+        this.loadLocales();
+        this.loadIntentOptions();
+    }
 
+    @wire(getSalesforceLocales)
+    wiredSalesforceLocales({ data }) {
+        if (data) {
+            this._localeLabels = buildLocaleLabelMap(data);
+        }
+    }
+
+    loadLocales() {
+        getActiveLocales()
+            .then(rows => {
+                this._activeLocales = rows || [];
+                this._syncLocaleFromCountry();
+            })
+            .catch(err => {
+                console.error('Error loading locales:', err);
+                this._activeLocales = [];
+            });
+    }
+
+    loadIntentOptions() {
+        getBannerIntentOptions()
+            .then(rows => {
+                const options = (rows || []).map(r => ({
+                    label: r.label || r.value,
+                    value: r.value || r.label
+                }));
+                // Preserve a free-text legacy value that is not in the App Intents list.
+                if (this.ctaIntent && !options.some(o => o.value === this.ctaIntent)) {
+                    options.unshift({ label: `${this.ctaIntent} (custom)`, value: this.ctaIntent });
+                }
+                this.ctaIntentOptions = options;
+            })
+            .catch(err => {
+                console.error('Error loading CTA intents:', err);
+                this.ctaIntentOptions = [];
+            });
+    }
+
+    _countryFromLocaleName(name) {
+        const match = String(name || '').trim().match(/_([A-Za-z0-9]+)$/);
+        return match ? match[1].toUpperCase() : '';
+    }
+
+    _syncLocaleFromCountry() {
+        if (this.selectedLocaleId) {
+            const match = this._activeLocales.find(l => l.Id === this.selectedLocaleId);
+            if (match) {
+                this.selectedLocaleName = match.Name;
+                const derived = this._countryFromLocaleName(match.Name);
+                if (derived && OFFER_COUNTRY_CODES.has(derived)) {
+                    this.countryCode = derived;
+                }
+                return;
+            }
+        }
+        const cc = (this.countryCode || '').replace(/,+$/, '');
+        if (!cc) {
+            const preferred = this._activeLocales.find(l => l.Is_Default__c === true)
+                || this._activeLocales[0];
+            if (preferred) {
+                this.selectedLocaleId = preferred.Id;
+                this.selectedLocaleName = preferred.Name;
+                const derived = this._countryFromLocaleName(preferred.Name);
+                if (derived && OFFER_COUNTRY_CODES.has(derived)) {
+                    this.countryCode = derived;
+                }
+            }
+            return;
+        }
+        const match = this._activeLocales.find(l => this._countryFromLocaleName(l.Name) === cc);
+        if (match) {
+            this.selectedLocaleId = match.Id;
+            this.selectedLocaleName = match.Name;
+        }
+    }
 
     async loadExistingOffer() {
         if (this._sourceVersionId) return; // loadSourceVersion handles this path
@@ -154,6 +250,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
                 this.existingOfferName = offer.Name || '';
                 this.offerName = offer.Name || '';
                 this.countryCode = offer.Country_Code__c || this.parseCountryCodeFromName(offer.Name) || '';
+                this._syncLocaleFromCountry();
                 this.offerStatus = offer.Offer_Status__c || 'Draft';
                 this.isActive = offer.Is_Active__c || false;
                 this.isPromo = offer.Is_Promo__c || false;
@@ -204,6 +301,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
                         this.offerStatus = offer.Offer_Status__c || 'Draft';
                         this.isActive = offer.Is_Active__c || false;
                         this.countryCode = offer.Country_Code__c || this.parseCountryCodeFromName(offer.Name) || '';
+                        this._syncLocaleFromCountry();
                     }
                 }
 
@@ -238,6 +336,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
                     this.countryCode = offer.Country_Code__c
                         ? offer.Country_Code__c.replace(/,+$/, '')
                         : this.parseCountryCodeFromName(offer.Name) || '';
+                    this._syncLocaleFromCountry();
                 }
             }
 
@@ -493,6 +592,33 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         ];
     }
 
+    get localeOptions() {
+        const options = (this._activeLocales || [])
+            .filter(l => {
+                const cc = this._countryFromLocaleName(l.Name);
+                return !cc || OFFER_COUNTRY_CODES.has(cc);
+            })
+            .map(l => ({
+                label: localeDisplay(l.Name, this._localeLabels),
+                value: l.Id
+            }));
+        if (this.selectedLocaleId && !options.some(o => o.value === this.selectedLocaleId)) {
+            options.unshift({
+                label: `${localeDisplay(this.selectedLocaleName, this._localeLabels) || 'Current locale'} (inactive)`,
+                value: this.selectedLocaleId
+            });
+        }
+        return options;
+    }
+
+    get selectedLocaleHelp() {
+        return this.selectedLocaleName ? localeDisplay(this.selectedLocaleName, this._localeLabels) : '';
+    }
+
+    get summaryLocale() {
+        return localeDisplay(this.selectedLocaleName, this._localeLabels) || this.selectedLocaleName || '—';
+    }
+
     // Offer Identity fields (Name, CountryCode) stay editable while the offer has never
     // left Draft, so a draft saved with only a name can be completed later.
     get isIdentityReadOnly() {
@@ -575,8 +701,9 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     get isStep1() { return this.currentStep === 1; }
     get isStep2() { return this.currentStep === 2; }
     get isStep3() { return this.currentStep === 3; }
+    get isStep4() { return this.currentStep === 4; }
 
-    // ---- Step 2 editable properties, sourced from the Marketing Dictionary ----
+    // ---- Offer Attributes editable properties, sourced from the Marketing Dictionary ----
 
     // Maps Marketing Dictionary Parameter_Type__c → the input widget rendered in Step 2.
     // Number / Currency / Percent all use the number input (the wizard's existing
@@ -617,6 +744,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
             isWeighted,
             weightValue: weightValue === null ? 0 : weightValue,
             weightLabel: weightValue === null ? '' : `${Math.round(weightValue * 100)}%`,
+            weightHelpText: ATTR_WEIGHT_HELP,
             // RANGE: range values persist via their dedicated Min/Max fields, so treat them as
             // mapped regardless of whether the base fieldApiName resolves to a writable field.
             isMapped: isRange ? true : (a.isMapped === true),
@@ -835,7 +963,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     }
 
     get wizardSteps() {
-        const labels = ['Basic Setup', 'Properties', 'Summary'];
+        const labels = ['Offer Properties', 'Offering', 'Offer Attributes', 'Summary'];
         return labels.map((label, idx) => {
             const stepNum = idx + 1;
             return {
@@ -1033,7 +1161,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     missingForActivation() {
         const missing = [];
         if (!this.offerName) missing.push('Offer Name');
-        if (!this.countryCode) missing.push('Country Code');
+        if (!this.selectedLocaleId && !this.countryCode) missing.push('Locale');
         if (!this.validFrom) missing.push('Valid From');
         if (!this.validTo) missing.push('Valid To');
         if (this.selectedCustomerTypes.length === 0) missing.push('Customer Type');
@@ -1058,21 +1186,31 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         this.fullValidation = true;
 
         if (!this.offerName) return false;
-        if (!this.countryCode) return false;
+        if (!this.selectedLocaleId && !this.countryCode) return false;
         if (!this.validFrom) return false;
         if (!this.validTo) return false;
         if (!this.isExistingOffer && this.validFrom < this.todayDate) return false;
         if (!this.isExistingOffer && this.validTo < this.todayDate) return false;
         if (this.isActiveModifyMode && this.validTo < this.todayDate) return false;
         if (this.validTo < this.validFrom) return false;
-        if (this.selectedCustomerTypes.length === 0) return false;
-        if (!this.selectedProductFamily) return false;
-        if (!this.selectedProductIds || this.selectedProductIds.length === 0) return false;
 
         return true;
     }
 
+    validateOfferingStep() {
+        this.showValidationErrors = true;
+        this.fullValidation = true;
+        if (this.selectedCustomerTypes.length === 0) return false;
+        if (!this.selectedProductFamily) return false;
+        if (!this.selectedProductIds || this.selectedProductIds.length === 0) return false;
+        return true;
+    }
+
     validateStep2() {
+        return this.validateAttributesStep();
+    }
+
+    validateAttributesStep() {
         const required = this.requiredParams;
         if (required.length === 0) return true;
         return required.every(p => {
@@ -1241,7 +1379,9 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     handleCtaUrlChange(event)    { this.ctaUrl    = event.target.value; }
     handleCtaDurlChange(event)   { this.ctaDurl   = event.target.value; }
-    handleCtaIntentChange(event) { this.ctaIntent = event.target.value; }
+    handleCtaIntentChange(event) {
+        this.ctaIntent = event.detail?.value ?? event.target?.value ?? '';
+    }
     handleRegUrlChange(event)    { this.regUrl    = event.target.value; }
 
     async handleSaveCtaFields() {
@@ -1340,12 +1480,16 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     async handleNextStep() {
         if (this.currentStep === 1) {
-            const stepOk = this.isDraftFlow ? this.validateTypedDates() : this.validateStep1();
+            const stepOk = this.isDraftFlow
+                ? (this.offerName ? this.validateTypedDates() : false)
+                : this.validateStep1();
             if (!stepOk) {
                 this.showValidationErrors = true;
                 this.dispatchEvent(new ShowToastEvent({
-                    title: 'Check the dates',
-                    message: this.isDraftFlow ? 'Fix the validity dates before moving on.' : 'Please complete all required fields before proceeding.',
+                    title: 'Check Offer Properties',
+                    message: this.isDraftFlow
+                        ? (this.offerName ? 'Fix the validity dates before moving on.' : 'Give the offer a name before moving on.')
+                        : 'Please complete Locale, Offer Name, and validity dates before proceeding.',
                     variant: 'error'
                 }));
                 return;
@@ -1383,6 +1527,28 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
                 }
             }
         }
+        if (this.currentStep === 2) {
+            if (!this.isDraftFlow && !this.validateOfferingStep()) {
+                this.dispatchEvent(new ShowToastEvent({
+                    title: 'Check Offering',
+                    message: 'Select a customer type, product family, and assigned products before proceeding.',
+                    variant: 'error'
+                }));
+                return;
+            }
+            this.showValidationErrors = false;
+        }
+        if (this.currentStep === 3) {
+            if (!this.isDraftFlow && !this.validateAttributesStep()) {
+                this.dispatchEvent(new ShowToastEvent({
+                    title: 'Check Offer Attributes',
+                    message: 'Please complete all required attributes before proceeding.',
+                    variant: 'error'
+                }));
+                return;
+            }
+            this.showValidationErrors = false;
+        }
         if (this.currentStep < this.totalSteps) {
             this.currentStep++;
         }
@@ -1398,6 +1564,16 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     handleOfferNameChange(event) { this.offerName = event.target.value; }
     handleCountryCodeChange(event) { this.countryCode = event.detail.value; }
+
+    handleLocaleChange(event) {
+        this.selectedLocaleId = event.detail.value || '';
+        const match = (this._activeLocales || []).find(l => l.Id === this.selectedLocaleId);
+        this.selectedLocaleName = match ? match.Name : '';
+        const derived = this._countryFromLocaleName(this.selectedLocaleName);
+        if (derived && OFFER_COUNTRY_CODES.has(derived)) {
+            this.countryCode = derived;
+        }
+    }
 
     handleCustomerTypeToggle(event) {
         if (this.areFieldsReadOnly) return;
@@ -1536,6 +1712,7 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         this.ctaDurl   = version.CTA_DURL__c   || '';
         this.ctaIntent = version.CTA_Intent__c || '';
         this.regUrl    = version.REG_URL__c    || '';
+        this.loadIntentOptions();
 
         const junctionRows = version.Customer_Types__r || [];
         if (junctionRows.length > 0) {
@@ -1646,12 +1823,20 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
     validateForSave(activateImmediately) {
         if (activateImmediately === true) {
             const missing = this.missingForActivation();
-            const step1Ok = this.validateStep1();
+            const propsOk = this.validateStep1();
+            const offeringOk = this.validateOfferingStep();
+            const attrsOk = this.validateAttributesStep();
             if (missing.length > 0) return `Complete these before activating: ${missing.join(', ')}.`;
-            return step1Ok ? null : 'Fix the validity dates before activating.';
+            if (!propsOk) return 'Fix Locale, Offer Name, or validity dates before activating.';
+            if (!offeringOk) return 'Complete Offering (customer type, product family, products) before activating.';
+            if (!attrsOk) return 'Complete required Offer Attributes before activating.';
+            return null;
         }
         if (!this.isDraftFlow) {
-            return this.validateStep1() ? null : 'Please complete all required fields before saving.';
+            if (!this.validateStep1()) return 'Please complete Offer Properties before saving.';
+            if (!this.validateOfferingStep()) return 'Please complete Offering before saving.';
+            if (!this.validateAttributesStep()) return 'Please complete Offer Attributes before saving.';
+            return null;
         }
         if (this.validateDraft()) return null;
         return this.offerName ? 'Fix the validity dates before saving.' : 'Give the offer a name before saving.';

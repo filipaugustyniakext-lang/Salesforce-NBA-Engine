@@ -116,7 +116,7 @@
 
                 <div class="properties-vertical-stack animate-fade-in slds-m-top_large">
 
-                    <!-- STEP 1: Basic Setup -->
+                    <!-- STEP 1: Offer Properties -->
                     <template lwc:if={isStep1}>
 
                         <!-- STATUS CONTROL STRIP — only on step 1 -->
@@ -171,12 +171,26 @@
                             </div>
                         </template>
 
-                        <!-- Basic Info Card -->
+                        <!-- Offer Properties (Campaign Wizard–aligned field layout) -->
                         <div class="form-module-card slds-m-bottom_medium">
-                            <span class="module-header-title">Offer Identity</span>
+                            <span class="module-header-title">Offer Properties</span>
 
-                            <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                            <div class="slds-grid slds-gutters_x-small slds-m-top_medium">
+                                <div class="slds-col slds-size_1-of-5">
+                                    <lightning-combobox
+                                        name="offerLocale"
+                                        label="Locale"
+                                        placeholder="Select..."
+                                        value={selectedLocaleId}
+                                        options={localeOptions}
+                                        onchange={handleLocaleChange}
+                                        field-level-help={selectedLocaleHelp}
+                                        disabled={isIdentityReadOnly}
+                                        required
+                                        class="custom-form-input">
+                                    </lightning-combobox>
+                                </div>
+                                <div class="slds-col slds-size_4-of-5">
                                     <lightning-input
                                         type="text"
                                         label="Offer Name"
@@ -184,30 +198,14 @@
                                         value={offerName}
                                         onchange={handleOfferNameChange}
                                         disabled={isOfferNameReadOnly}
-                                        required>
+                                        required
+                                        class="custom-form-input">
                                     </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
-                                    <lightning-combobox
-                                        label="Country Code"
-                                        value={countryCode}
-                                        options={countryCodeOptions}
-                                        onchange={handleCountryCodeChange}
-                                        placeholder="Select a country code..."
-                                        disabled={isIdentityReadOnly}
-                                        required>
-                                    </lightning-combobox>
                                 </div>
                             </div>
 
-                        </div>
-
-                        <!-- Validity Period Card -->
-                        <div class="form-module-card slds-m-bottom_medium">
-                            <span class="module-header-title">Validity Period</span>
-
-                            <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                            <div class="slds-grid slds-gutters slds-m-top_medium">
+                                <div class="slds-col slds-size_1-of-2">
                                     <lightning-input
                                         type="date"
                                         label="Valid From"
@@ -215,10 +213,11 @@
                                         min={todayDate}
                                         onchange={handleValidFromChange}
                                         disabled={isValidFromReadOnly}
-                                        required>
+                                        required
+                                        class="custom-form-input">
                                     </lightning-input>
                                 </div>
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                <div class="slds-col slds-size_1-of-2">
                                     <lightning-input
                                         type="date"
                                         label="Valid To"
@@ -226,7 +225,8 @@
                                         min={validToMin}
                                         onchange={handleValidToChange}
                                         disabled={isValidToReadOnly}
-                                        required>
+                                        required
+                                        class="custom-form-input">
                                     </lightning-input>
                                 </div>
                             </div>
@@ -238,9 +238,64 @@
                             </template>
                         </div>
 
-                        <!-- Target Product Family (Campaign Wizard–aligned UI) -->
+                        <!-- Offer Links -->
                         <div class="form-module-card slds-m-bottom_medium">
-                            <span class="module-header-title">Product Family</span>
+                            <span class="module-header-title">Offer Links</span>
+                            <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                    <lightning-input
+                                        type="url"
+                                        label="CTA URL"
+                                        value={ctaUrl}
+                                        onchange={handleCtaUrlChange}
+                                        disabled={areCtaFieldsReadOnly}
+                                        placeholder="https://...">
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                    <lightning-input
+                                        type="text"
+                                        label="CTA Redirect"
+                                        value={ctaDurl}
+                                        onchange={handleCtaDurlChange}
+                                        disabled={areCtaFieldsReadOnly}
+                                        placeholder="Redirect path or deep link">
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                    <lightning-combobox
+                                        label="CTA Intent"
+                                        value={ctaIntent}
+                                        options={ctaIntentOptions}
+                                        onchange={handleCtaIntentChange}
+                                        disabled={areCtaFieldsReadOnly}
+                                        placeholder="Search or select an intent..."
+                                        field-level-help="Values from Dictionary App → App → Intents">
+                                    </lightning-combobox>
+                                </div>
+                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                    <lightning-input
+                                        type="url"
+                                        label="Registration URL"
+                                        value={regUrl}
+                                        onchange={handleRegUrlChange}
+                                        disabled={areCtaFieldsReadOnly}
+                                        placeholder="https://...">
+                                    </lightning-input>
+                                </div>
+                            </div>
+                            <template lwc:if={showCtaUpdateButton}>
+                                <div class="slds-m-top_small">
+                                    <button class="pill-action-btn secondary-pill" onclick={handleSaveCtaFields}>Save</button>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    <!-- STEP 2: Offering -->
+                    <template lwc:if={isStep2}>
+                        <div class="form-module-card slds-m-bottom_medium">
+                            <span class="module-header-title">Offering</span>
                             <label class="slds-form-element__label custom-label-style slds-m-top_small">Select Target Product Family</label>
                             <p class="slds-text-body_small slds-text-color_weak">Choose one customer type. Record type is Product (offers cannot target Services). Then pick one product family.</p>
                             <div class="slds-box slds-theme_default slds-m-top_xx-small wizard-offering-panel">
@@ -346,64 +401,12 @@
                                 </template>
                             </div>
                         </div>
-
-                        <!-- CTA / Registration URLs Card -->
-                        <div class="form-module-card slds-m-bottom_medium">
-                            <span class="module-header-title">CTA &amp; Registration</span>
-                            <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
-                                    <lightning-input
-                                        type="url"
-                                        label="CTA URL"
-                                        value={ctaUrl}
-                                        onchange={handleCtaUrlChange}
-                                        disabled={areCtaFieldsReadOnly}
-                                        placeholder="https://...">
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
-                                    <lightning-input
-                                        type="text"
-                                        label="CTA Redirect"
-                                        value={ctaDurl}
-                                        onchange={handleCtaDurlChange}
-                                        disabled={areCtaFieldsReadOnly}
-                                        placeholder="Redirect path or deep link">
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
-                                    <lightning-input
-                                        type="text"
-                                        label="CTA Intent"
-                                        value={ctaIntent}
-                                        onchange={handleCtaIntentChange}
-                                        disabled={areCtaFieldsReadOnly}
-                                        placeholder="e.g. apply, learn_more">
-                                    </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
-                                    <lightning-input
-                                        type="url"
-                                        label="Registration URL"
-                                        value={regUrl}
-                                        onchange={handleRegUrlChange}
-                                        disabled={areCtaFieldsReadOnly}
-                                        placeholder="https://...">
-                                    </lightning-input>
-                                </div>
-                            </div>
-                            <template lwc:if={showCtaUpdateButton}>
-                                <div class="slds-m-top_small">
-                                    <button class="pill-action-btn secondary-pill" onclick={handleSaveCtaFields}>Save CTA Fields</button>
-                                </div>
-                            </template>
-                        </div>
                     </template>
 
-                    <!-- STEP 2: Properties -->
-                    <template lwc:if={isStep2}>
+                    <!-- STEP 3: Offer Attributes -->
+                    <template lwc:if={isStep3}>
                         <div class="form-module-card slds-m-bottom_large">
-                            <span class="module-header-title">Properties</span>
+                            <span class="module-header-title">Offer Attributes</span>
                             <template lwc:if={hasVisibleParams}>
                                 <!-- MERGE 2026-09-14: loading spinner while attributes fetch (from Filip's version) -->
                                 <template lwc:if={isLoadingAttributes}>
@@ -418,11 +421,12 @@
                                         <template for:each={requiredParams} for:item="param">
                                             <div key={param.key} class={param.colClass}>
                                                 <template lwc:if={param.isWeighted}>
-                                                    <p class="param-weight" title="Counts toward the attractiveness score">
+                                                    <p class="param-weight">
                                                         <svg class="param-weight__icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
                                                             <path d="M12 3v17M8 20h8M4 6h16M4 6l-2.5 6h5zM20 6l-2.5 6h5zM1.5 12a2.5 2.5 0 0 0 5 0M17.5 12a2.5 2.5 0 0 0 5 0"></path>
                                                         </svg>
                                                         <span class="param-weight__text">{param.weightLabel}</span>
+                                                        <lightning-helptext content={param.weightHelpText}></lightning-helptext>
                                                     </p>
                                                 </template>
                                                 <!-- MERGE 2026-09-14: per-param description (from Filip's version) -->
@@ -647,10 +651,16 @@
                             </template>
                         </div>
 
-                        <!-- Reference properties: live values pulled from the Marketing Dictionary (read-only) -->
+                        <!-- Reference properties: informational MD benchmarks (read-only) -->
                         <template lwc:if={hasMdAttributes}>
-                            <div class="form-module-card slds-m-bottom_large">
-                                <span class="module-header-title">Reference Properties</span>
+                            <div class="form-module-card reference-properties-card slds-m-bottom_large">
+                                <lightning-icon
+                                    icon-name="utility:info"
+                                    size="x-small"
+                                    alternative-text="Information"
+                                    class="reference-properties-info-icon">
+                                </lightning-icon>
+                                <span class="module-header-title reference-properties-title">Reference Properties</span>
                                 <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
                                     Standardized values from the Marketing Dictionary for this product family.
                                 </p>
@@ -671,8 +681,8 @@
                         </template>
                     </template>
 
-                    <!-- STEP 3: Summary -->
-                    <template lwc:if={isStep3}>
+                    <!-- STEP 4: Summary -->
+                    <template lwc:if={isStep4}>
                         <div class="form-module-card slds-m-bottom_large">
                             <span class="module-header-title">Summary</span>
                             <div class="summary-grid slds-m-top_medium">
@@ -683,6 +693,10 @@
                                 <div class="summary-row">
                                     <span class="summary-label">Offer Name</span>
                                     <span class="summary-value">{generatedOfferName}</span>
+                                </div>
+                                <div class="summary-row">
+                                    <span class="summary-label">Locale</span>
+                                    <span class="summary-value">{summaryLocale}</span>
                                 </div>
                                 <div class="summary-row">
                                     <span class="summary-label">Country Code</span>
