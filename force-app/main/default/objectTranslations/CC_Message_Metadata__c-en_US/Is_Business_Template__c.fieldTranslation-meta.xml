@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <help><!-- Business Templates are listed under the Business Templates tab of Copy Center and are never used to select messages. --></help>
+    <label><!-- Is Business Template --></label>
+    <name>Is_Business_Template__c</name>
+</CustomFieldTranslation>

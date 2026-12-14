@@ -2,7 +2,6 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Changed_Source__c</fullName>
     <description>Which source triggered this version.</description>
-    <externalId>false</externalId>
     <label>Changed Source</label>
     <required>false</required>
     <trackTrending>false</trackTrending>

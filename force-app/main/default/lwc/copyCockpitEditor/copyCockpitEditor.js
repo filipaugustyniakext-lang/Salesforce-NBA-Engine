@@ -1,5 +1,5 @@
 import { LightningElement, api, track, wire } from 'lwc';
-import { CurrentPageReference } from 'lightning/navigation';
+import { CurrentPageReference, NavigationMixin } from 'lightning/navigation';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getMessageById from '@salesforce/apex/CopyCockpitController.getMessageById';
 import saveMessageEditor from '@salesforce/apex/CopyCockpitController.saveMessageEditor';
@@ -214,7 +214,7 @@ function makeInstance(blockId, palette) {
     };
 }
 
-export default class CopyCockpitEditor extends LightningElement {
+export default class CopyCockpitEditor extends NavigationMixin(LightningElement) {
 
     @api recordId = null;
 
@@ -234,7 +234,9 @@ export default class CopyCockpitEditor extends LightningElement {
     @wire(CurrentPageReference)
     _pageRef(ref) {
         this._isStandalonePage = ref?.type === 'standard__navItemPage';
-        const stateId = ref?.state?.c__recordId || ref?.state?.recordId;
+        const state = ref?.state || {};
+        // Campaign Wizard and deep links use c__recordId; accept legacy keys too.
+        const stateId = state.c__recordId || state.c__RecordID || state.c__editId || state.recordId;
         if (stateId && stateId !== this.recordId) {
             this.recordId = stateId;
             this._loadRecord();
@@ -810,7 +812,27 @@ export default class CopyCockpitEditor extends LightningElement {
 
     // ── handlers: header & toolbar ────────────────────────────────────────────
 
-    handleBack() { this.dispatchEvent(new CustomEvent('back')); }
+    handleBack() {
+        this.dispatchEvent(new CustomEvent('back'));
+        // Standalone editor tab (opened from Campaign Wizard): leave this tab only.
+        if (!this._isStandalonePage) {
+            return;
+        }
+        try {
+            window.close();
+        } catch (e) {
+            // Browser may block window.close for non-script-opened tabs.
+        }
+        // Fallback if the tab is still open (close blocked): land on Copy Center cockpit.
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        setTimeout(() => {
+            this[NavigationMixin.Navigate]({
+                type: 'standard__navItemPage',
+                attributes: { apiName: 'Copy_Cockpit_Editor' },
+                state: {}
+            });
+        }, 100);
+    }
 
     handleStatusChange(e) {
         if (!this._record) return;
@@ -1427,10 +1449,12 @@ export default class CopyCockpitEditor extends LightningElement {
         if (!this.recordId) {
             this._isLoading = false;
             this._hasError  = true;
-            this._errorMsg  = 'No record ID provided.';
+            this._errorMsg  = 'This message editor cannot be loaded yet — it is still in development. Open the variant from Copy Center when the channel editor is ready.';
             return;
         }
         this._isLoading = true;
+        this._hasError = false;
+        this._errorMsg = '';
         getMessageById({ recordId: this.recordId })
             .then(rec => {
                 this._record = rec;
@@ -1441,7 +1465,10 @@ export default class CopyCockpitEditor extends LightningElement {
             })
             .catch(err => {
                 this._hasError = true;
-                this._errorMsg = err?.body?.message || 'Failed to load message.';
+                const detail = err?.body?.message || '';
+                this._errorMsg = detail
+                    ? `This message editor cannot be loaded yet — it is still in development. (${detail})`
+                    : 'This message editor cannot be loaded yet — it is still in development.';
                 this._isLoading = false;
             });
     }

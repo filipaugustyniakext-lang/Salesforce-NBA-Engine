@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SHOULD_CREATE_PERSONACCOUNT__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>SHOULD_CREATE_PERSONACCOUNT</label>
+    <mktDataModelFieldAttributes>
+        <definitionCreationType>Custom</definitionCreationType>
+        <isDynamicLookup>false</isDynamicLookup>
+        <labelOverride>SHOULD_CREATE_PERSONACCOUNT</labelOverride>
+        <masterLabel>SHOULD_CREATE_PERSONACCOUNT</masterLabel>
+        <usageTag>None</usageTag>
+    </mktDataModelFieldAttributes>
+    <type>Checkbox</type>
+</CustomField>

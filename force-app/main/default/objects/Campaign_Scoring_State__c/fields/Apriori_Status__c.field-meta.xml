@@ -2,7 +2,6 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Apriori_Status__c</fullName>
     <description>Active while an apriori score is live for the pair. Empty when the pair has no apriori score.</description>
-    <externalId>false</externalId>
     <label>Apriori Status</label>
     <required>false</required>
     <trackTrending>false</trackTrending>

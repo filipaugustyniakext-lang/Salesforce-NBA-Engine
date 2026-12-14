@@ -8,12 +8,14 @@ import toggleChannelActive from '@salesforce/apex/MarketingDictionaryManagerCont
 import deleteDictionaryRecord from '@salesforce/apex/MarketingDictionaryManagerController.deleteDictionaryRecord';
 import saveCooldownRecord from '@salesforce/apex/MarketingDictionaryManagerController.saveCooldownRecord';
 import deleteCooldownRecord from '@salesforce/apex/MarketingDictionaryManagerController.deleteCooldownRecord';
+import getIndividualRelatedDmos from '@salesforce/apex/MarketingDictionaryManagerController.getIndividualRelatedDmos';
+import saveChannelConsent from '@salesforce/apex/MarketingDictionaryManagerController.saveChannelConsent';
+import deleteChannelConsent from '@salesforce/apex/MarketingDictionaryManagerController.deleteChannelConsent';
+import previewConsentSql from '@salesforce/apex/PersonFilterCountController.previewConsentSql';
+import countConsentDefinition from '@salesforce/apex/PersonFilterCountController.countConsentDefinition';
+import { INDIVIDUAL_DMO_API_NAME } from 'c/marketingDictionaryDmoFilterModel';
 import saveBlackoutDayRule from '@salesforce/apex/MarketingDictionaryManagerController.saveBlackoutDayRule';
 import deleteBlackoutDayRule from '@salesforce/apex/MarketingDictionaryManagerController.deleteBlackoutDayRule';
-import saveBannerPlacement from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacement';
-import saveBannerPlacementsBulk from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacementsBulk';
-import deleteBannerPlacement from '@salesforce/apex/MarketingDictionaryManagerController.deleteBannerPlacement';
-import getProductOfferingCatalogue from '@salesforce/apex/MarketingDictionaryManagerController.getProductOfferingCatalogue';
 import { confirmDictionaryRenameIfNeeded } from 'c/marketingDictionaryRenamePrompt';
 import {
     runDictionaryDeleteWithDependencyCheck,
@@ -40,10 +42,6 @@ const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 
 let _key = 0;
 const newKey = () => String(++_key);
-const IMPACT_SCORE_LOGIC_HELP =
-    'All Campaigns Associated with Placeholders marked with this flag will be considered for Customer Propensity Recount Logic in Data360 Transformation';
-const newPlRow = () => ({ key: newKey(), placeholderId: '', appScreen: '', bannerTypeId: '', productFamilyId: '', description: '', impact: false });
-const NO_PRODUCT_FAMILY = '__none';
 const newITRow = (i) => ({ key: newKey(), name: '', label: `Target ${i}` });
 const newIntentRow = () => ({ key: newKey(), intentValue: '', intentTargetId: '' });
 
@@ -58,6 +56,17 @@ const EMPTY_CHANNEL = () => ({
 });
 
 const EMPTY_COOLDOWN = () => ({ Audience_Type_Dict__c: '', Cooldown_Days__c: null, Channel__c: null });
+const EMPTY_CONSENT = () => ({
+    Id: null,
+    Channel__c: null,
+    Audience_Type_Dict__c: '',
+    Individual_Filter_JSON__c: '',
+    Related_DMO__c: '',
+    Related_Join_JSON__c: '',
+    Related_Filter_JSON__c: '',
+    Cached_Count__c: null
+});
+const CONSENT_PREVIEW_DELAY_MS = 400;
 const EMPTY_DAY_RULE = (day, channelId) => ({
     Day_Of_Week__c: day || '',
     Channel__c: channelId || null,
@@ -65,15 +74,10 @@ const EMPTY_DAY_RULE = (day, channelId) => ({
     Blocked_From_Hour__c: 22,
     Blocked_To_Hour__c: 8
 });
-const EMPTY_PLACEMENT = () => ({ Name: '', App_Screen__c: '', Banner_Type__c: null, Product_Family_Dict__c: null, Position_Description__c: '', Channel__c: null, Impact_Campaign_Score_Logic__c: false });
 
 // Per-channel UI state (not part of wire data)
 const defaultChState = () => ({
     activeTab: 'cooldown',
-    placementSearch: '',
-    placementFamily: '',
-    sortCol: 'Name',
-    sortAsc: true,
     intentSearch: '',
     intentSortCol: 'Name',
     intentSortAsc: true
@@ -82,19 +86,32 @@ const defaultChState = () => ({
 export default class MarketingDictionaryChannelTab extends LightningElement {
     @track isChannelModalOpen = false;
     @track isCooldownModalOpen = false;
+    @track isConsentModalOpen = false;
     @track isDayRuleModalOpen = false;
-    @track isPlacementModalOpen = false;
     @track isIntentTargetModalOpen = false;
     @track isIntentModalOpen = false;
     @track isDeleteModalOpen = false;
     @track dependencyReport = null;
     @track editChannel = EMPTY_CHANNEL();
     _channelOriginalName = '';
+    _channelOriginalActive = true;
     @track editCooldown = EMPTY_COOLDOWN();
+    @track editConsent = EMPTY_CONSENT();
+    @track _relatedDmoCatalog = [];
+    @track isLoadingRelatedDmos = false;
+    @track relatedDmoError = '';
+    @track consentSqlPreview = '';
+    @track consentSqlError = '';
+    @track isCountingConsent = false;
+    @track consentCountResult = null;
+    @track consentCountError = '';
+    _relatedDmosLoaded = false;
+    _individualFilterError = '';
+    _relatedFilterError = '';
+    _consentPreviewTimer;
+    _consentPreviewToken = 0;
     @track editDayRule = EMPTY_DAY_RULE();
-    @track editPlacement = EMPTY_PLACEMENT();
     @track intentTargetRows = [newITRow(1)];
-    @track placementRows = [newPlRow()];
     @track intentRows = [newIntentRow()];
     @track _intentPasteText = '';
     @track _intentPasteTargetId = '';
@@ -109,8 +126,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     isLoading = true;
     _activeChannelId = null;
     _activeBannerChannelId = null;
-    // 'addRows' | 'editOne' | 'editAll'
-    _placementMode = 'addRows';
     // 'add' | 'editAll'
     _intentMode = 'add';
     _pendingDeleteId = null;
@@ -118,45 +133,10 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     _pendingDeleteType = '';
 
     @track _audienceTypeRecords = [];
-    @track _productFamilies = [];
-
-    connectedCallback() {
-        Promise.resolve(getProductOfferingCatalogue())
-            .then(rows => {
-                this._productFamilies = (rows || []).filter(r => r.Dictionary_Sub_Type__c === 'Product Family');
-            })
-            .catch(() => { this._productFamilies = []; });
-    }
-
-    /** Product families a placeholder can be mapped to; empty is allowed. */
-    get productFamilyPickerOptions() {
-        const options = this._productFamilies.map(r => ({ label: r.Name, value: r.Id }));
-        return [{ label: '— None —', value: '' }, ...options];
-    }
 
     @wire(getPersonRecords)
     wiredPersonRecords({ data }) {
         if (data) this._audienceTypeRecords = data.filter(r => r.Dictionary_Sub_Type__c === 'Audience Type');
-    }
-
-    get audienceTypeOptions() {
-        return this._audienceTypeRecords.map(r => ({ label: r.Name, value: r.Id }));
-    }
-
-    get cooldownModalAudienceOptions() {
-        const channelId = this.editCooldown?.Channel__c;
-        if (!channelId) {
-            return [];
-        }
-        const used = this._getUsedAudienceIdsForChannel(channelId, this.editCooldown.Id || null);
-        const current = this.editCooldown.Audience_Type_Dict__c;
-        return this._audienceTypeRecords
-            .filter(r => !used.has(r.Id) || r.Id === current)
-            .map(r => ({ label: r.Name, value: r.Id }));
-    }
-
-    get activeChannelToggleTitle() {
-        return this.activeChannel?.Is_Active__c ? 'Channel active' : 'Channel inactive';
     }
 
     @wire(getChannelRecords)
@@ -200,29 +180,14 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             const state = this._chState[ch.Id] || defaultChState();
             const displayName = getChannelDisplayName(ch);
             const commBadges = getCommunicationBadges(ch);
-            const placements = ch.Channel_Banner_Placements__r || [];
-            const filtered = this._filterAndSort(placements, state).map(placement => ({
-                ...placement,
-                bannerTypeName: placement.Banner_Type__r?.Name || '—',
-                productFamilyName: placement.Product_Family_Dict__r?.Name || '—'
-            }));
-            const placementFamilyOptions = this._buildPlacementFamilyOptions(placements);
             const intents = ch.Channel_Banner_Intents__r || [];
             const filteredIntents = this._filterAndSortIntents(intents, state).map(intent => ({
                 ...intent,
                 intentTargetName: intent.Intent_Target__r?.Name || '—'
             }));
             const isActive = ch.Id === this._activeChannelId;
-            const cooldowns = (ch.Channel_Cooldowns__r || []).map(cd => ({
-                ...cd,
-                audienceName: cd.Audience_Type_Dict__r ? cd.Audience_Type_Dict__r.Name : '(Unassigned)'
-            }));
-            const usedAudienceIds = new Set(
-                cooldowns.map(cd => cd.Audience_Type_Dict__c).filter(Boolean)
-            );
-            const availableAudienceCount = this._audienceTypeRecords.filter(
-                r => !usedAudienceIds.has(r.Id)
-            ).length;
+            const cooldownRows = this._buildCooldownRows(ch);
+            const consentRows = this._buildConsentRows(ch);
             const weekDays = this._buildWeekDays(ch.Blackout_Day_Rules__r || [], ch.Id);
             const activeTab = this._resolveVisibleSubTab(ch, state.activeTab);
             const tabMenuItems = this._buildTabMenuItems(ch, activeTab, displayName);
@@ -235,7 +200,8 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                 tabMenuItems,
                 settingsTabs,
                 Is_Active__c: ch.Is_Active__c !== false,
-                Channel_Cooldowns__r: cooldowns.length ? cooldowns : null,
+                cooldownRows,
+                consentRows,
                 weekDays,
                 isBanner: isBannerChannel(ch),
                 templatesTabLabel: `${displayName} Templates`,
@@ -245,31 +211,84 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                     : 'slds-badge channel-status channel-status_active',
                 sidebarClass: `ch-sidebar__item${isActive ? ' ch-sidebar__item_active' : ''}${ch.Is_Active__c === false ? ' ch-sidebar__item_inactive' : ''}`,
                 activeTab,
-                placementSearch: state.placementSearch,
-                placementFamily: state.placementFamily || '',
-                placementFamilyOptions,
-                filteredPlacements: filtered.length ? filtered : null,
-                placementEmptyLabel: placements.length
-                    ? 'No placeholders match the current search and filter.'
-                    : 'No placeholders defined yet.',
-                placementCountLabel: this._countLabel(
-                    filtered.length,
-                    placements.length,
-                    this._placementFilterDescription(state, placementFamilyOptions)
-                ),
-                sortIconName: this._sortIcon(state, 'Name'),
-                sortIconScreen: this._sortIcon(state, 'App_Screen__c'),
-                sortIconType: this._sortIcon(state, 'Banner_Type__r.Name'),
-                sortIconFamily: this._sortIcon(state, 'Product_Family_Dict__r.Name'),
                 intentSearch: state.intentSearch,
                 filteredIntents: filteredIntents.length ? filteredIntents : null,
                 intentCountLabel: this._intentCountLabel(filteredIntents.length, intents.length, state.intentSearch),
                 intentSortIconValue: this._intentSortIcon(state, 'Name'),
-                intentSortIconTarget: this._intentSortIcon(state, 'Intent_Target__r.Name'),
-                cooldownAddDisabled:
-                    !this._audienceTypeRecords.length || availableAudienceCount === 0
+                intentSortIconTarget: this._intentSortIcon(state, 'Intent_Target__r.Name')
             };
         });
+    }
+
+    _buildCooldownRows(ch) {
+        const byAudience = new Map();
+        (ch.Channel_Cooldowns__r || []).forEach(cd => {
+            if (cd.Audience_Type_Dict__c) {
+                byAudience.set(cd.Audience_Type_Dict__c, cd);
+            }
+        });
+        return this._audienceTypeRecords.map(at => {
+            const cd = byAudience.get(at.Id);
+            const isDefined = !!cd;
+            return {
+                key: at.Id,
+                audienceTypeId: at.Id,
+                audienceName: at.Name,
+                channelId: ch.Id,
+                cooldownId: cd?.Id || null,
+                isDefined,
+                summaryBadgeLabel: isDefined ? `${cd.Cooldown_Days__c} days` : 'Not Defined',
+                summaryBadgeClass: isDefined
+                    ? 'slds-badge slds-theme_success'
+                    : 'slds-badge slds-badge_lightest'
+            };
+        });
+    }
+
+    _buildConsentRows(ch) {
+        const byAudience = new Map();
+        (ch.Channel_Consents__r || []).forEach(cc => {
+            if (cc.Audience_Type_Dict__c) {
+                byAudience.set(cc.Audience_Type_Dict__c, cc);
+            }
+        });
+        return this._audienceTypeRecords.map(at => {
+            const cc = byAudience.get(at.Id);
+            const isDefined = !!cc;
+            const formattedCount = cc && cc.Cached_Count__c !== null && cc.Cached_Count__c !== undefined
+                ? new Intl.NumberFormat().format(cc.Cached_Count__c)
+                : null;
+            const summaryBadgeLabel = isDefined
+                ? (formattedCount !== null ? `Definition Valid · ${formattedCount}` : 'Definition Valid')
+                : 'Not Defined';
+            return {
+                key: at.Id,
+                audienceTypeId: at.Id,
+                audienceName: at.Name,
+                channelId: ch.Id,
+                consentId: cc?.Id || null,
+                relatedDmo: cc?.Related_DMO__c || null,
+                isDefined,
+                summaryBadgeLabel,
+                summaryBadgeClass: isDefined
+                    ? 'slds-badge slds-theme_success'
+                    : 'slds-badge slds-badge_lightest'
+            };
+        });
+    }
+
+    _getUsedConsentAudienceIdsForChannel(channelId, excludeConsentId = null) {
+        const ch = this._rawChannels.find(c => c.Id === channelId);
+        const used = new Set();
+        (ch?.Channel_Consents__r || []).forEach(cc => {
+            if (excludeConsentId && cc.Id === excludeConsentId) {
+                return;
+            }
+            if (cc.Audience_Type_Dict__c) {
+                used.add(cc.Audience_Type_Dict__c);
+            }
+        });
+        return used;
     }
 
     _getUsedAudienceIdsForChannel(channelId, excludeCooldownId = null) {
@@ -299,6 +318,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         const label = displayName || getChannelDisplayName(ch);
         const tabs = [
             { value: 'cooldown', label: 'Cooldown Rules', iconName: 'utility:waits' },
+            { value: 'consents', label: 'Consents', iconName: 'utility:record_consent' },
             { value: 'weekly', label: 'Weekly Restrictions', iconName: 'utility:restriction_policy' }
         ];
         if (this._channelUsesTemplates(ch)) {
@@ -309,12 +329,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
 
     _buildSettingsTabs(ch, activeTab, displayName) {
         const tabs = this._settingsTabDefinitions(ch, displayName);
-        if (isBannerChannel(ch)) {
-            tabs.push(
-                { value: 'placements', label: 'Placeholders', iconName: 'utility:drag' },
-                { value: 'intents', label: 'Intents', iconName: 'utility:target' }
-            );
-        }
         return tabs.map(tab => ({
             ...tab,
             navClass: `ch-tab-nav__btn${tab.value === activeTab ? ' ch-tab-nav__btn_active' : ''}`
@@ -341,90 +355,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             else if (isWeekend) cardClass += ' bo-day-card_weekend';
             return { name: day, rule, cardClass, isWeekend, channelId };
         });
-    }
-
-    _filterAndSort(placements, state) {
-        let list = [...placements];
-        const q = (state.placementSearch || '').toLowerCase().trim();
-        if (q) {
-            list = list.filter(p =>
-                (p.Name || '').toLowerCase().includes(q) ||
-                (p.App_Screen__c || '').toLowerCase().includes(q) ||
-                (p.Banner_Type__r?.Name || '').toLowerCase().includes(q) ||
-                (p.Product_Family_Dict__r?.Name || '').toLowerCase().includes(q) ||
-                (p.Position_Description__c || '').toLowerCase().includes(q)
-            );
-        }
-        const family = state.placementFamily || '';
-        if (family === NO_PRODUCT_FAMILY) {
-            list = list.filter(p => !p.Product_Family_Dict__c);
-        } else if (family) {
-            list = list.filter(p => p.Product_Family_Dict__c === family);
-        }
-        const col = state.sortCol;
-        const asc = state.sortAsc ? 1 : -1;
-        list.sort((a, b) => {
-            let av, bv;
-            if (col === 'Banner_Type__r.Name') {
-                av = (a.Banner_Type__r?.Name || '').toLowerCase();
-                bv = (b.Banner_Type__r?.Name || '').toLowerCase();
-            } else if (col === 'Product_Family_Dict__r.Name') {
-                av = (a.Product_Family_Dict__r?.Name || '').toLowerCase();
-                bv = (b.Product_Family_Dict__r?.Name || '').toLowerCase();
-            } else {
-                av = (a[col] || '').toLowerCase();
-                bv = (b[col] || '').toLowerCase();
-            }
-            if (av < bv) return -1 * asc;
-            if (av > bv) return 1 * asc;
-            return 0;
-        });
-        return list;
-    }
-
-    /**
-     * Filter choices for one channel: everything, placeholders without a product family, and the product families
-     * that this channel's placeholders actually use.
-     */
-    _buildPlacementFamilyOptions(placements) {
-        const used = new Map();
-        let hasUnmapped = false;
-        placements.forEach(p => {
-            if (p.Product_Family_Dict__c) {
-                used.set(p.Product_Family_Dict__c, p.Product_Family_Dict__r?.Name || p.Product_Family_Dict__c);
-            } else {
-                hasUnmapped = true;
-            }
-        });
-        const families = [...used.entries()]
-            .map(([value, label]) => ({ label, value }))
-            .sort((a, b) => a.label.localeCompare(b.label));
-        return [
-            { label: 'All product families', value: '' },
-            ...(hasUnmapped ? [{ label: 'No product family', value: NO_PRODUCT_FAMILY }] : []),
-            ...families
-        ];
-    }
-
-    _placementFilterDescription(state, familyOptions) {
-        const parts = [];
-        const search = (state.placementSearch || '').trim();
-        if (search) parts.push(`"${search}"`);
-        if (state.placementFamily) {
-            const option = familyOptions.find(o => o.value === state.placementFamily);
-            parts.push(option ? option.label : 'the selected product family');
-        }
-        return parts.join(' and ');
-    }
-
-    _countLabel(shown, total, search) {
-        if (search && shown < total) return `Showing ${shown} of ${total} placeholders matching ${search}`;
-        return `${total} placeholder${total !== 1 ? 's' : ''}`;
-    }
-
-    _sortIcon(state, col) {
-        if (state.sortCol !== col) return 'utility:arrowdown';
-        return state.sortAsc ? 'utility:arrowup' : 'utility:arrowdown';
     }
 
     _filterAndSortIntents(intents, state) {
@@ -473,17 +403,18 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     get isChannelTabCooldown() {
         return this.activeChannel?.activeTab === 'cooldown';
     }
+    get isChannelTabConsents() {
+        return this.activeChannel?.activeTab === 'consents';
+    }
     get isChannelTabWeekly() {
         return this.activeChannel?.activeTab === 'weekly';
     }
     get isChannelTabTemplates() {
         return this.activeChannel?.activeTab === 'templates';
     }
-    get isChannelTabPlacements() {
-        return this.activeChannel?.activeTab === 'placements';
-    }
-    get isChannelTabIntents() {
-        return this.activeChannel?.activeTab === 'intents';
+
+    disconnectedCallback() {
+        clearTimeout(this._consentPreviewTimer);
     }
     get showTabScrollPrev() {
         return this._showTabScrollPrev;
@@ -529,45 +460,93 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     get channelCount() { return getVisibleChannelRecords(this._rawChannels).length; }
     get hasChannels() { return !this.isLoading && this.channelCount > 0; }
     get isEmpty() { return !this.isLoading && this.channelCount === 0; }
+    get emptyChannelsMessage() {
+        return this.isEmpty
+            ? 'No channels defined yet. Use + to create a channel.'
+            : 'Select a channel from the list.';
+    }
     get channelModalTitle() { return this.editChannel.Id ? 'Edit Channel' : 'New Channel'; }
-    get cooldownModalTitle() { return this.editCooldown.Id ? 'Edit Cooldown Rule' : 'New Cooldown Rule'; }
+    get cooldownModalTitle() { return this.editCooldown.Id ? 'Edit Cooldown Rule' : 'Define Cooldown Rule'; }
+    get cooldownModalAudienceName() {
+        const id = this.editCooldown?.Audience_Type_Dict__c;
+        const match = this._audienceTypeRecords.find(r => r.Id === id);
+        return match?.Name || '—';
+    }
+    get individualDmoApiName() { return INDIVIDUAL_DMO_API_NAME; }
+    get consentModalTitle() { return this.editConsent.Id ? 'Edit Consent Definition' : 'Define Consent Definition'; }
+    get consentModalAudienceName() {
+        const id = this.editConsent?.Audience_Type_Dict__c;
+        const match = this._audienceTypeRecords.find(r => r.Id === id);
+        return match?.Name || '—';
+    }
+    get hasSelectedRelatedDmo() { return !!this.editConsent.Related_DMO__c; }
+    get relatedDmoOptions() {
+        const opts = this._relatedDmoCatalog.map(item => ({ label: item.label, value: item.value }));
+        const current = this.editConsent?.Related_DMO__c;
+        if (current && !opts.some(o => o.value === current)) {
+            opts.unshift({ label: current, value: current });
+        }
+        return [{ label: '— None —', value: '' }, ...opts];
+    }
+    get hasRelatedDmoError() { return !!this.relatedDmoError; }
+    get consentValidationMessage() {
+        return this._individualFilterError || this._relatedFilterError || this.consentSqlError || '';
+    }
+    get hasConsentValidationError() { return !!this.consentValidationMessage; }
+    get hasConsentSqlPreview() { return !!this.consentSqlPreview; }
+    get hasConsentFilters() {
+        return !!(this.editConsent.Individual_Filter_JSON__c || this.editConsent.Related_Filter_JSON__c);
+    }
+    get canTestConsent() {
+        return this.hasConsentFilters && !this.hasConsentValidationError && !this.isCountingConsent && !this.isSaving;
+    }
+    get testConsentDisabled() { return !this.canTestConsent; }
+    get hasConsentCountResult() { return this.consentCountResult !== null; }
+    get consentCountText() {
+        if (this.consentCountResult === null) return '';
+        return `${new Intl.NumberFormat().format(this.consentCountResult)} unified individuals match`;
+    }
+    get hasConsentCountError() { return !!this.consentCountError; }
+    get saveConsentDisabled() {
+        return this.isSaving || this.isCountingConsent || this.hasConsentValidationError;
+    }
+    get hasAudienceTypes() {
+        return this._audienceTypeRecords.length > 0;
+    }
     get dayRuleModalTitle() { return `Restrictions for ${this.editDayRule.Day_Of_Week__c || '—'}`; }
     get showDayRuleHourRange() { return !this.editDayRule.Is_Fully_Blocked__c; }
     get pendingDeleteName() { return this._pendingDeleteName; }
+    get deleteModalTitle() {
+        if (this._pendingDeleteType === 'cooldown') {
+            return `Clear cooldown for ${this._pendingDeleteName}?`;
+        }
+        if (this._pendingDeleteType === 'consent') {
+            return `Clear consent for ${this._pendingDeleteName}?`;
+        }
+        return `Delete ${this._pendingDeleteName}?`;
+    }
+    get deleteConfirmLabel() {
+        return this._pendingDeleteType === 'cooldown' || this._pendingDeleteType === 'consent'
+            ? 'Clear Definition'
+            : 'Delete';
+    }
     get deleteModalMessage() {
         if (this._pendingDeleteType === 'channel') return `Permanently delete the channel "${this._pendingDeleteName}" and all its rules, templates, attached template files, and placeholders?`;
-        if (this._pendingDeleteType === 'cooldown') return `Delete the cooldown rule for "${this._pendingDeleteName}"?`;
+        if (this._pendingDeleteType === 'cooldown') {
+            return `Clear the cooldown definition for "${this._pendingDeleteName}"? The Audience Type row will stay as Not Defined.`;
+        }
+        if (this._pendingDeleteType === 'consent') {
+            return `Clear the consent definition for "${this._pendingDeleteName}"? The Audience Type row will stay as Not Defined.`;
+        }
         if (this._pendingDeleteType === 'dayRule') return `Remove the weekly restriction ${this._pendingDeleteName}?`;
         if (this._pendingDeleteType === 'intentTarget') return `Delete intent target "${this._pendingDeleteName}"? Intents mapped to it will lose their target link.`;
         if (this._pendingDeleteType === 'intent') return `Delete intent "${this._pendingDeleteName}"?`;
-        return `Delete placeholder "${this._pendingDeleteName}"?`;
+        return `Delete "${this._pendingDeleteName}"?`;
     }
     get iconPreviewName() {
         const v = this.editChannel.Channel_Icon__c?.trim();
         return v && VALID_ICON.test(v) ? v : null;
     }
-    get impactScoreLogicHelp() { return IMPACT_SCORE_LOGIC_HELP; }
-    get isEditOnePlacementMode() { return this._placementMode === 'editOne'; }
-    get isEditAllPlacementMode() { return this._placementMode === 'editAll'; }
-    get isAddPlacementMode() { return this._placementMode === 'addRows'; }
-    get isSinglePlacementRow() { return this.placementRows.length === 1; }
-    get placementModalTitle() {
-        if (this._placementMode === 'editOne') return 'Edit Placeholder';
-        if (this._placementMode === 'editAll') return 'Edit All Placeholders';
-        return 'Add Banner Placeholders';
-    }
-    get placementSaveLabel() {
-        if (this._placementMode === 'editOne') return 'Save';
-        const n = this.placementRows.filter(r => r.placeholderId.trim()).length;
-        return n > 1 ? `Save ${n}` : 'Save';
-    }
-    get activeBannerTypeOptions() {
-        const ch = this._rawChannels.find(c => c.Id === this._activeBannerChannelId);
-        if (!ch?.Channel_Banner_Types__r?.length) return [];
-        const opts = ch.Channel_Banner_Types__r.map(bt => ({ label: bt.Name, value: bt.Id }));
-        return [{ label: '— None —', value: '' }, ...opts];
-    }
-
     get intentTargetSaveLabel() {
         const n = this.intentTargetRows.filter(r => r.name.trim()).length;
         return n > 1 ? `Save ${n}` : 'Save';
@@ -630,26 +609,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         }
     }
 
-    // ── Placement sort & search ──────────────────────────────────────────
-
-    handlePlacementSort(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        const col = event.currentTarget.dataset.col;
-        const state = this._chState[channelId] || defaultChState();
-        const sortAsc = state.sortCol === col ? !state.sortAsc : true;
-        this._updateChState(channelId, { sortCol: col, sortAsc });
-    }
-
-    handlePlacementSearch(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        this._updateChState(channelId, { placementSearch: event.detail.value });
-    }
-
-    handlePlacementFamilyFilter(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        this._updateChState(channelId, { placementFamily: event.detail.value || '' });
-    }
-
     handleIntentSort(event) {
         const channelId = event.currentTarget.dataset.channelid;
         const col = event.currentTarget.dataset.col;
@@ -668,6 +627,7 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     handleNewChannel() {
         this.editChannel = EMPTY_CHANNEL();
         this._channelOriginalName = '';
+        this._channelOriginalActive = true;
         this.isChannelModalOpen = true;
     }
 
@@ -675,41 +635,17 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         const found = this._rawChannels.find(c => c.Id === event.currentTarget.dataset.id);
         this.editChannel = found ? { ...found } : EMPTY_CHANNEL();
         this._channelOriginalName = this.editChannel.Name || '';
+        this._channelOriginalActive = this.editChannel.Is_Active__c !== false;
         this.isChannelModalOpen = true;
     }
 
     handleChannelFieldChange(event) {
         const field = event.currentTarget.dataset.field;
         if (!field) return;
-        const isCheckbox = event.target?.type === 'checkbox';
-        const value = isCheckbox ? event.detail.checked : event.detail.value;
+        const inputType = event.target?.type;
+        const isCheckedField = inputType === 'checkbox' || inputType === 'toggle';
+        const value = isCheckedField ? event.detail.checked : event.detail.value;
         this.editChannel = { ...this.editChannel, [field]: value };
-    }
-
-    async handleChannelActiveToggle(event) {
-        const channelId = event.target.dataset.id;
-        const isActive = event.target.checked;
-        const previous = this._rawChannels;
-        this._rawChannels = this._rawChannels.map(ch =>
-            ch.Id === channelId ? { ...ch, Is_Active__c: isActive } : ch
-        );
-        try {
-            await toggleChannelActive({ channelId, isActive });
-            this.dispatchEvent(new CustomEvent('channelactivechange', {
-                detail: { channelId, isActive },
-                bubbles: true,
-                composed: true
-            }));
-            this._showToast(
-                'Channel updated',
-                `${event.target.dataset.name} is now ${isActive ? 'active' : 'inactive'}.`,
-                'success'
-            );
-            await refreshApex(this._wiredResult);
-        } catch (e) {
-            this._rawChannels = previous;
-            this._showToast('Error', e.body?.message || e.message, 'error');
-        }
     }
 
     async handleSaveChannel() {
@@ -727,7 +663,18 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
                 this.isSaving = false;
                 return;
             }
-            await saveChannelRecord({ record: this.editChannel });
+            const nextActive = this.editChannel.Is_Active__c !== false;
+            const activeChanged = nextActive !== this._channelOriginalActive;
+            const savedId = await saveChannelRecord({ record: this.editChannel });
+            const channelId = this.editChannel.Id || savedId;
+            if (channelId && activeChanged) {
+                await toggleChannelActive({ channelId, isActive: nextActive });
+                this.dispatchEvent(new CustomEvent('channelactivechange', {
+                    detail: { channelId, isActive: nextActive },
+                    bubbles: true,
+                    composed: true
+                }));
+            }
             this._showToast('Success', 'Channel saved', 'success');
             this.isChannelModalOpen = false;
             await refreshApex(this._wiredResult);
@@ -746,30 +693,35 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
 
     // ── Cooldown handlers ────────────────────────────────────────────────
 
-    handleNewCooldown(event) {
+    handleEditCooldown(event) {
         const channelId = event.currentTarget.dataset.channelid;
-        const used = this._getUsedAudienceIdsForChannel(channelId);
-        const available = this._audienceTypeRecords.filter(r => !used.has(r.Id));
-        if (!available.length) {
-            this._showToast(
-                'All audience types covered',
-                'Each audience type already has a cooldown rule for this channel.',
-                'info'
-            );
-            return;
-        }
-        this.editCooldown = { ...EMPTY_COOLDOWN(), Channel__c: channelId };
+        const audienceTypeId = event.currentTarget.dataset.audienceid;
+        const cooldownId = event.currentTarget.dataset.coolid || null;
+        const ch = this._rawChannels.find(c => c.Id === channelId);
+        const found = cooldownId
+            ? ch?.Channel_Cooldowns__r?.find(cd => cd.Id === cooldownId)
+            : null;
+        this.editCooldown = found
+            ? {
+                Id: found.Id,
+                Channel__c: channelId,
+                Audience_Type_Dict__c: found.Audience_Type_Dict__c,
+                Cooldown_Days__c: found.Cooldown_Days__c
+            }
+            : {
+                ...EMPTY_COOLDOWN(),
+                Channel__c: channelId,
+                Audience_Type_Dict__c: audienceTypeId
+            };
         this.isCooldownModalOpen = true;
     }
 
-    handleEditCooldown(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        const ch = this._rawChannels.find(c => c.Id === channelId);
-        const found = ch?.Channel_Cooldowns__r?.find(cd => cd.Id === event.currentTarget.dataset.coolid);
-        this.editCooldown = found
-            ? { Id: found.Id, Channel__c: channelId, Audience_Type_Dict__c: found.Audience_Type_Dict__c, Cooldown_Days__c: found.Cooldown_Days__c }
-            : { ...EMPTY_COOLDOWN(), Channel__c: channelId };
-        this.isCooldownModalOpen = true;
+    handleGoToAudienceTypes() {
+        this.dispatchEvent(new CustomEvent('navigatetoperson', {
+            detail: { subTab: 'audienceType' },
+            bubbles: true,
+            composed: true
+        }));
     }
 
     handleCooldownFieldChange(event) {
@@ -807,6 +759,228 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
     }
 
     handleCloseCooldownModal() { this.isCooldownModalOpen = false; }
+
+    // ── Consent handlers ─────────────────────────────────────────────────
+
+    handleEditConsent(event) {
+        const channelId = event.currentTarget.dataset.channelid;
+        const audienceTypeId = event.currentTarget.dataset.audienceid;
+        const consentId = event.currentTarget.dataset.consentid || null;
+        const ch = this._rawChannels.find(c => c.Id === channelId);
+        const found = consentId
+            ? ch?.Channel_Consents__r?.find(cc => cc.Id === consentId)
+            : null;
+        this.editConsent = found
+            ? {
+                Id: found.Id,
+                Channel__c: channelId,
+                Audience_Type_Dict__c: found.Audience_Type_Dict__c,
+                Individual_Filter_JSON__c: found.Individual_Filter_JSON__c || '',
+                Related_DMO__c: found.Related_DMO__c || '',
+                Related_Join_JSON__c: found.Related_Join_JSON__c || '',
+                Related_Filter_JSON__c: found.Related_Filter_JSON__c || '',
+                Cached_Count__c: found.Cached_Count__c ?? null
+            }
+            : {
+                ...EMPTY_CONSENT(),
+                Channel__c: channelId,
+                Audience_Type_Dict__c: audienceTypeId
+            };
+        this._individualFilterError = '';
+        this._relatedFilterError = '';
+        this.consentSqlPreview = '';
+        this.consentSqlError = '';
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        this.isConsentModalOpen = true;
+        if (!this._relatedDmosLoaded) {
+            this._loadRelatedDmos();
+        }
+        this._scheduleConsentPreview();
+    }
+
+    async _loadRelatedDmos() {
+        this.isLoadingRelatedDmos = true;
+        this.relatedDmoError = '';
+        try {
+            const rows = await getIndividualRelatedDmos();
+            this._relatedDmoCatalog = rows || [];
+            this._relatedDmosLoaded = true;
+        } catch (e) {
+            this._relatedDmoCatalog = [];
+            this.relatedDmoError = e.body?.message || e.message || 'Could not load related DMOs for Individual.';
+        } finally {
+            this.isLoadingRelatedDmos = false;
+        }
+    }
+
+    handleConsentIndividualFilterChange(event) {
+        const nextJson = event.detail?.value || '';
+        this.editConsent = { ...this.editConsent, Individual_Filter_JSON__c: nextJson };
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        this._scheduleConsentPreview();
+    }
+
+    handleConsentIndividualFilterValidity(event) {
+        this._individualFilterError = event.detail?.error || '';
+        if (!this._individualFilterError) {
+            this._scheduleConsentPreview();
+        } else {
+            clearTimeout(this._consentPreviewTimer);
+            this.consentSqlPreview = '';
+        }
+    }
+
+    handleConsentRelatedDmoChange(event) {
+        const nextDmo = event.detail?.value || '';
+        if (nextDmo === this.editConsent.Related_DMO__c) return;
+        const match = this._relatedDmoCatalog.find(item => item.value === nextDmo);
+        const joinJson = match
+            ? JSON.stringify({
+                fromEntity: match.fromEntity,
+                toEntity: match.toEntity,
+                fromAttribute: match.fromAttribute,
+                toAttribute: match.toAttribute,
+                cardinality: match.cardinality
+            })
+            : '';
+        this.editConsent = {
+            ...this.editConsent,
+            Related_DMO__c: nextDmo,
+            Related_Join_JSON__c: joinJson,
+            Related_Filter_JSON__c: ''
+        };
+        this._relatedFilterError = '';
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        this._scheduleConsentPreview();
+    }
+
+    handleConsentRelatedFilterChange(event) {
+        const nextJson = event.detail?.value || '';
+        this.editConsent = { ...this.editConsent, Related_Filter_JSON__c: nextJson };
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        this._scheduleConsentPreview();
+    }
+
+    handleConsentRelatedFilterValidity(event) {
+        this._relatedFilterError = event.detail?.error || '';
+        if (!this._relatedFilterError) {
+            this._scheduleConsentPreview();
+        } else {
+            clearTimeout(this._consentPreviewTimer);
+            this.consentSqlPreview = '';
+        }
+    }
+
+    _consentQueryParams() {
+        return {
+            individualFilterJson: this.editConsent.Individual_Filter_JSON__c || null,
+            relatedDmo: this.editConsent.Related_DMO__c || null,
+            relatedJoinJson: this.editConsent.Related_Join_JSON__c || null,
+            relatedFilterJson: this.editConsent.Related_Filter_JSON__c || null
+        };
+    }
+
+    _scheduleConsentPreview() {
+        clearTimeout(this._consentPreviewTimer);
+        this.consentSqlPreview = '';
+        this.consentSqlError = '';
+        if (!this.hasConsentFilters || this._individualFilterError || this._relatedFilterError) {
+            return;
+        }
+        const token = ++this._consentPreviewToken;
+        const params = this._consentQueryParams();
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this._consentPreviewTimer = setTimeout(() => {
+            previewConsentSql(params)
+                .then(sql => {
+                    if (token !== this._consentPreviewToken) return;
+                    this.consentSqlPreview = sql;
+                    this.consentSqlError = '';
+                })
+                .catch(e => {
+                    if (token !== this._consentPreviewToken) return;
+                    this.consentSqlPreview = '';
+                    this.consentSqlError = e.body?.message || e.message || 'The consent definition is not valid.';
+                });
+        }, CONSENT_PREVIEW_DELAY_MS);
+    }
+
+    async handleTestConsentCount() {
+        if (!this.canTestConsent) return;
+        this.isCountingConsent = true;
+        this.consentCountResult = null;
+        this.consentCountError = '';
+        try {
+            const count = await countConsentDefinition(this._consentQueryParams());
+            this.consentCountResult = count;
+        } catch (e) {
+            this.consentCountError = e.body?.message || e.message || 'The consent count failed.';
+        } finally {
+            this.isCountingConsent = false;
+        }
+    }
+
+    async handleSaveConsent() {
+        if (!this.editConsent.Audience_Type_Dict__c) {
+            this._showToast('Validation', 'Audience Type is required', 'error');
+            return;
+        }
+        if (!this.hasConsentFilters) {
+            this._showToast('Validation', 'Add at least one filter condition on Individual or a related DMO.', 'error');
+            return;
+        }
+        if (this.hasConsentValidationError) {
+            this._showToast('Validation', this.consentValidationMessage, 'error');
+            return;
+        }
+        const used = this._getUsedConsentAudienceIdsForChannel(
+            this.editConsent.Channel__c,
+            this.editConsent.Id || null
+        );
+        if (used.has(this.editConsent.Audience_Type_Dict__c)) {
+            this._showToast('Validation', 'This channel already has a consent definition for that audience type.', 'error');
+            return;
+        }
+        this.isSaving = true;
+        try {
+            const count = await countConsentDefinition(this._consentQueryParams());
+            const payload = {
+                ...(this.editConsent.Id ? { Id: this.editConsent.Id } : {}),
+                Channel__c: this.editConsent.Channel__c,
+                Audience_Type_Dict__c: this.editConsent.Audience_Type_Dict__c,
+                Individual_Filter_JSON__c: this.editConsent.Individual_Filter_JSON__c || null,
+                Related_DMO__c: this.editConsent.Related_DMO__c || null,
+                Related_Join_JSON__c: this.editConsent.Related_Join_JSON__c || null,
+                Related_Filter_JSON__c: this.editConsent.Related_Filter_JSON__c || null,
+                Cached_Count__c: count
+            };
+            await saveChannelConsent({ consentJson: JSON.stringify(payload) });
+            this._showToast('Success', 'Consent definition saved', 'success');
+            this.isConsentModalOpen = false;
+            clearTimeout(this._consentPreviewTimer);
+            await refreshApex(this._wiredResult);
+        } catch (e) {
+            this._showToast('Error', e.body?.message || e.message || 'Failed to save consent definition', 'error');
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    handleDeleteConsent(event) {
+        this._pendingDeleteId = event.currentTarget.dataset.consentid;
+        this._pendingDeleteName = event.currentTarget.dataset.audience || 'this definition';
+        this._pendingDeleteType = 'consent';
+        this.isDeleteModalOpen = true;
+    }
+
+    handleCloseConsentModal() {
+        clearTimeout(this._consentPreviewTimer);
+        this.isConsentModalOpen = false;
+    }
 
     // ── Weekly Restriction handlers ──────────────────────────────────────
 
@@ -881,111 +1055,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
         this.isDeleteModalOpen = true;
     }
 
-    // ── Banner Placement handlers ────────────────────────────────────────
-
-    handleNewPlacement(event) {
-        this._activeBannerChannelId = event.currentTarget.dataset.channelid;
-        this._placementMode = 'addRows';
-        this.placementRows = [newPlRow()];
-        this.isPlacementModalOpen = true;
-    }
-
-    handleEditPlacement(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        this._activeBannerChannelId = channelId;
-        this._placementMode = 'editOne';
-        const ch = this._rawChannels.find(c => c.Id === channelId);
-        const found = ch?.Channel_Banner_Placements__r?.find(p => p.Id === event.currentTarget.dataset.plid);
-        this.editPlacement = found ? { ...found, Channel__c: channelId } : { ...EMPTY_PLACEMENT(), Channel__c: channelId };
-        this.isPlacementModalOpen = true;
-    }
-
-    handleEditAllPlacements(event) {
-        const channelId = event.currentTarget.dataset.channelid;
-        this._activeBannerChannelId = channelId;
-        this._placementMode = 'editAll';
-        const ch = this._rawChannels.find(c => c.Id === channelId);
-        const placements = ch?.Channel_Banner_Placements__r || [];
-        this.placementRows = placements.map(p => ({
-            key: newKey(),
-            id: p.Id,
-            placeholderId: p.Name || '',
-            appScreen: p.App_Screen__c || '',
-            bannerTypeId: p.Banner_Type__c || '',
-            productFamilyId: p.Product_Family_Dict__c || '',
-            description: p.Position_Description__c || '',
-            impact: p.Impact_Campaign_Score_Logic__c === true
-        }));
-        if (!this.placementRows.length) this.placementRows = [newPlRow()];
-        this.isPlacementModalOpen = true;
-    }
-
-    handlePlacementFieldChange(event) {
-        this.editPlacement = { ...this.editPlacement, [event.currentTarget.dataset.field]: event.detail.value || null };
-    }
-
-    handlePlacementImpactChange(event) {
-        this.editPlacement = { ...this.editPlacement, Impact_Campaign_Score_Logic__c: event.target.checked === true };
-    }
-
-    handlePlacementRowImpactChange(event) {
-        const key = event.currentTarget.dataset.key;
-        const checked = event.target.checked === true;
-        this.placementRows = this.placementRows.map(r => r.key === key ? { ...r, impact: checked } : r);
-    }
-
-    handlePlacementRowChange(event) {
-        const key = event.currentTarget.dataset.key;
-        const rowField = event.currentTarget.dataset.rowfield;
-        this.placementRows = this.placementRows.map(r => r.key === key ? { ...r, [rowField]: event.detail.value } : r);
-    }
-
-    handleAddPlacementRow() { this.placementRows = [...this.placementRows, newPlRow()]; }
-
-    handleRemovePlacementRow(event) {
-        const key = event.currentTarget.dataset.key;
-        if (this.placementRows.length === 1) return;
-        this.placementRows = this.placementRows.filter(r => r.key !== key);
-    }
-
-    async handleSavePlacement() {
-        this.isSaving = true;
-        try {
-            if (this._placementMode === 'editOne') {
-                if (!this.editPlacement.Name?.trim()) { this._showToast('Validation', 'Placeholder ID is required', 'error'); this.isSaving = false; return; }
-                await saveBannerPlacement({ placementJson: JSON.stringify(this.editPlacement) });
-                this._showToast('Success', 'Placeholder saved', 'success');
-            } else {
-                const filled = this.placementRows.filter(r => r.placeholderId.trim());
-                if (!filled.length) { this._showToast('Validation', 'Enter at least one Placeholder ID', 'error'); this.isSaving = false; return; }
-                const records = filled.map(r => ({
-                    ...(r.id ? { Id: r.id } : {}),
-                    Name: r.placeholderId.trim(),
-                    App_Screen__c: r.appScreen.trim() || null,
-                    Banner_Type__c: r.bannerTypeId || null,
-                    Product_Family_Dict__c: r.productFamilyId || null,
-                    Position_Description__c: r.description.trim() || null,
-                    Impact_Campaign_Score_Logic__c: r.impact === true,
-                    Channel__c: this._activeBannerChannelId
-                }));
-                await saveBannerPlacementsBulk({ placementsJson: JSON.stringify(records) });
-                this._showToast('Success', `${filled.length === 1 ? 'Placeholder' : filled.length + ' placeholders'} saved`, 'success');
-            }
-            this.isPlacementModalOpen = false;
-            await refreshApex(this._wiredResult);
-        } catch (e) { this._showToast('Error', e.body?.message || e.message, 'error'); }
-        finally { this.isSaving = false; }
-    }
-
-    handleDeletePlacement(event) {
-        this._pendingDeleteId = event.currentTarget.dataset.plid;
-        this._pendingDeleteName = event.currentTarget.dataset.name || 'this placeholder';
-        this._pendingDeleteType = 'placement';
-        this.isDeleteModalOpen = true;
-    }
-
-    handleClosePlacementModal() { this.isPlacementModalOpen = false; }
-
     // ── Shared delete ────────────────────────────────────────────────────
 
     handleCancelDelete() {
@@ -1012,6 +1081,9 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             } else if (type === 'cooldown') {
                 await deleteCooldownRecord({ cooldownId: id });
                 this._showToast('Success', 'Cooldown rule deleted', 'success');
+            } else if (type === 'consent') {
+                await deleteChannelConsent({ consentId: id });
+                this._showToast('Success', 'Consent definition cleared', 'success');
             } else if (type === 'dayRule') {
                 await deleteBlackoutDayRule({ recordId: id });
                 this._showToast('Success', 'Weekly restriction removed', 'success');
@@ -1021,9 +1093,6 @@ export default class MarketingDictionaryChannelTab extends LightningElement {
             } else if (type === 'intent') {
                 await deleteBannerIntent({ recordId: id });
                 this._showToast('Success', 'Intent deleted', 'success');
-            } else {
-                await deleteBannerPlacement({ recordId: id });
-                this._showToast('Success', 'Placeholder deleted', 'success');
             }
             await refreshApex(this._wiredResult);
         } catch (e) {

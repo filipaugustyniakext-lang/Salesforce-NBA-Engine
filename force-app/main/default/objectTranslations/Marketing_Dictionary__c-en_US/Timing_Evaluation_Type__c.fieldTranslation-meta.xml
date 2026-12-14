@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <help><!-- Duration measures how long a customer stays in the campaign. Validity measures how long the campaign action stays valid. --></help>
+    <label><!-- Timing Evaluation Type --></label>
+    <name>Timing_Evaluation_Type__c</name>
+    <picklistValues>
+        <masterLabel>Duration</masterLabel>
+        <translation><!-- Duration --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Validity</masterLabel>
+        <translation><!-- Validity --></translation>
+    </picklistValues>
+</CustomFieldTranslation>

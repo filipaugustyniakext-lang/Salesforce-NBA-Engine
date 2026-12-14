@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DataStreamDefinition xmlns="http://soap.sforce.com/2006/04/metadata">
+    <areHeadersIncludedInFile>false</areHeadersIncludedInFile>
+    <bulkIngest>false</bulkIngest>
+    <creationType>Custom</creationType>
+    <dataConnector>UploadedFiles</dataConnector>
+    <dataConnectorType>UploadedFiles</dataConnectorType>
+    <dataPlatformDataSetItemName>CONNECTORSFRAMEWORK</dataPlatformDataSetItemName>
+    <dataSource>UploadedFiles</dataSource>
+    <isLimitedToNewFiles>false</isLimitedToNewFiles>
+    <isMissingFileFailure>false</isMissingFileFailure>
+    <masterLabel>GCP_CUSTOMER_DEL_DUMMY_DATA</masterLabel>
+    <mktDataLakeObject>GCP_CUSTOMER_DEL_DUMMY_DATA__dll</mktDataLakeObject>
+    <mktDataTranObject>GCP_CUSTOMER_DEL_DUMMY_DATA</mktDataTranObject>
+    <parameters>
+        <fullName>GCP_CUSTOMER_DEL_DUMMY_DATA_fileName</fullName>
+        <paramName>fileName</paramName>
+        <value>GCP_CUSTOMER_DEL_DUMMY_DATA - GCP_CUSTOMER_DEL_DUMMY_DATA (1).csv</value>
+    </parameters>
+    <parameters>
+        <fullName>GCP_CUSTOMER_DEL_DUMMY_DATA_fileType</fullName>
+        <paramName>fileType</paramName>
+        <value>CSV</value>
+    </parameters>
+    <parameters>
+        <fullName>GCP_CUSTOMER_DEL_DUMMY_DATA_importDirectory</fullName>
+        <paramName>importDirectory</paramName>
+        <value>005ds000007qfBLAAY/2026-11-25T10:55:02:492Z</value>
+    </parameters>
+    <parameters>
+        <fullName>GCP_CUSTOMER_DEL_DUMMY_DATA_isDataStreamConfigValid</fullName>
+        <paramName>isDataStreamConfigValid</paramName>
+        <value>true</value>
+    </parameters>
+    <parameters>
+        <fullName>GCP_CUSTOMER_DEL_DUMMY_DATA_parentDirectory</fullName>
+        <paramName>parentDirectory</paramName>
+        <value>s3://aws-prod16-eunorth1-cdp1-lakehouse-1/sfdrive/a360-prod16-17f693fe68d84ecaad1888a5d48dfb03/a1fdaf74-17b1-4c64-8123-0a628cbfa5d0__uuid/flup-fileUploads/dc_file_upload</value>
+    </parameters>
+</DataStreamDefinition>

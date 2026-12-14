@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FieldSrcTrgtRelationship xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <definitionCreationType>System</definitionCreationType>
+    <lookupFieldName>NotebookAI_Advanced_SI_index__dlm.rel_1792751905372_end__c</lookupFieldName>
+    <masterLabel>NotebookAI_Advanced_SI_index_SourceRecordId_map_NotebookAI_Advanced_SI_chunk_RecordId_1792751905372</masterLabel>
+    <owner>DataCloud</owner>
+    <relationshipCardinality>OneToOne</relationshipCardinality>
+    <sourceFieldName>NotebookAI_Advanced_SI_index__dlm.SourceRecordId__c</sourceFieldName>
+    <targetEntity xsi:nil="true"/>
+    <targetFieldName>NotebookAI_Advanced_SI_chunk__dlm.RecordId__c</targetFieldName>
+</FieldSrcTrgtRelationship>

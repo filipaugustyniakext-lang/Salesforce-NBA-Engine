@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StandardValueSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <sorted>false</sorted>
+    <standardValue>
+        <fullName>Draft</fullName>
+        <default>true</default>
+        <label>Draft</label>
+    </standardValue>
+    <standardValue>
+        <fullName>Live</fullName>
+        <default>false</default>
+        <label>Live</label>
+    </standardValue>
+    <standardValue>
+        <fullName>Deactivated</fullName>
+        <default>false</default>
+        <label>Deactivated</label>
+    </standardValue>
+    <standardValue>
+        <fullName>Archived</fullName>
+        <default>false</default>
+        <label>Archived</label>
+    </standardValue>
+    <standardValue>
+        <fullName>Suspended</fullName>
+        <default>false</default>
+        <label>Suspended</label>
+    </standardValue>
+</StandardValueSet>

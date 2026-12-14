@@ -42,6 +42,24 @@ export default class MarketingDictionaryDmoFilterBuilder extends LightningElemen
     _previewTimer;
     _previewToken = 0;
     _total = null;
+    _dmoApiName = DMO_API_NAME;
+    _connected = false;
+
+    @api hidePreview = false;
+    @api description;
+
+    @api
+    get dmoApiName() {
+        return this._dmoApiName;
+    }
+    set dmoApiName(next) {
+        const normalized = next || DMO_API_NAME;
+        if (normalized === this._dmoApiName) return;
+        this._dmoApiName = normalized;
+        if (this._connected) {
+            this.loadColumns();
+        }
+    }
 
     @api
     get value() {
@@ -58,6 +76,7 @@ export default class MarketingDictionaryDmoFilterBuilder extends LightningElemen
     }
 
     connectedCallback() {
+        this._connected = true;
         this.loadColumns();
     }
 
@@ -66,30 +85,46 @@ export default class MarketingDictionaryDmoFilterBuilder extends LightningElemen
     }
 
     loadColumns() {
+        const dmo = this._dmoApiName;
         this.isLoadingColumns = true;
         this.columnError = '';
-        getData360DmoFields({ dmoApiName: DMO_API_NAME })
+        getData360DmoFields({ dmoApiName: dmo })
             .then(rows => {
+                if (dmo !== this._dmoApiName) return;
                 this.columns = (rows || []).map(row => ({ label: row.label, value: row.value }));
                 this.columnTypes = {};
                 (rows || []).forEach(row => {
                     this.columnTypes[row.value] = filterTypeOf(row.dataType);
                 });
-                if (!this.columns.length) this.columnError = `No columns were returned for ${DMO_API_NAME}.`;
+                if (!this.columns.length) this.columnError = `No columns were returned for ${dmo}.`;
             })
             .catch(error => {
+                if (dmo !== this._dmoApiName) return;
                 this.columns = [];
-                this.columnError = error?.body?.message || `Could not load the columns of ${DMO_API_NAME}.`;
+                this.columnError = error?.body?.message || `Could not load the columns of ${dmo}.`;
             })
             .finally(() => {
-                this.isLoadingColumns = false;
+                if (dmo === this._dmoApiName) {
+                    this.isLoadingColumns = false;
+                }
             });
     }
 
     // ─── View model ──────────────────────────────────────────────────────────
 
     get dmoName() {
-        return DMO_API_NAME;
+        return this._dmoApiName;
+    }
+
+    get helperDescription() {
+        if (this.description !== undefined) {
+            return this.description;
+        }
+        return 'Unified individuals (one row per person, duplicates from GCP_CUSTOMER, Contacts and Person Accounts are merged) that match this filter belong to this value. Without a filter no count is shown.';
+    }
+
+    get showPreviewSection() {
+        return !this.hidePreview;
     }
 
     get topLogic() {
@@ -182,7 +217,7 @@ export default class MarketingDictionaryDmoFilterBuilder extends LightningElemen
     commit() {
         this.countResult = null;
         this.countError = '';
-        const json = modelToJson(this.model);
+        const json = modelToJson(this.model, this._dmoApiName);
         this._lastEmitted = json;
         this.dispatchEvent(new CustomEvent('filterchange', { detail: { value: json } }));
         this.schedulePreview();
@@ -265,7 +300,7 @@ export default class MarketingDictionaryDmoFilterBuilder extends LightningElemen
         clearTimeout(this._previewTimer);
         this.sqlPreview = '';
         this.validationError = '';
-        const json = modelToJson(this.model);
+        const json = modelToJson(this.model, this._dmoApiName);
         if (!json) {
             this.dispatchEvent(new CustomEvent('validitychange', { detail: { error: '' } }));
             return;
@@ -273,6 +308,10 @@ export default class MarketingDictionaryDmoFilterBuilder extends LightningElemen
         if (this.hasIncompleteCondition()) {
             this.validationError = 'Choose a column for every condition.';
             this.dispatchEvent(new CustomEvent('validitychange', { detail: { error: this.validationError } }));
+            return;
+        }
+        if (this.hidePreview) {
+            this.dispatchEvent(new CustomEvent('validitychange', { detail: { error: '' } }));
             return;
         }
         const token = ++this._previewToken;
@@ -333,7 +372,7 @@ export default class MarketingDictionaryDmoFilterBuilder extends LightningElemen
     }
 
     async handleTest() {
-        const json = modelToJson(this.model);
+        const json = modelToJson(this.model, this._dmoApiName);
         if (!json) return;
         this.isCounting = true;
         this.countResult = null;

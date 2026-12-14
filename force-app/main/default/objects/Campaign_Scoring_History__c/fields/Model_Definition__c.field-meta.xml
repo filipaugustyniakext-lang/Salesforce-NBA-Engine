@@ -18,7 +18,6 @@
     <relationshipLabel>Campaign Scoring Histories (Model)</relationshipLabel>
     <relationshipName>Campaign_Scoring_Histories_Model</relationshipName>
     <required>false</required>
-    <trackHistory>false</trackHistory>
     <trackTrending>false</trackTrending>
     <type>Lookup</type>
 </CustomField>

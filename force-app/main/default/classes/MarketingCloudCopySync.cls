@@ -1155,8 +1155,13 @@ public with sharing class MarketingCloudCopySync {
         if (metadataIds == null || metadataIds.isEmpty()) {
             return;
         }
+        Set<Id> pushable = new Set<Id>(metadataIds);
+        pushable.removeAll(CcBusinessTemplate.filterBusinessTemplateIds(metadataIds));
+        if (pushable.isEmpty()) {
+            return;
+        }
         Map<String, Object> payload = new Map<String, Object>{
-            'ids' => new List<Id>(metadataIds),
+            'ids' => new List<Id>(pushable),
             'kind' => String.isNotBlank(pushKind) ? pushKind : 'Update',
             'source' => MceDeleteLogService.SOURCE_COPY_CENTER,
             'target' => 'Metadata'
@@ -1277,6 +1282,7 @@ public with sharing class MarketingCloudCopySync {
                        Canvas_Blocks_JSON__c, Message_Settings_JSON__c, IsActive__c, CurrentMessageVariantVersionId__c
                 FROM CC_Message_Metadata__c
                 WHERE Id IN :metadataIds
+                  AND Is_Business_Template__c = false
             ];
             List<Object> items = new List<Object>();
             for (CC_Message_Metadata__c row : rows) {

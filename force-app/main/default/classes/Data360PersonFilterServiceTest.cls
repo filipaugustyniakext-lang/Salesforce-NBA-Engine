@@ -30,7 +30,8 @@ private class Data360PersonFilterServiceTest {
 
     private static String whereOf(Map<String, Object> single) {
         String sql = Data360PersonFilterService.buildCountSql(filter(new List<Object>{ single }, 'AND'));
-        return sql.substringAfter(' WHERE ');
+        // Assertions use unqualified column names; strip the shared-engine Individual alias.
+        return sql.substringAfter(' WHERE ').replace('ind.', '');
     }
 
     private static String errorOf(String json) {
@@ -168,7 +169,7 @@ private class Data360PersonFilterServiceTest {
         };
         String sql = Data360PersonFilterService.buildCountSql(filter(new List<Object>{ cond('brand__c', 'text', 'eq', 'X'), orGroup }, 'AND'));
         System.assertEquals(
-            'SELECT COUNT(*) AS cnt FROM UnifiedIndividual__dlm WHERE brand__c = \'X\' AND (Profile_Type__c = \'B2C\' OR Profile_Type__c IS NULL)',
+            'SELECT COUNT(DISTINCT ui.ssot__Id__c) AS cnt FROM UnifiedIndividual__dlm ui INNER JOIN IndividualIdentityLink__dlm iil ON iil.UnifiedRecordId__c = ui.ssot__Id__c INNER JOIN ssot__Individual__dlm ind ON ind.ssot__Id__c = iil.SourceRecordId__c WHERE ind.brand__c = \'X\' AND (ind.Profile_Type__c = \'B2C\' OR ind.Profile_Type__c IS NULL)',
             sql
         );
     }
@@ -193,7 +194,7 @@ private class Data360PersonFilterServiceTest {
         System.assert(errorOf('[1]').contains('JSON object'));
         System.assert(errorOf('{"version":2,"conditions":[]}').contains('Unsupported filter version'));
         System.assert(errorOf('{"dmo":"Other__dlm","conditions":[]}').contains('rebuild the filter'));
-        System.assert(errorOf('{"dmo":"ssot__Individual__dlm","conditions":[]}').contains('built on ssot__Individual__dlm'));
+        System.assert(errorOf('{"dmo":"ssot__Individual__dlm","conditions":[]}').contains('at least one condition'));
         System.assert(errorOf('x'.repeat(31000)).contains('too large'));
         System.assert(errorOf(filter(new List<Object>{ 'not a condition' }, 'AND')).contains('not valid'));
     }
@@ -242,8 +243,8 @@ private class Data360PersonFilterServiceTest {
         System.assertEquals(42, Data360PersonFilterService.totalCount());
         System.assertEquals(
             new List<String>{
-                'SELECT COUNT(*) AS cnt FROM UnifiedIndividual__dlm WHERE Profile_Type__c = \'B2C\'',
-                'SELECT COUNT(*) AS cnt FROM UnifiedIndividual__dlm'
+                'SELECT COUNT(DISTINCT ui.ssot__Id__c) AS cnt FROM UnifiedIndividual__dlm ui INNER JOIN IndividualIdentityLink__dlm iil ON iil.UnifiedRecordId__c = ui.ssot__Id__c INNER JOIN ssot__Individual__dlm ind ON ind.ssot__Id__c = iil.SourceRecordId__c WHERE ind.Profile_Type__c = \'B2C\'',
+                'SELECT COUNT(DISTINCT ui.ssot__Id__c) AS cnt FROM UnifiedIndividual__dlm ui INNER JOIN IndividualIdentityLink__dlm iil ON iil.UnifiedRecordId__c = ui.ssot__Id__c INNER JOIN ssot__Individual__dlm ind ON ind.ssot__Id__c = iil.SourceRecordId__c'
             },
             stub.sqls
         );
@@ -256,7 +257,7 @@ private class Data360PersonFilterServiceTest {
         String json = filter(new List<Object>{ cond('Profile_Type__c', 'text', 'eq', 'B2C') }, 'AND');
         System.assertEquals(42, PersonFilterCountController.getFilterCount(json));
         System.assertEquals(42, PersonFilterCountController.getTotalCount());
-        System.assert(PersonFilterCountController.previewSql(json).contains('WHERE Profile_Type__c = \'B2C\''));
+        System.assert(PersonFilterCountController.previewSql(json).contains('WHERE ind.Profile_Type__c = \'B2C\''));
         System.assertEquals(1 + 1, stub.sqls.size(), 'Previewing must not run a query.');
 
         stub.failWith = 'unknown column \'nope__c\'';
@@ -381,9 +382,38 @@ private class Data360PersonFilterServiceTest {
     @IsTest
     static void dataCloudExecutorSurfacesFailuresAsFilterExceptions() {
         try {
-            new Data360PersonFilterService.CdpExecutor().count('SELECT COUNT(*) AS cnt FROM UnifiedIndividual__dlm');
+            new Data360PersonFilterService.CdpExecutor().count('SELECT COUNT(DISTINCT ui.ssot__Id__c) AS cnt FROM UnifiedIndividual__dlm ui INNER JOIN IndividualIdentityLink__dlm iil ON iil.UnifiedRecordId__c = ui.ssot__Id__c INNER JOIN ssot__Individual__dlm ind ON ind.ssot__Id__c = iil.SourceRecordId__c');
         } catch (Exception e) {
             System.assertNotEquals(null, e.getMessage());
         }
+    }
+
+    @IsTest
+    static void buildsConsentSqlWithRelatedJoin() {
+        String individual = JSON.serialize(new Map<String, Object>{
+            'version' => 1,
+            'dmo' => 'ssot__Individual__dlm',
+            'logic' => 'AND',
+            'conditions' => new List<Object>{ cond('Profile_Type__c', 'text', 'eq', 'B2C') }
+        });
+        String related = JSON.serialize(new Map<String, Object>{
+            'version' => 1,
+            'dmo' => 'GCP_MARKETING_CONSENT_DMO__dlm',
+            'logic' => 'AND',
+            'conditions' => new List<Object>{ cond('Active__c', 'boolean', 'eq', 'true') }
+        });
+        String joinMeta = JSON.serialize(new Map<String, Object>{
+            'fromAttribute' => 'PartyId__c',
+            'toAttribute' => 'ssot__Id__c'
+        });
+        String sql = Data360PersonFilterService.buildConsentCountSql(
+            individual,
+            'GCP_MARKETING_CONSENT_DMO__dlm',
+            joinMeta,
+            related
+        );
+        System.assert(sql.contains('INNER JOIN GCP_MARKETING_CONSENT_DMO__dlm rel ON rel.PartyId__c = ind.ssot__Id__c'));
+        System.assert(sql.contains('ind.Profile_Type__c = \'B2C\''));
+        System.assert(sql.contains('rel.Active__c = true'));
     }
 }

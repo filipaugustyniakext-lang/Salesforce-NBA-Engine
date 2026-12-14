@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <mktDataModelAttributes>
+        <creationType>ADG</creationType>
+        <dataModelTaxonomy>Salesforce_SFDCReferenceModel_0_93</dataModelTaxonomy>
+        <dataSpaceName>default</dataSpaceName>
+        <description>DG_GCP_CUSTOMER_CONTENT_BANNER BANNER_STORIES_MAPPING Fragment</description>
+        <isEnabled>true</isEnabled>
+        <isSegmentable>false</isSegmentable>
+        <isUsedForMetrics>false</isUsedForMetrics>
+        <labelOverride>DG_GCP_CUSTOMER_CONTENT_BANNER BANNER_STORIES_MAPPING Fragment</labelOverride>
+        <masterLabel>Dg_CqwK_9pFds00000003U9EAI_FRAGMENT</masterLabel>
+        <objectCategory>Salesforce_SFDCReferenceModel_0_93.Related</objectCategory>
+        <referenceEntityName>Dg_CqwK_9pFds00000003U9EAI_FRAGMENT_ADG</referenceEntityName>
+    </mktDataModelAttributes>
+</CustomObject>

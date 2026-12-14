@@ -3,5 +3,6 @@
     <fullName>Validated_At__c</fullName>
     <label>Validated At</label>
     <required>false</required>
+    <trackTrending>false</trackTrending>
     <type>DateTime</type>
 </CustomField>

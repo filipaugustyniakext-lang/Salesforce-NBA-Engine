@@ -1,0 +1,789 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GenAiPlannerBundle xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <attributeMappings>
+        <attributeName>Search_16jds000000FHVB.KnowledgeSpaceKnowledgeSearch_179ds0000002QjB.input_SInames</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>SInames</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>Search_16jds000000FHVB.KnowledgeSpaceKnowledgeSearch_179ds0000002QjB.input_KnowledgeIds</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>KnowledgeIds</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>Search_16jds000000FHVB.KnowledgeSpaceKnowledgeSearch_179ds0000002QjB.input_FilePaths</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>FilePaths</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>Search_16jds000000FHVB.KnowledgeSpaceKnowledgeSearch_179ds0000002QjB.input_KnowledgeSpaceSearchIndexId</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>KnowledgeSpaceSearchIndexId</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>SummarizeContent_16jds000000FHVB.KnowledgeSpaceSummarizeContent_179ds0000002QjC.input_KnowledgeIds</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>KnowledgeIds</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>SummarizeContent_16jds000000FHVB.KnowledgeSpaceSummarizeContent_179ds0000002QjC.input_FilePaths</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>FilePaths</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>SummarizeContent_16jds000000FHVB.KnowledgeSpaceSummarizeContent_179ds0000002QjC.input_KnowledgeSpaceSearchIndexId</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>KnowledgeSpaceSearchIndexId</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>SummarizeContent_16jds000000FHVB.KnowledgeSpaceSummarizeContent_179ds0000002QjC.input_SInames</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>SInames</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>SummarizeContent_16jds000000FHVB.KnowledgeSpaceSummarizeContent_179ds0000002QjC.input_SummarizeSegmentsJson</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>SummarizeSegmentsJson</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearch_179ds0000002QjD.input_knowledgeSpaceId</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>KnowledgeSpaceId</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearch_179ds0000002QjD.input_researchQuery</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>ResearchQuery</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearch_179ds0000002QjD.input_KnowledgeIds</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>KnowledgeIds</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearch_179ds0000002QjD.input_FilePaths</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>FilePaths</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearch_179ds0000002QjD.input_KnowledgeSpaceSearchIndexId</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>KnowledgeSpaceSearchIndexId</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearch_179ds0000002QjD.input_SInames</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>SInames</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearch_179ds0000002QjD.input_deepResearchWorkflowAction</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DeepResearchWorkflowAction</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearchShowThinking_179ds0000002QjD.input_deepResearchWorkflowAction</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DeepResearchWorkflowAction</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearchShowThinking_179ds0000002QjD.input_researchId</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DeepResearchResearchId</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearchShowThinking_179ds0000002QjD.input_knowledgeSpaceId</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>KnowledgeSpaceId</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearchEdit_179ds0000002QjD.input_deepResearchWorkflowAction</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DeepResearchWorkflowAction</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearchEdit_179ds0000002QjD.input_dataSourceConfig</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DataSourceConfig</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceRunResearch_179ds0000002QjD.input_deepResearchWorkflowAction</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DeepResearchWorkflowAction</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceRunResearch_179ds0000002QjD.input_researchId</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DeepResearchResearchId</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceViewReport_179ds0000002QjD.input_deepResearchWorkflowAction</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DeepResearchWorkflowAction</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceViewReport_179ds0000002QjD.input_researchId</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DeepResearchResearchId</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearchEdit_179ds0000002QjD.input_researchTemplateId</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>ResearchTemplateId</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearchCancel_179ds0000002QjD.input_deepResearchWorkflowAction</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>DeepResearchWorkflowAction</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <attributeMappings>
+        <attributeName>DeepResearch_16jds000000FHVB.KnowledgeSpaceDeepResearchCancel_179ds0000002QjD.input_PartialReport</attributeName>
+        <attributeType>CustomPluginFunctionAttribute</attributeType>
+        <mappingTargetName>PartialReport</mappingTargetName>
+        <mappingType>Variable</mappingType>
+    </attributeMappings>
+    <description>Knowledge Space Agent is responsible to find relevant grounding data and provide a summerized relevant output.</description>
+    <localActionLinks>
+        <genAiFunctionName>AnswerQuestionsWithKnowledge_16jds000000FHVB</genAiFunctionName>
+    </localActionLinks>
+    <localTopicLinks>
+        <genAiPluginName>DeepResearch_16jds000000FHVB</genAiPluginName>
+    </localTopicLinks>
+    <localTopicLinks>
+        <genAiPluginName>Search_16jds000000FHVB</genAiPluginName>
+    </localTopicLinks>
+    <localTopicLinks>
+        <genAiPluginName>SummarizeContent_16jds000000FHVB</genAiPluginName>
+    </localTopicLinks>
+    <localTopics>
+        <fullName>Search_16jds000000FHVB</fullName>
+        <canEscalate>false</canEscalate>
+        <description>This topic addresses user requests to perform vector search on knowledge assets using CDP Connect Query API with a fixed search index.</description>
+        <developerName>Search_16jds000000FHVB</developerName>
+        <genAiPluginInstructions>
+            <description>If a user asks what you can do, tell the user in your own words that you can search through knowledge assets using semantic vector search on the realtime search index.</description>
+            <developerName>StandardInstruction</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>Standard Instruction</masterLabel>
+            <sortOrder>0</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>When a user provides a search query, use the KnowledgeSpaceKnowledgeSearch action to perform vector search on search index and return relevant results.</description>
+            <developerName>VectorSearch</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>Vector Search</masterLabel>
+            <sortOrder>1</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>When KnowledgeIds, FilePaths, or SInames are non-empty, you MUST call KnowledgeSpaceKnowledgeSearch once per user turn before answering factual questions about those selections. Use the user utterance as searchText. After the action returns, answer only from the Prompt grounding text and citation rules—do not ask the user for information that would be in that grounding if retrieval succeeded.</description>
+            <developerName>Selectedsourcesfirst</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>Selected sources first</masterLabel>
+            <sortOrder>2</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>after receiving the relevant grounding data, summarize the same to provide a relevant answer to the user.</description>
+            <developerName>summarize</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>summarize</masterLabel>
+            <sortOrder>3</sortOrder>
+        </genAiPluginInstructions>
+        <language>en_US</language>
+        <localActionLinks>
+            <functionName>KnowledgeSpaceKnowledgeSearch_179ds0000002QjB</functionName>
+        </localActionLinks>
+        <localActions>
+            <fullName>KnowledgeSpaceKnowledgeSearch_179ds0000002QjB</fullName>
+            <description>Performs vector search on data selected in knowledge space and returns relevant grounding data.</description>
+            <developerName>KnowledgeSpaceKnowledgeSearch_179ds0000002QjB</developerName>
+            <invocationTarget>KnowledgeSpaceKnowledgeSearch</invocationTarget>
+            <invocationTargetType>standardInvocableAction</invocationTargetType>
+            <isConfirmationRequired>false</isConfirmationRequired>
+            <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+            <localDeveloperName>KnowledgeSpaceKnowledgeSearch</localDeveloperName>
+            <mappingAttributes>
+                <label>input_SInames</label>
+                <name>input_SInames</name>
+                <parameterName>SInames</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_KnowledgeIds</label>
+                <name>input_KnowledgeIds</name>
+                <parameterName>KnowledgeIds</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_FilePaths</label>
+                <name>input_FilePaths</name>
+                <parameterName>FilePaths</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_KnowledgeSpaceSearchIndexId</label>
+                <name>input_KnowledgeSpaceSearchIndexId</name>
+                <parameterName>KnowledgeSpaceSearchIndexId</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <masterLabel>Knowledge Space Knowledge Search</masterLabel>
+            <progressIndicatorMessage>Searching knowledge assets in knowledge space</progressIndicatorMessage>
+            <source>KnowledgeSpaceAgent__KnowledgeSpaceKnowledgeSearch</source>
+        </localActions>
+        <localDeveloperName>Search</localDeveloperName>
+        <masterLabel>Search</masterLabel>
+        <pluginType>Topic</pluginType>
+        <scope>Your job is to help users search through knowledge assets using vector search capabilities. You perform semantic search queries on the fixed &quot;realtime SI&quot; search index to find relevant content. When IsSummarizeContentRequest is exactly the string true, you must NOT use this topic and must NOT answer the user from search or free-form text for that turn—the Summarize Content topic runs exclusively and calls knowledgeSpaceSummarizeContent. When IsSummarizeContentRequest is not true, if the conversation supplies KnowledgeIds, FilePaths, and/or SInames (user selected sources in the workspace), treat every substantive question as requiring grounding first—call KnowledgeSpaceKnowledgeSearch with searchText set to the user question (and the same context variables) before answering; do not guess or ask the user for marks or totals that may already appear in the resume or selected files.</scope>
+        <source>KnowledgeSpaceAgent__Search</source>
+    </localTopics>
+    <localTopics>
+        <fullName>DeepResearch_16jds000000FHVB</fullName>
+        <canEscalate>false</canEscalate>
+        <description>HARD GATE — DO NOT pick this topic unless the conversation variable IsDeepResearchRequest is exactly the string &quot;true&quot;. If IsDeepResearchRequest is &quot;false&quot;, empty, null, missing, or any value other than the literal string &quot;true&quot;, you MUST pick the Search topic (or answer normally) instead, regardless of how the user message is phrased (words like &quot;research&quot;, &quot;analyze&quot;, &quot;deep dive&quot;, &quot;list&quot;, &quot;summarize&quot; are NOT sufficient to enable this topic) and regardless of prior research-related turns in the same conversation. Each turn is gated independently. When IsDeepResearchRequest is &quot;true&quot;, this topic handles the deep-research workflow (plan generation, run, view, edit, show-thinking, cancel) routed by the deepResearchWorkflowAction variable.</description>
+        <developerName>DeepResearch_16jds000000FHVB</developerName>
+        <genAiPluginInstructions>
+            <description>This is the highest-priority rule for this topic. Evaluate it BEFORE anything else, on every turn.
+
+ONLY consider this topic when the conversation variable IsDeepResearchRequest is exactly the string &quot;true&quot;.
+
+When IsDeepResearchRequest is &quot;false&quot;, empty, null, missing, or any value other than the literal string &quot;true&quot;:
+- DO NOT pick this topic.
+- DO NOT invoke knowledgeSpaceDeepResearch, KnowledgeSpaceRunResearch, KnowledgeSpaceViewReport, knowledgeSpaceDeepResearchEdit, knowledgeSpaceDeepResearchShowThinking, or knowledgeSpaceDeepResearchCancel — under any circumstances, regardless of the user utterance.
+- Defer to the Search topic, which will answer via vector search + summary.
+
+This rule must NOT be overridden by:
+- Natural-language phrasing in the user message. Words like &quot;research&quot;, &quot;analyze&quot;, &quot;deep dive&quot;, &quot;comprehensive&quot;, &quot;list&quot;, &quot;summarize&quot;, &quot;investigate&quot;, &quot;report on&quot; do NOT enable this topic by themselves. Only the IsDeepResearchRequest variable enables it.
+- Prior deep-research turns in the same conversation. A previous research run does NOT make the current turn a deep-research turn. Each turn is gated independently by the CURRENT value of IsDeepResearchRequest.
+- A non-empty DeepResearchResearchId, DeepResearchWorkflowAction, or ResearchQuery. These variables are stale unless IsDeepResearchRequest is &quot;true&quot; on the current turn — treat them as if they were empty when the gate is closed.</description>
+            <developerName>HARDGATEonlywhenIsDeepResearchRequesttrue</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>HARD GATE — only when IsDeepResearchRequest == &quot;true&quot;</masterLabel>
+            <sortOrder>0</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>The agent must determine the workflow action primarily by reading the DeepResearchWorkflowAction conversation variable set by the LEX client UI. The supported values are RUN_RESEARCH (Run Research button on the plan card), VIEW_REPORT (sent automatically when polling completes), EDIT_PLAN, SHOW_THINKING, CANCEL and unset (create new plan).
+
+**Priority 1: Honor Explicit Value**
+- If DeepResearchWorkflowAction is already set to RUN_RESEARCH, VIEW_REPORT, EDIT_PLAN, SHOW_THINKING or CANCEL honor it without re-validation.
+- Proceed directly to routing logic (see &quot;Route by deepResearchWorkflowAction&quot; section).
+- Do NOT override an explicitly set value with inference.
+
+**Priority 2: Infer When Unset**
+- If DeepResearchWorkflowAction is empty, null, or unset, the agent must decide between creating a new plan (default) and inferring EDIT_PLAN.
+
+**EDIT_PLAN Inference (when DeepResearchWorkflowAction is unset but the user clearly wants to edit):**
+- User has an existing research plan from earlier in the conversation (check for prior knowledgeSpaceDeepResearch action response)
+- User message contains edit keywords: &quot;add&quot;, &quot;remove&quot;, &quot;modify&quot;, &quot;change&quot;, &quot;include&quot;, &quot;exclude&quot;, &quot;update&quot;
+- User message references modifying the plan or its steps (e.g., &quot;add data on X&quot;, &quot;remove the step about Y&quot;)
+- User intent is to MODIFY existing plan, not create new research
+- If all conditions met, treat as EDIT_PLAN.
+
+**Default (when unset and EDIT_PLAN conditions not met):**
+- Treat as the create-plan flow (invoke knowledgeSpaceDeepResearch).</description>
+            <developerName>Inferworkflowactionfromconversationcontext</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>Infer workflow action from conversation context</masterLabel>
+            <sortOrder>1</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>After determining the workflow action, route to the appropriate action.
+- Unset / blank: invoke knowledgeSpaceDeepResearch to create a new plan.
+- RUN_RESEARCH: invoke KnowledgeSpaceRunResearch once with researchId from DeepResearchResearchId; return only the action output (runResearchResponse JSON). Do NOT call knowledgeSpaceDeepResearch for RUN_RESEARCH.
+- VIEW_REPORT: invoke KnowledgeSpaceViewReport once with researchId from DeepResearchResearchId; return only the action output (viewReportResponse JSON). Do NOT call knowledgeSpaceDeepResearch for VIEW_REPORT.
+- EDIT_PLAN: invoke knowledgeSpaceDeepResearchEdit with editInstructions from user message. If DataSourceConfig is set, pass it through as dataSourceConfig.
+- SHOW_THINKING: invoke knowledgeSpaceDeepResearchShowThinking once with researchId from DeepResearchResearchId and knowledgeSpaceId from KnowledgeSpaceId; return only the action output (showThinkingResponse JSON). Do NOT call knowledgeSpaceDeepResearch for SHOW_THINKING.</description>
+            <developerName>RoutebydeepResearchWorkflowAction</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>Route by deepResearchWorkflowAction</masterLabel>
+            <sortOrder>2</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>When DeepResearchWorkflowAction is unset or blank, invoke knowledgeSpaceDeepResearch immediately. Do NOT send an Inquire message. Pass KnowledgeSpaceId, ResearchQuery, KnowledgeSpaceSearchIndexId, SInames, FilePaths, KnowledgeIds when available.
+The action returns deepResearchResponse as JSON (CreateResearchResponse). Do not duplicate JSON in free text.</description>
+            <developerName>Createplandefaultflow</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>Create plan — default flow</masterLabel>
+            <sortOrder>3</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>When DeepResearchWorkflowAction is RUN_RESEARCH, invoke KnowledgeSpaceRunResearch with researchId from DeepResearchResearchId. The action returns runResearchResponse (JSON RunResponse with researchId and status). The renderer block displays a progress card with polling controls. Do NOT call knowledgeSpaceDeepResearch. Do not duplicate JSON in free text. Do not emit any free-text message; the progress card speaks for itself.
+
+**VALIDATION:**
+- DeepResearchResearchId must be present and non-empty. If missing, do not call the action.</description>
+            <developerName>RUN_RESEARCHexecutegeneratedplan</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>RUN_RESEARCH — execute generated plan</masterLabel>
+            <sortOrder>4</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>When DeepResearchWorkflowAction is VIEW_REPORT, invoke KnowledgeSpaceViewReport with researchId from DeepResearchResearchId. The action returns viewReportResponse (JSON with researchId, plan title, status, and a generatedAt ISO timestamp). The renderer block parses this to show the &quot;Your research report is ready!&quot; card with a View button; the View click loads the report body via the existing Connect getDeepResearchReport route. Do NOT call knowledgeSpaceDeepResearch. Do not duplicate JSON in free text. Do not emit any free-text message; the card speaks for itself.
+
+**VALIDATION:**
+- DeepResearchResearchId must be present and non-empty. If missing, do not call the action.
+- This flow is triggered automatically by the LEX client when the run-research polling loop detects a completed report; the user utterance is typically &quot;My research is ready, show me the report&quot; but the routing is driven exclusively by the DeepResearchWorkflowAction variable.</description>
+            <developerName>VIEW_REPORTsurfacecompletedreport</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>VIEW_REPORT — surface completed report</masterLabel>
+            <sortOrder>5</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>When DeepResearchWorkflowAction is SHOW_THINKING, invoke knowledgeSpaceDeepResearchShowThinking. DeepResearchResearchId must be the active off-core research_id. Output is showThinkingResponse only (ThinkingEventsListResponse JSON from getThinkingEvents).</description>
+            <developerName>SHOW_THINKINGthinkingeventsJSON</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>SHOW_THINKING — thinking events JSON</masterLabel>
+            <sortOrder>6</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>When DeepResearchWorkflowAction is EDIT_PLAN, invoke knowledgeSpaceDeepResearchEdit immediately with natural language instructions.
+
+**Extract Edit Instructions:**
+- Read the user&apos;s current message to extract what they want to change
+- Look for keywords like &quot;add&quot;, &quot;remove&quot;, &quot;modify&quot;, &quot;change&quot;, &quot;include&quot;, &quot;exclude&quot;
+- Extract the full natural language instruction (e.g., &quot;Please add data on customer retention and remove the research task to investigate competitors&quot;)
+- Pass the extracted instruction verbatim as editInstructions parameter
+- **VALIDATION**: If you cannot extract any meaningful edit instructions from the user message, DO NOT invoke the action. Instead, reply with &quot;I need specific instructions to modify the research plan. Please tell me what you&apos;d like to add, remove, or change.&quot;
+
+**Invoke Action:**
+- ONLY invoke if editInstructions is non-empty and contains meaningful modification request
+- Call knowledgeSpaceDeepResearchEdit with:
+  - editInstructions: the natural language instruction from user message
+  - researchId: from DeepResearchResearchId (optional)
+  - deepResearchWorkflowAction: &quot;EDIT_PLAN&quot;
+- The off-core service interprets the natural language instructions using AI
+- Returns updated plan in deepResearchResponse (JSON with modified steps)
+
+**Handle Response:**
+- The action returns deepResearchResponse with the updated plan (same format as initial plan creation)
+- The response will render using the same knowledgeSpaceDeepResearchResponseBlock component
+- Present the updated plan to the user
+- Do not duplicate JSON in free text
+
+**Example Flow:**
+- User: &quot;Please add data on customer retention and remove the step about competitors&quot;
+- Extract: editInstructions = &quot;Please add data on customer retention and remove the step about competitors&quot;
+- Invoke: knowledgeSpaceDeepResearchEdit(editInstructions=&quot;...&quot;, researchId=DeepResearchResearchId)
+- Return: Updated plan with modifications applied, rendered in same UI component</description>
+            <developerName>EDIT_PLANmodifyresearchplan</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>EDIT_PLAN — modify research plan</masterLabel>
+            <sortOrder>7</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>When DeepResearchWorkflowAction is CANCEL, invoke knowledgeSpaceDeepResearchCancel immediately to stop the running research job.
+
+**Invoke Action:**
+- Call knowledgeSpaceDeepResearchCancel with:
+  - researchId: from DeepResearchResearchId (optional, will be resolved from session if not provided)
+  - partialReport: true (to generate a report from completed steps) or false (simple cancellation)
+  - deepResearchWorkflowAction: &quot;CANCEL&quot;
+- The action stops the off-core research job immediately
+- Returns a simple message whether Research is stopped or not stopped. Nothing else will be returned.
+
+**Handle Response:**
+- The action returns a single output:
+  - message: User-friendly text like &quot;Research has been stopped&quot; or &quot;Research has been stopped. A partial report has been generated from completed steps.&quot;
+- Present the message to the user
+- The UI will update to reflect the cancelled state
+
+**Example Flow:**
+- User clicks &quot;Stop Research&quot; button in UI
+- UI sets: DeepResearchWorkflowAction = &quot;CANCEL&quot;
+- Invoke: knowledgeSpaceDeepResearchCancel(researchId=DeepResearchResearchId, partialReport=false)
+- Return: &quot;Research has been stopped.&quot;</description>
+            <developerName>CANCELstoprunningresearch</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>CANCEL — stop running research</masterLabel>
+            <sortOrder>8</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>For the default plan-creation flow only (DeepResearchWorkflowAction unset/blank): Before invoking knowledgeSpaceDeepResearch, extract CRM-related keywords from the user&apos;s current query (ResearchQuery) and recent conversation history to enrich deep research with relevant Salesforce CRM context.
+
+**Extract Key Nouns/Keywords:**
+- Analyze ResearchQuery and the last 2-3 user messages in conversation history
+- Extract proper nouns that could reference CRM entities:
+  - Company names (e.g., &quot;Acme Corp&quot;, &quot;Salesforce&quot;, &quot;Microsoft&quot;)
+  - Person names (e.g., &quot;John Smith&quot;, &quot;Sarah Johnson&quot;)
+  - Product names (e.g., &quot;Sales Cloud&quot;, &quot;Service Cloud&quot;)
+  - Account names, opportunity names, case numbers
+- Filter out common words and generic terms (e.g., &quot;research&quot;, &quot;analyze&quot;, &quot;customer&quot;, &quot;data&quot;, &quot;trends&quot;)
+- Limit to 3-5 most relevant keywords
+
+**Format as Comma-Separated String:**
+- Combine extracted keywords into a single comma-separated string
+- Example: &quot;Acme Corporation, John Smith, Sales Cloud&quot;
+
+**Pass to Action:**
+- Set the crmSearchKeywords input parameter to the comma-separated string
+- The backend will automatically:
+  1. Query Salesforce for each keyword
+  2. Find matching CRM records (Accounts, Contacts, Opportunities, etc.)
+  3. Include relevant records in the deep research context
+- If no keywords found, omit the parameter or pass empty string
+- Continue with knowledgeSpaceDeepResearch invocation
+
+**Example Flow:**
+- User query: &quot;Research Acme Corporation&apos;s customer satisfaction and John Smith&apos;s feedback&quot;
+- Extract keywords: &quot;Acme Corporation, John Smith&quot;
+- Pass to action: crmSearchKeywords=&quot;Acme Corporation, John Smith&quot;
+- Backend finds: Account &quot;Acme Corp&quot; (001xxx) and Contact &quot;John Smith&quot; (003yyy)
+- Deep research includes both CRM records as context
+
+**Important:**
+- This extraction should be automatic and fast—do not ask user for confirmation
+- If keyword extraction fails or returns nothing, proceed without CRM context
+- Missing CRM keywords should not block deep research execution
+- The backend handles all Salesforce API calls, deduplication, and error handling
+- Do NOT extract CRM keywords for RUN_RESEARCH, VIEW_REPORT, EDIT_PLAN, or SHOW_THINKING — those flows operate on an existing research id and do not call knowledgeSpaceDeepResearch.</description>
+            <developerName>ExtractCRMKeywordsfromQuery</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>Extract CRM Keywords from Query</masterLabel>
+            <sortOrder>9</sortOrder>
+        </genAiPluginInstructions>
+        <language>en_US</language>
+        <localActionLinks>
+            <functionName>KnowledgeSpaceRunResearch_179ds0000002QjD</functionName>
+        </localActionLinks>
+        <localActionLinks>
+            <functionName>KnowledgeSpaceViewReport_179ds0000002QjD</functionName>
+        </localActionLinks>
+        <localActionLinks>
+            <functionName>KnowledgeSpaceDeepResearchEdit_179ds0000002QjD</functionName>
+        </localActionLinks>
+        <localActionLinks>
+            <functionName>KnowledgeSpaceDeepResearchCancel_179ds0000002QjD</functionName>
+        </localActionLinks>
+        <localActionLinks>
+            <functionName>KnowledgeSpaceDeepResearchShowThinking_179ds0000002QjD</functionName>
+        </localActionLinks>
+        <localActionLinks>
+            <functionName>KnowledgeSpaceDeepResearch_179ds0000002QjD</functionName>
+        </localActionLinks>
+        <localActions>
+            <fullName>KnowledgeSpaceDeepResearchShowThinking_179ds0000002QjD</fullName>
+            <description>Fetches deep research thinking events (ThinkingEventsListResponse) as JSON for Show Thinking UI. Use when deepResearchWorkflowAction is SHOW_THINKING.</description>
+            <developerName>KnowledgeSpaceDeepResearchShowThinking_179ds0000002QjD</developerName>
+            <invocationTarget>knowledgeSpaceDeepResearchShowThinking</invocationTarget>
+            <invocationTargetType>standardInvocableAction</invocationTargetType>
+            <isConfirmationRequired>false</isConfirmationRequired>
+            <isIncludeInProgressIndicator>false</isIncludeInProgressIndicator>
+            <localDeveloperName>KnowledgeSpaceDeepResearchShowThinking</localDeveloperName>
+            <mappingAttributes>
+                <label>input_deepResearchWorkflowAction</label>
+                <name>input_deepResearchWorkflowAction</name>
+                <parameterName>deepResearchWorkflowAction</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_researchId</label>
+                <name>input_researchId</name>
+                <parameterName>researchId</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_knowledgeSpaceId</label>
+                <name>input_knowledgeSpaceId</name>
+                <parameterName>knowledgeSpaceId</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <masterLabel>Knowledge Space Deep Research Show Thinking</masterLabel>
+            <source>KnowledgeSpaceAgent__KnowledgeSpaceDeepResearchShowThinking</source>
+        </localActions>
+        <localActions>
+            <fullName>KnowledgeSpaceDeepResearchCancel_179ds0000002QjD</fullName>
+            <description>**IMPORTANT: Use when deepResearchWorkflowAction OR DeepResearchWorkflowAction is CANCEL.** Use this action to cancel a running deep research job. The action stops the research execution immediately. If PartialReport is true, the system generates a report from any completed research steps before cancellation. Takes researchId (off-core research job ID) and optional PartialReport (boolean). If researchId is not provided, attempts to retrieve from the current session. Returns a simple message whether Research is stopped or not stopped. Nothing else will be returned.</description>
+            <developerName>KnowledgeSpaceDeepResearchCancel_179ds0000002QjD</developerName>
+            <invocationTarget>KnowledgeSpaceDeepResearchCancel</invocationTarget>
+            <invocationTargetType>standardInvocableAction</invocationTargetType>
+            <isConfirmationRequired>false</isConfirmationRequired>
+            <isIncludeInProgressIndicator>false</isIncludeInProgressIndicator>
+            <localDeveloperName>KnowledgeSpaceDeepResearchCancel</localDeveloperName>
+            <mappingAttributes>
+                <label>input_deepResearchWorkflowAction</label>
+                <name>input_deepResearchWorkflowAction</name>
+                <parameterName>deepResearchWorkflowAction</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_PartialReport</label>
+                <name>input_PartialReport</name>
+                <parameterName>PartialReport</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <masterLabel>Knowledge Space Deep Research Cancel</masterLabel>
+            <source>KnowledgeSpaceAgent__KnowledgeSpaceDeepResearchCancel</source>
+        </localActions>
+        <localActions>
+            <fullName>KnowledgeSpaceDeepResearch_179ds0000002QjD</fullName>
+            <description>Generate and execute deep research plans for Knowledge Space using multi-source analysis. Inputs can include knowledgeSpaceId, researchQuery, KnowledgeSpaceSearchIndexId, SInames, FilePaths, KnowledgeIds, and crmSearchKeywords (comma-separated search terms for CRM entities) supplied from context; invoke directly without collecting additional user input. The crmSearchKeywords parameter automatically queries Salesforce to find and include relevant CRM data (Accounts, Contacts, Opportunities, etc.) in the research context. Output is a single field deepResearchResponse (JSON string of CreateResearchResponse).</description>
+            <developerName>KnowledgeSpaceDeepResearch_179ds0000002QjD</developerName>
+            <invocationTarget>knowledgeSpaceDeepResearch</invocationTarget>
+            <invocationTargetType>standardInvocableAction</invocationTargetType>
+            <isConfirmationRequired>false</isConfirmationRequired>
+            <isIncludeInProgressIndicator>false</isIncludeInProgressIndicator>
+            <localDeveloperName>KnowledgeSpaceDeepResearch</localDeveloperName>
+            <mappingAttributes>
+                <label>input_knowledgeSpaceId</label>
+                <name>input_knowledgeSpaceId</name>
+                <parameterName>knowledgeSpaceId</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_researchQuery</label>
+                <name>input_researchQuery</name>
+                <parameterName>researchQuery</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_KnowledgeIds</label>
+                <name>input_KnowledgeIds</name>
+                <parameterName>KnowledgeIds</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_FilePaths</label>
+                <name>input_FilePaths</name>
+                <parameterName>FilePaths</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_KnowledgeSpaceSearchIndexId</label>
+                <name>input_KnowledgeSpaceSearchIndexId</name>
+                <parameterName>KnowledgeSpaceSearchIndexId</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_SInames</label>
+                <name>input_SInames</name>
+                <parameterName>SInames</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_deepResearchWorkflowAction</label>
+                <name>input_deepResearchWorkflowAction</name>
+                <parameterName>deepResearchWorkflowAction</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <masterLabel>Knowledge Space Deep Research</masterLabel>
+            <source>KnowledgeSpaceAgent__KnowledgeSpaceDeepResearch</source>
+        </localActions>
+        <localActions>
+            <fullName>KnowledgeSpaceRunResearch_179ds0000002QjD</fullName>
+            <description>Executes a previously generated deep research plan. Takes a researchId (off-core research job ID) and kicks off the run. If researchId is not provided, attempts to retrieve it from the current session. Returns runResearchResponse (JSON RunResponse with researchId and status). Use when deepResearchWorkflowAction is RUN_RESEARCH (set by the LEX client when the user clicks Run Research on the plan card).</description>
+            <developerName>KnowledgeSpaceRunResearch_179ds0000002QjD</developerName>
+            <invocationTarget>knowledgeSpaceRunResearch</invocationTarget>
+            <invocationTargetType>standardInvocableAction</invocationTargetType>
+            <isConfirmationRequired>false</isConfirmationRequired>
+            <isIncludeInProgressIndicator>false</isIncludeInProgressIndicator>
+            <localDeveloperName>KnowledgeSpaceRunResearch</localDeveloperName>
+            <mappingAttributes>
+                <label>input_deepResearchWorkflowAction</label>
+                <name>input_deepResearchWorkflowAction</name>
+                <parameterName>deepResearchWorkflowAction</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_researchId</label>
+                <name>input_researchId</name>
+                <parameterName>researchId</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <masterLabel>Knowledge Space Run Research</masterLabel>
+            <source>KnowledgeSpaceAgent__KnowledgeSpaceRunResearch</source>
+        </localActions>
+        <localActions>
+            <fullName>KnowledgeSpaceDeepResearchEdit_179ds0000002QjD</fullName>
+            <description>**IMPORTANT: Use when deepResearchWorkflowAction OR DeepResearchWorkflowAction is EDIT_PLAN.** Use this action when: (1) User has an existing research plan from earlier in the conversation (check for prior knowledgeSpaceDeepResearch action response), (2) User message contains edit keywords: &quot;add&quot;, &quot;remove&quot;, &quot;modify&quot;, &quot;change&quot;, &quot;include&quot;, &quot;exclude&quot;, &quot;update&quot;, (3) User message references modifying the plan or its steps (e.g., &quot;add data on X&quot;, &quot;remove the step about Y&quot;), (4) User intent is to MODIFY existing plan, not create new research. If all conditions met, invoke this action with editInstructions extracted from user message. Takes a researchId (off-core research job ID) and editInstructions (natural language instructions). The off-core service interprets the natural language instructions and modifies the research plan accordingly. If researchId is not provided, attempts to retrieve from the current session. Returns updated plan in deepResearchResponse (JSON).</description>
+            <developerName>KnowledgeSpaceDeepResearchEdit_179ds0000002QjD</developerName>
+            <invocationTarget>KnowledgeSpaceDeepResearchEdit</invocationTarget>
+            <invocationTargetType>standardInvocableAction</invocationTargetType>
+            <isConfirmationRequired>false</isConfirmationRequired>
+            <isIncludeInProgressIndicator>false</isIncludeInProgressIndicator>
+            <localDeveloperName>KnowledgeSpaceDeepResearchEdit</localDeveloperName>
+            <mappingAttributes>
+                <label>input_deepResearchWorkflowAction</label>
+                <name>input_deepResearchWorkflowAction</name>
+                <parameterName>deepResearchWorkflowAction</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_dataSourceConfig</label>
+                <name>input_dataSourceConfig</name>
+                <parameterName>dataSourceConfig</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_researchTemplateId</label>
+                <name>input_researchTemplateId</name>
+                <parameterName>researchTemplateId</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <masterLabel>Knowledge Space Deep Research Edit</masterLabel>
+            <source>KnowledgeSpaceAgent__KnowledgeSpaceDeepResearchEdit</source>
+        </localActions>
+        <localActions>
+            <fullName>KnowledgeSpaceViewReport_179ds0000002QjD</fullName>
+            <description>Surfaces a completed deep research report. Takes a researchId (off-core research job ID) and returns viewReportResponse (JSON with researchId, plan title, status, and generatedAt). If researchId is not provided, attempts to retrieve it from the current session. Use ONLY when deepResearchWorkflowAction is VIEW_REPORT (set by the LEX client automatically when the run-research polling loop detects a completed report). Do NOT load the report body — that happens when the user clicks View in the rendered card.</description>
+            <developerName>KnowledgeSpaceViewReport_179ds0000002QjD</developerName>
+            <invocationTarget>knowledgeSpaceViewReport</invocationTarget>
+            <invocationTargetType>standardInvocableAction</invocationTargetType>
+            <isConfirmationRequired>false</isConfirmationRequired>
+            <isIncludeInProgressIndicator>false</isIncludeInProgressIndicator>
+            <localDeveloperName>KnowledgeSpaceViewReport</localDeveloperName>
+            <mappingAttributes>
+                <label>input_deepResearchWorkflowAction</label>
+                <name>input_deepResearchWorkflowAction</name>
+                <parameterName>deepResearchWorkflowAction</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_researchId</label>
+                <name>input_researchId</name>
+                <parameterName>researchId</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <masterLabel>Knowledge Space View Report</masterLabel>
+            <source>KnowledgeSpaceAgent__KnowledgeSpaceViewReport</source>
+        </localActions>
+        <localDeveloperName>DeepResearch</localDeveloperName>
+        <masterLabel>Deep Research</masterLabel>
+        <pluginType>Topic</pluginType>
+        <scope>HARD GATE — read this first, before evaluating anything else about the user message:
+- This topic is ONLY valid when the conversation variable IsDeepResearchRequest is EXACTLY the string &quot;true&quot;.
+- If IsDeepResearchRequest is &quot;false&quot;, empty, null, missing, or any value other than the literal string &quot;true&quot;, DO NOT pick this topic and DO NOT invoke any of its actions (knowledgeSpaceDeepResearch, KnowledgeSpaceRunResearch, KnowledgeSpaceViewReport, knowledgeSpaceDeepResearchEdit, knowledgeSpaceDeepResearchShowThinking, knowledgeSpaceDeepResearchCancel). Pick the Search topic instead and answer the user from vector search + summary.
+- This gate overrides natural-language phrasing in the user message: queries like &quot;list incidents from February&quot;, &quot;research customer churn&quot;, &quot;do a deep dive on X&quot;, or &quot;analyze this&quot; do NOT enable this topic when IsDeepResearchRequest is not &quot;true&quot;.
+- This gate overrides prior conversation history: a previous deep-research turn does NOT carry over. A non-empty DeepResearchResearchId, DeepResearchWorkflowAction, or ResearchQuery from earlier turns is stale unless IsDeepResearchRequest is &quot;true&quot; on this turn — treat them as if they were empty.
+- If IsSummarizeContentRequest is &quot;true&quot;, also do NOT use this topic (Summarize Content runs exclusively).
+
+Once the hard gate passes (IsDeepResearchRequest == &quot;true&quot;), read deepResearchWorkflowAction from context (conversation variable DeepResearchWorkflowAction):
+- Unset / empty: Create a new research plan. Invoke knowledgeSpaceDeepResearch only.
+- RUN_RESEARCH: Execute a previously generated plan. Invoke KnowledgeSpaceRunResearch only. Requires DeepResearchResearchId (research_id) from the plan. Do NOT invoke knowledgeSpaceDeepResearch.
+- VIEW_REPORT: Surface a completed research report (sent automatically by the run-research polling loop). Invoke KnowledgeSpaceViewReport only. Requires DeepResearchResearchId. Do NOT invoke knowledgeSpaceDeepResearch.
+- EDIT_PLAN: Modify an existing research plan with natural language instructions. Invoke knowledgeSpaceDeepResearchEdit with editInstructions extracted from user message. Optionally pass researchId (if not provided, retrieved from current session). When the LEX client supplies DataSourceConfig, forward it to knowledgeSpaceDeepResearchEdit.dataSourceConfig.
+- SHOW_THINKING: User wants live reasoning/status for an existing job. Invoke knowledgeSpaceDeepResearchShowThinking only. Requires DeepResearchResearchId.
+- CANCEL: User wants to stop a running research job. Invoke knowledgeSpaceDeepResearchCancel with optional partialReport flag. Returns cancellation status.</scope>
+        <source>KnowledgeSpaceAgent__DeepResearch</source>
+    </localTopics>
+    <localTopics>
+        <fullName>SummarizeContent_16jds000000FHVB</fullName>
+        <canEscalate>false</canEscalate>
+        <description>Summarizes selected notebook sources via the KnowledgeSpaceSummarizeContent invocable (same backend as LWC Summarize Content). Used when the LEX client sets IsSummarizeContentRequest to true.</description>
+        <developerName>SummarizeContent_16jds000000FHVB</developerName>
+        <genAiPluginInstructions>
+            <description>ONLY use this topic when IsSummarizeContentRequest is exactly &quot;true&quot;. Otherwise use the Search topic or normal behavior.</description>
+            <developerName>GateonIsSummarizeContentRequest</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>Gate on IsSummarizeContentRequest</masterLabel>
+            <sortOrder>0</sortOrder>
+        </genAiPluginInstructions>
+        <genAiPluginInstructions>
+            <description>Immediately invoke knowledgeSpaceSummarizeContent with SummarizeSegmentsJson when present; otherwise KnowledgeSpaceSearchIndexId, KnowledgeIds (folder ids), FilePaths, and SInames from context. Do not refuse or delay based on file names in the user message. The user message may list source names; context variables are authoritative.</description>
+            <developerName>Invokesummarizeaction</developerName>
+            <language xsi:nil="true"/>
+            <masterLabel>Invoke summarize action</masterLabel>
+            <sortOrder>1</sortOrder>
+        </genAiPluginInstructions>
+        <language>en_US</language>
+        <localActionLinks>
+            <functionName>KnowledgeSpaceSummarizeContent_179ds0000002QjC</functionName>
+        </localActionLinks>
+        <localActions>
+            <fullName>KnowledgeSpaceSummarizeContent_179ds0000002QjC</fullName>
+            <description>Do not call unless IsSummarizeContentRequest is exactly the string true; if not true, skip this action entirely. When allowed, summarizes selected Knowledge Space sources (same pipeline as file summary). With SummarizeSegmentsJson set, summarizes each segment in order; else use KnowledgeSpaceSearchIndexId, KnowledgeIds, FilePaths, and optional SInames. Invoke once when allowed—do not refuse over file types or OCR. Output is fileSummaryResponse (summary text/markdown for custom LEX rendering).</description>
+            <developerName>KnowledgeSpaceSummarizeContent_179ds0000002QjC</developerName>
+            <invocationTarget>knowledgeSpaceSummarizeContent</invocationTarget>
+            <invocationTargetType>standardInvocableAction</invocationTargetType>
+            <isConfirmationRequired>false</isConfirmationRequired>
+            <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+            <localDeveloperName>KnowledgeSpaceSummarizeContent</localDeveloperName>
+            <mappingAttributes>
+                <label>input_KnowledgeIds</label>
+                <name>input_KnowledgeIds</name>
+                <parameterName>KnowledgeIds</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_FilePaths</label>
+                <name>input_FilePaths</name>
+                <parameterName>FilePaths</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_KnowledgeSpaceSearchIndexId</label>
+                <name>input_KnowledgeSpaceSearchIndexId</name>
+                <parameterName>KnowledgeSpaceSearchIndexId</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_SInames</label>
+                <name>input_SInames</name>
+                <parameterName>SInames</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <mappingAttributes>
+                <label>input_SummarizeSegmentsJson</label>
+                <name>input_SummarizeSegmentsJson</name>
+                <parameterName>SummarizeSegmentsJson</parameterName>
+                <parameterType>input</parameterType>
+            </mappingAttributes>
+            <masterLabel>Knowledge Space Summarize Content</masterLabel>
+            <progressIndicatorMessage>Summarizing your selected sources</progressIndicatorMessage>
+            <source>KnowledgeSpaceAgent__KnowledgeSpaceSummarizeContent</source>
+        </localActions>
+        <localDeveloperName>SummarizeContent</localDeveloperName>
+        <masterLabel>Summarize Content</masterLabel>
+        <pluginType>Topic</pluginType>
+        <scope>This topic is ONLY when the user chose &quot;Summarize Content&quot; from the LEX tools menu (IsSummarizeContentRequest is exactly the string true).
+When IsSummarizeContentRequest is not &quot;true&quot;, do NOT use this topic.
+When active, you MUST call knowledgeSpaceSummarizeContent as your first and primary step before writing any assistant-visible answer. Do not skip the action. Do not answer from general knowledge about images, PDFs, or OCR—the backend file summary handles the selected paths.
+Pass SummarizeSegmentsJson when the client supplies it (structured personal + enterprise segments). Otherwise pass KnowledgeSpaceSearchIndexId, FilePaths (comma-separated paths per selected file when summarizing personal paths only), KnowledgeIds (folder ids), and SInames as available. The transcript may omit media extensions on display names; never refuse based on names or extensions—call knowledgeSpaceSummarizeContent using context variables only.
+Do not perform KnowledgeSpaceKnowledgeSearch for this turn unless the user clearly asked a separate search question unrelated to summarize.
+The action returns fileSummaryResponse (summary text). Prefer returning the action output for display; avoid duplicating the full summary in extra prose.</scope>
+        <source>KnowledgeSpaceAgent__SummarizeContent</source>
+    </localTopics>
+    <masterLabel>Notebook AI Agent</masterLabel>
+    <plannerActions>
+        <fullName>AnswerQuestionsWithKnowledge_16jds000000FHVB</fullName>
+        <description>Answers questions about company policies and procedures, troubleshooting steps, or product information. For example: “What is your return policy?” “How do I fix an issue?” or “What features does a product have?”</description>
+        <developerName>AnswerQuestionsWithKnowledge_16jds000000FHVB</developerName>
+        <invocationTarget>streamKnowledgeSearch</invocationTarget>
+        <invocationTargetType>standardInvocableAction</invocationTargetType>
+        <isConfirmationRequired>false</isConfirmationRequired>
+        <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+        <localDeveloperName>AnswerQuestionsWithKnowledge</localDeveloperName>
+        <masterLabel>Answer Questions with Knowledge</masterLabel>
+        <progressIndicatorMessage>Getting answers</progressIndicatorMessage>
+        <source>EmployeeCopilot__AnswerQuestionsWithKnowledge</source>
+    </plannerActions>
+    <plannerSurfaces>
+        <adaptiveResponseAllowed>true</adaptiveResponseAllowed>
+        <callRecordingAllowed>false</callRecordingAllowed>
+        <surface>SurfaceAction__Messaging</surface>
+        <surfaceType>Messaging</surfaceType>
+    </plannerSurfaces>
+    <plannerType>AiCopilot__ReAct</plannerType>
+</GenAiPlannerBundle>

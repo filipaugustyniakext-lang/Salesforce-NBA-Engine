@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Uploaded_Timestamp__c</fullName>
+    <label>Uploaded Timestamp</label>
+    <mktDataModelFieldAttributes>
+        <definitionCreationType>Activation_Audience</definitionCreationType>
+        <isDynamicLookup>false</isDynamicLookup>
+        <labelOverride>Uploaded Timestamp</labelOverride>
+        <masterLabel>Uploaded Timestamp</masterLabel>
+        <refAttrDeveloperName>Uploaded_Timestamp</refAttrDeveloperName>
+        <usageTag>None</usageTag>
+    </mktDataModelFieldAttributes>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

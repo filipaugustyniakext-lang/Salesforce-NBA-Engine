@@ -3,7 +3,7 @@
     <fullName>Combined_Status__c</fullName>
     <description>Active when at least one source is live, Inactive otherwise.</description>
     <externalId>false</externalId>
-    <formula>IF(OR(ISPICKVAL(Apriori_Status__c, 'Active'), ISPICKVAL(ML_Status__c, 'Active')), 'Active', 'Inactive')</formula>
+    <formula>IF(OR(ISPICKVAL(Apriori_Status__c, &apos;Active&apos;), ISPICKVAL(ML_Status__c, &apos;Active&apos;)), &apos;Active&apos;, &apos;Inactive&apos;)</formula>
     <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
     <label>Status</label>
     <required>false</required>

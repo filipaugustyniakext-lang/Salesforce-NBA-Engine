@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Last Modified By Campaign ID --></label>
+    <name>Last_Modified_By_Campaign__c</name>
+    <relationshipLabel><!-- Campaign Scoring States --></relationshipLabel>
+</CustomFieldTranslation>

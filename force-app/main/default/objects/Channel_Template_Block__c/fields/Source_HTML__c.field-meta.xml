@@ -4,6 +4,7 @@
     <description>Block template HTML with v1 binding attributes.</description>
     <label>Source HTML</label>
     <length>131072</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>10</visibleLines>
 </CustomField>

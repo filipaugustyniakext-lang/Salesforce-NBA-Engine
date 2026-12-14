@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <help><!-- When toggled on, this category is included in the offering definition component across campaigns, content, and offers. --></help>
+    <label><!-- Enabled for Offering Definitions --></label>
+    <name>Enabled_for_Offering_Definitions__c</name>
+</CustomFieldTranslation>

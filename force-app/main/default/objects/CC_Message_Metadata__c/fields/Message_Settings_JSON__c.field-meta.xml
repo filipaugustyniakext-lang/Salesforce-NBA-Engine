@@ -4,6 +4,9 @@
     <description>Message-level channel settings (banner type, placements, target URL). Replaces MessagePropertiesJSON.</description>
     <label>Message Settings JSON</label>
     <length>32768</length>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>10</visibleLines>
 </CustomField>

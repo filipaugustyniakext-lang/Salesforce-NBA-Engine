@@ -4,6 +4,7 @@
     <description>Overflow of Shell_HTML__c.</description>
     <label>Shell HTML Part 2</label>
     <length>131072</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>10</visibleLines>
 </CustomField>

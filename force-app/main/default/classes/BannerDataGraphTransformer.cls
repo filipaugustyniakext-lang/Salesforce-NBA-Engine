@@ -1,13 +1,13 @@
 public class BannerDataGraphTransformer {
 
+    private static final Integer DEFAULT_PLACEHOLDER_LIMIT = 5;
+    private static final Integer STORY_PLACEHOLDER_LIMIT   = 7;
+    private static final Integer MAX_STORY_CARDS           = 5;
+
     // =========================================================================
-    // 1. KLASY WRAPPERÓW DANYCH WYJŚCIOWYCH (KONTRAKT API DLA FRONTENDU/APLIKACJI)
+    // 1. KLASY WRAPPERÓW DANYCH WYJŚCIOWYCH (KONTRAKT API)
     // =========================================================================
 
-    /**
-     * Główny kontener docelowego JSON-a.
-     * Zawiera identyfikatory kontekstu klienta oraz mapę placeholderów ekranowych.
-     */
     public class TargetPayload {
         public String externalCustomerId;
         public String externalRelationId;
@@ -19,47 +19,67 @@ public class BannerDataGraphTransformer {
             this.externalRelationId = '';
             this.externalAppId = '';
             
-            // Inicjalizacja domyślnych, znanych grup placeholderów.
-            // Jeśli w danych wejściowych pojawi się inny placeholder (np. PH_MORE_BOTTOM_PHOTO),
-            // kod utworzy go dynamicznie w trakcie działania.
             this.placeholders = new Map<String, PlaceholderGroup>{
-                'PH_HOME_MAIN'  => new PlaceholderGroup(),
-                'PH_HOME_VAS'   => new PlaceholderGroup(),
-                'PH_HOME_PHOTO' => new PlaceholderGroup()
+                'PH_HOME_MAIN'  => new PlaceholderGroup(DEFAULT_PLACEHOLDER_LIMIT),
+                'PH_HOME_VAS'   => new PlaceholderGroup(DEFAULT_PLACEHOLDER_LIMIT),
+                'PH_HOME_PHOTO' => new PlaceholderGroup(DEFAULT_PLACEHOLDER_LIMIT),
+                'PH_HOME_STORY' => new PlaceholderGroup(STORY_PLACEHOLDER_LIMIT)
             };
         }
     }
 
-    /**
-     * Grupa reprezentująca konkretne miejsce na ekranie (np. karuzela na stronie głównej).
-     * Składa się z metadanych wyświetlania (properties) oraz listy przypisanych banerów (content).
-     */
     public class PlaceholderGroup {
         public GroupProperties properties = new GroupProperties();
         public List<ContentWrapper> content = new List<ContentWrapper>();
+
+        public PlaceholderGroup() {}
+
+        public PlaceholderGroup(Integer customLimit) {
+            this.properties.itemLimit = customLimit;
+        }
     }
 
-    /**
-     * Właściwości konfiguracji sekcji placeholder.
-     * itemLimit definiuje twardy limit liczby banerów w danej sekcji.
-     */
     public class GroupProperties {
         public Boolean show = true;
-        public Integer itemLimit = 5;
+        public Integer itemLimit = DEFAULT_PLACEHOLDER_LIMIT;
     }
 
-    /**
-     * Wrapper pojedynczego elementu baneru.
-     * Rozdziela warstwę wizualno-treściową (contentData) od parametrów analitycznych (campaignData).
-     */
     public class ContentWrapper {
         public Map<String, Object> contentData;
         public Map<String, Object> campaignData;
 
         public ContentWrapper(String bannerType) {
-            // Szablon (boilerplate) zależy wyłącznie od typu baneru, a nie od miejsca na ekranie
             this.contentData = BannerDataGraphTransformer.getInitialContentDataSchema(bannerType);
             this.campaignData = BannerDataGraphTransformer.getInitialCampaignDataSchema();
+        }
+    }
+
+    /**
+     * Wrapper sortujący rekordy Root DMO według kolejności zapisanej w Data Cloud.
+     */
+    private class OrderedMapWrapper implements Comparable {
+        public Map<String, Object> dataMap;
+        public Integer sortOrder;
+
+        public OrderedMapWrapper(Map<String, Object> dataMap, List<String> orderFieldNames) {
+            this.dataMap = dataMap;
+            this.sortOrder = 999999;
+
+            for (String fieldName : orderFieldNames) {
+                Object val = getValueCaseInsensitive(dataMap, fieldName);
+                if (val != null && String.isNotBlank(String.valueOf(val))) {
+                    try {
+                        this.sortOrder = Integer.valueOf(String.valueOf(val));
+                        break;
+                    } catch (Exception e) {}
+                }
+            }
+        }
+
+        public Integer compareTo(Object compareToObj) {
+            OrderedMapWrapper other = (OrderedMapWrapper) compareToObj;
+            if (this.sortOrder == other.sortOrder) return 0;
+            return (this.sortOrder > other.sortOrder) ? 1 : -1;
         }
     }
 
@@ -67,10 +87,6 @@ public class BannerDataGraphTransformer {
     // 2. GŁÓWNA LOGIKA TRANSFORMACJI DANYCH Z DATA CLOUD
     // =========================================================================
 
-    /**
-     * Przetwarza listę wierszy pobranych z Data Cloud Data Graph i mapuje je na finalny JSON.
-     * Obsługuje deduplikację, dynamiczne tworzenie sekcji oraz twarde obcinanie do 5 banerów.
-     */
     public static String transformDataGraphList(List<String> sourceJsonList) {
         if (sourceJsonList == null || sourceJsonList.isEmpty()) {
             return '{}';
@@ -78,35 +94,44 @@ public class BannerDataGraphTransformer {
 
         TargetPayload target = new TargetPayload();
         Set<String> processedCompositeIds = new Set<String>();
+        Map<String, ContentWrapper> storyByTitleMap = new Map<String, ContentWrapper>();
 
+        // KROK 1: Deserializacja i sortowanie rekordów Root DMO według kolejności
+        List<OrderedMapWrapper> sortedRootRecords = new List<OrderedMapWrapper>();
         for (String sourceJson : sourceJsonList) {
             if (String.isBlank(sourceJson)) continue;
 
-            Map<String, Object> source = (Map<String, Object>) JSON.deserializeUntyped(sourceJson);
+            Map<String, Object> parsedSource = (Map<String, Object>) JSON.deserializeUntyped(sourceJson);
 
-            // KROK A: Obsługa zagnieżdżonego stringa JSON (częsty przypadek pól BLOB w Data Cloud)
-            Object blobVal = getValueCaseInsensitive(source, 'json_blob__c');
+            Object blobVal = getValueCaseInsensitive(parsedSource, 'json_blob__c');
             if (blobVal != null && blobVal instanceof String) {
-                source = (Map<String, Object>) JSON.deserializeUntyped((String) blobVal);
+                parsedSource = (Map<String, Object>) JSON.deserializeUntyped((String) blobVal);
             }
 
-            // KROK B: Pobranie głównych identyfikatorów klienta z nagłówka rekordu
+            sortedRootRecords.add(new OrderedMapWrapper(
+                parsedSource,
+                new List<String>{ 'order', 'sequence', 'priority', 'cardOrder' }
+            ));
+        }
+        sortedRootRecords.sort();
+
+        // KROK 2: Przetwarzanie posortowanych rekordów
+        for (OrderedMapWrapper rootWrapper : sortedRootRecords) {
+            Map<String, Object> source = rootWrapper.dataMap;
+
             if (String.isBlank(target.externalCustomerId)) {
-                Object custId = getValueCaseInsensitive(source, 'externalCustomerID__c');
+                Object custId = getValueCaseInsensitive(source, 'externalCustomerID');
                 if (custId != null) target.externalCustomerId = String.valueOf(custId);
             }
-            
             if (String.isBlank(target.externalRelationId)) {
-                Object relId = getValueCaseInsensitive(source, 'externalRelationID__c');
+                Object relId = getValueCaseInsensitive(source, 'externalRelationId');
                 if (relId != null) target.externalRelationId = String.valueOf(relId);
             }
-            
             if (String.isBlank(target.externalAppId)) {
-                Object appId = getValueCaseInsensitive(source, 'externalAppId__c');
+                Object appId = getValueCaseInsensitive(source, 'externalAppId');
                 if (appId != null) target.externalAppId = String.valueOf(appId);
             }
 
-            // KROK C: Pobranie relacji potomnej z rekordami banerów (BannerPlaceholder__dlm)
             Object rawDLMObj = getValueCaseInsensitive(source, 'BannerPlaceholder__dlm');
 
             if (rawDLMObj != null && rawDLMObj instanceof List<Object>) {
@@ -115,8 +140,105 @@ public class BannerDataGraphTransformer {
                 for (Object rawItem : rawDLMList) {
                     Map<String, Object> item = (Map<String, Object>) rawItem;
 
-                    // Deduplikacja: pomijaj powtarzające się banery o tym samym unikalnym ID
-                    String compositeId = (String) getValueCaseInsensitive(item, 'CompositeUniqueID__c');
+                    String compositeId = (String) getValueCaseInsensitive(item, 'CompositeUniqueID');
+                    Object variantIdObj = getValueCaseInsensitive(item, 'MessageVariantId');
+                    if (variantIdObj == null) {
+                        variantIdObj = getValueCaseInsensitive(item, 'KQ_MessageVariantId');
+                    }
+                    String dlmMessageVersionId = variantIdObj != null ? String.valueOf(variantIdObj) : '';
+
+                    Map<String, Object> rawContentMap = extractContentMap(item);
+                    List<String> placeholderIds = extractPlaceholderIds(rawContentMap);
+
+                    String bannerType = 'mainBanner';
+                    Object bannerTypeObj = getValueCaseInsensitive(rawContentMap, 'bannerType');
+                    if (bannerTypeObj != null && String.isNotBlank(String.valueOf(bannerTypeObj))) {
+                        bannerType = String.valueOf(bannerTypeObj);
+                    }
+
+                    Object storyMappingObj = getValueCaseInsensitive(item, 'BANNER_STORIES_MAPPING__dlm');
+                    List<Object> storyMappings = extractMappingRecords(storyMappingObj);
+
+                    Boolean isStoryRecord = !storyMappings.isEmpty()
+                        || bannerType.equalsIgnoreCase('storyCard')
+                        || placeholderIds.contains('PH_HOME_STORY')
+                        || placeholderIds.contains('PH_STORY');
+
+                    // ---------------------------------------------------------
+                    // ŚCIEŻKA A: OBSŁUGA PH_HOME_STORY (BANNER_STORIES_MAPPING__dlm)
+                    // ---------------------------------------------------------
+                    if (isStoryRecord) {
+                        if (storyMappings.isEmpty()) {
+                            storyMappings.add(rawContentMap);
+                        }
+
+                        PlaceholderGroup storyGroup = target.placeholders.get('PH_HOME_STORY');
+                        List<Object> extractedCardsToAdd = extractStoryCardsFromContentJson(rawContentMap);
+
+                        for (Object mappingObj : storyMappings) {
+                            Map<String, Object> mapping = (Map<String, Object>) mappingObj;
+
+                            Object titleKeyObj = getValueCaseInsensitive(mapping, 'storyTitle');
+                            if (titleKeyObj == null || String.isBlank(String.valueOf(titleKeyObj))) {
+                                titleKeyObj = getValueCaseInsensitive(mapping, 'storyId');
+                            }
+                            String storyTitleKey = (titleKeyObj != null && String.isNotBlank(String.valueOf(titleKeyObj)))
+                                ? String.valueOf(titleKeyObj).trim()
+                                : 'DEFAULT_STORY';
+
+                            String normalizedGroupKey = storyTitleKey.toLowerCase();
+
+                            // Deduplikacja po StoryTitle + Card_Id_c__c / CompositeUniqueID__c
+                            Object cardIdObj = getValueCaseInsensitive(mapping, 'Card_Id');
+                            String cardUniqueToken = (cardIdObj != null && String.isNotBlank(String.valueOf(cardIdObj)))
+                                ? String.valueOf(cardIdObj).trim()
+                                : (String.isNotBlank(compositeId) ? compositeId : dlmMessageVersionId);
+
+                            String dedupKey = normalizedGroupKey + '_' + cardUniqueToken;
+                            if (String.isNotBlank(cardUniqueToken) && processedCompositeIds.contains(dedupKey)) {
+                                continue;
+                            }
+                            if (String.isNotBlank(cardUniqueToken)) {
+                                processedCompositeIds.add(dedupKey);
+                            }
+
+                            // 1. Pobierz istniejące Story lub utwórz nowe (twardy limit 7 kółek Story)
+                            ContentWrapper storyWrapper = storyByTitleMap.get(normalizedGroupKey);
+                            if (storyWrapper == null) {
+                                if (storyGroup.content.size() >= storyGroup.properties.itemLimit) {
+                                    continue;
+                                }
+
+                                storyWrapper = new ContentWrapper('storyBanner');
+                                populateContentData(storyWrapper.contentData, mapping, 'storyBanner');
+                                populateCampaignData(storyWrapper.campaignData, rawContentMap, dlmMessageVersionId);
+                                populateCampaignData(storyWrapper.campaignData, mapping, dlmMessageVersionId);
+
+                                storyByTitleMap.put(normalizedGroupKey, storyWrapper);
+                                storyGroup.content.add(storyWrapper);
+                            }
+
+                            // 2. Dodaj rozpakowane karty do tablicy cards (twardy limit 5 kart)
+                            Object existingCardsObj = storyWrapper.contentData.get('cards');
+                            List<Object> cardsList = (existingCardsObj instanceof List<Object>)
+                                ? (List<Object>) existingCardsObj
+                                : new List<Object>();
+
+                            for (Object singleCardObj : extractedCardsToAdd) {
+                                if (cardsList.size() >= MAX_STORY_CARDS) {
+                                    break;
+                                }
+                                Map<String, Object> singleCardRaw = (Map<String, Object>) singleCardObj;
+                                cardsList.add(buildSingleStoryCard(singleCardRaw));
+                            }
+                            storyWrapper.contentData.put('cards', cardsList);
+                        }
+                        continue;
+                    }
+
+                    // ---------------------------------------------------------
+                    // ŚCIEŻKA B: STANDARDOWE POJEDYNCZE BANERY
+                    // ---------------------------------------------------------
                     if (String.isNotBlank(compositeId) && processedCompositeIds.contains(compositeId)) {
                         continue;
                     }
@@ -124,41 +246,15 @@ public class BannerDataGraphTransformer {
                         processedCompositeIds.add(compositeId);
                     }
 
-                    // Pobranie ID wariantu wiadomości (sprawdza dwa warianty nazwy pola)
-                    Object variantIdObj = getValueCaseInsensitive(item, 'MessageVariantId__c');
-                    if (variantIdObj == null) {
-                        variantIdObj = getValueCaseInsensitive(item, 'KQ_MessageVariantId__c');
-                    }
-                    String dlmMessageVersionId = variantIdObj != null ? String.valueOf(variantIdObj) : '';
-
-                    // Ekstrakcja surowego obiektu treści baneru z pola contentData__c
-                    Map<String, Object> rawContentMap = extractContentMap(item);
-
-                    // 1. Określenie typu baneru (decyduje o schemacie/strukturze pól JSON)
-                    String bannerType = 'mainBanner'; 
-                    Object bannerTypeObj = getValueCaseInsensitive(rawContentMap, 'bannerType');
-                    if (bannerTypeObj != null && String.isNotBlank(String.valueOf(bannerTypeObj))) {
-                        bannerType = String.valueOf(bannerTypeObj);
-                    }
-
-                    // Budowa wrappera i uzupełnienie pól na podstawie wybranego szablonu
                     ContentWrapper contentWrapper = new ContentWrapper(bannerType);
                     populateContentData(contentWrapper.contentData, rawContentMap, bannerType);
                     populateCampaignData(contentWrapper.campaignData, rawContentMap, dlmMessageVersionId);
 
-                    // 2. Odczyt listy miejsc docelowych (placeholderów)
-                    List<String> placeholderIds = extractPlaceholderIds(rawContentMap);
-
-                    // 3. Routing baneru do wskazanych placeholderów z wymuszeniem limitu
                     for (String pId : placeholderIds) {
-                        // Tworzenie nowej sekcji, jeśli trafił się placeholder spoza listy domyślnej
                         if (!target.placeholders.containsKey(pId)) {
-                            target.placeholders.put(pId, new PlaceholderGroup());
+                            target.placeholders.put(pId, new PlaceholderGroup(DEFAULT_PLACEHOLDER_LIMIT));
                         }
-                        
                         PlaceholderGroup groupObj = target.placeholders.get(pId);
-                        
-                        // TWARDY LIMIT: Dodaj baner tylko, jeśli sekcja nie przekroczyła itemLimit (5)
                         if (groupObj.content.size() < groupObj.properties.itemLimit) {
                             groupObj.content.add(contentWrapper);
                         }
@@ -170,37 +266,67 @@ public class BannerDataGraphTransformer {
         return JSON.serialize(target);
     }
 
-    /**
-     * Wersja metody przyjmująca pojedynczy ciąg JSON zamiast listy.
-     */
     public static String transformDataGraph(String sourceJson) {
         return transformDataGraphList(new List<String>{ sourceJson });
     }
 
     // =========================================================================
-    // 3. METODY POMOCNICZE PARSOWANIA I ODPORNOŚCI NA BŁĘDY DANYCH
+    // 3. METODY POMOCNICZE PARSOWANIA I DOPASOWYWANIA PÓL DATA CLOUD
     // =========================================================================
 
-    /**
-     * Wyciąga dane z pola contentData__c.
-     * Obsługuje przypadki, gdy wartość jest obiektem Map, poprawnym ciągiem JSON
-     * lub uciętym/uszkodzonym stringiem (np. ucięty przez limity długości pól).
-     */
+    private static List<Object> extractStoryCardsFromContentJson(Map<String, Object> rawContentMap) {
+        List<Object> extractedCards = new List<Object>();
+        if (rawContentMap == null) return extractedCards;
+
+        Map<String, Object> targetContainer = rawContentMap;
+        Object innerContentObj = getValueCaseInsensitive(rawContentMap, 'contentData');
+        if (innerContentObj instanceof Map<String, Object>) {
+            targetContainer = (Map<String, Object>) innerContentObj;
+        }
+
+        Object cardsObj = getValueCaseInsensitive(targetContainer, 'cards');
+        if (cardsObj instanceof List<Object>) {
+            List<Object> rawList = (List<Object>) cardsObj;
+            for (Object cObj : rawList) {
+                if (cObj instanceof Map<String, Object>) {
+                    extractedCards.add(cObj);
+                }
+            }
+        } else if (extractedCards.isEmpty() && targetContainer.containsKey('title')) {
+            extractedCards.add(targetContainer);
+        }
+
+        return extractedCards;
+    }
+
+    private static List<Object> extractMappingRecords(Object mappingObj) {
+        List<Object> result = new List<Object>();
+        if (mappingObj == null) return result;
+
+        if (mappingObj instanceof List<Object>) {
+            List<Object> rawList = (List<Object>) mappingObj;
+            for (Object entry : rawList) {
+                if (entry instanceof Map<String, Object>) {
+                    result.add(entry);
+                }
+            }
+        } else if (mappingObj instanceof Map<String, Object>) {
+            result.add(mappingObj);
+        }
+        return result;
+    }
+
     private static Map<String, Object> extractContentMap(Map<String, Object> item) {
         Map<String, Object> rawContentMap = new Map<String, Object>();
         if (item == null) return rawContentMap;
 
-        Object rawContentObj = getValueCaseInsensitive(item, 'contentData__c');
+        Object rawContentObj = getValueCaseInsensitive(item, 'contentData');
 
-        // Wariant 1: ConnectApi zwróciło już zdeserializowaną mapę
         if (rawContentObj instanceof Map<String, Object>) {
             rawContentMap = (Map<String, Object>) rawContentObj;
-        } 
-        // Wariant 2: Pole zawiera surowy ciąg znaków JSON
-        else if (rawContentObj instanceof String) {
+        } else if (rawContentObj instanceof String) {
             String rawStr = (String) rawContentObj;
             if (String.isNotBlank(rawStr)) {
-                // Próba standardowego parsowania
                 try {
                     Object parsed = JSON.deserializeUntyped(rawStr);
                     if (parsed instanceof Map<String, Object>) {
@@ -208,7 +334,6 @@ public class BannerDataGraphTransformer {
                     }
                 } catch (Exception e) {}
 
-                // Autonaprawa: próba domknięcia uciętych klamer i cudzysłowów
                 List<String> fixSuffixes = new List<String>{ '"}', '}', '"]}', '"}' };
                 for (String suffix : fixSuffixes) {
                     try {
@@ -219,7 +344,6 @@ public class BannerDataGraphTransformer {
                     } catch (Exception e) {}
                 }
 
-                // Ostateczny fallback: ekstrakcja par klucz-wartość za pomocą wyrażeń regularnych
                 rawContentMap = parseMalformedJsonViaRegex(rawStr);
             }
         }
@@ -231,9 +355,6 @@ public class BannerDataGraphTransformer {
         return rawContentMap;
     }
 
-    /**
-     * Ekstraktor Regex na wypadek krytycznie uszkodzonego ciągu JSON.
-     */
     private static Map<String, Object> parseMalformedJsonViaRegex(String rawStr) {
         Map<String, Object> resultMap = new Map<String, Object>();
         if (String.isBlank(rawStr)) return resultMap;
@@ -258,38 +379,44 @@ public class BannerDataGraphTransformer {
     }
 
     /**
-     * Wyszukuje wartość w mapie bez względu na wielkość liter w kluczu.
+     * Uniwersalne wyszukiwanie wartości po nazwie klucza:
+     * 1. Dokładne dopasowanie (case-insensitive)
+     * 2. Dopasowanie po odcięciu przyrostków Data Cloud (__c, _c__c)
+     * 3. Dopasowanie po znormalizowaniu podkreślników (np. Story_Icon_URL_Light_c__c -> storyIconURLlight)
      */
     private static Object getValueCaseInsensitive(Map<String, Object> sourceMap, String targetKey) {
         if (sourceMap == null || String.isBlank(targetKey)) return null;
         if (sourceMap.containsKey(targetKey)) {
             return sourceMap.get(targetKey);
         }
+
+        String normalizedTarget = targetKey.replaceAll('(?i)(_c__c|__c)$', '').replace('_', '').toLowerCase();
+
         for (String key : sourceMap.keySet()) {
             if (key.equalsIgnoreCase(targetKey)) {
+                return sourceMap.get(key);
+            }
+            String normalizedSourceKey = key.replaceAll('(?i)(_c__c|__c)$', '').replace('_', '').toLowerCase();
+            if (normalizedSourceKey == normalizedTarget) {
                 return sourceMap.get(key);
             }
         }
         return null;
     }
 
-    /**
-     * Odczytuje listę identyfikatorów placeholderów.
-     * Obsługuje zarówno tablicę obiektów ["ID1", "ID2"], jak i string w formacie '["ID1","ID2"]' lub 'ID1, ID2'.
-     */
     private static List<String> extractPlaceholderIds(Map<String, Object> rawContentMap) {
         List<String> pIds = new List<String>();
         Object placeholdersObj = getValueCaseInsensitive(rawContentMap, 'placeholderIds');
         
         if (placeholdersObj instanceof List<Object>) {
-            for (Object pObj : (List<Object>) placeholdersObj) {
+            List<Object> pList = (List<Object>) placeholdersObj;
+            for (Object pObj : pList) {
                 if (pObj != null && String.isNotBlank(String.valueOf(pObj))) {
                     pIds.add(String.valueOf(pObj).trim());
                 }
             }
         } else if (placeholdersObj instanceof String) {
             String strVal = (String) placeholdersObj;
-            // Czyszczenie ze znaków formatowania JSON w stringu
             strVal = strVal.replace('[', '').replace(']', '').replace('"', '');
             
             if (strVal.contains(',')) {
@@ -301,7 +428,6 @@ public class BannerDataGraphTransformer {
             }
         }
         
-        // Zabezpieczenie: jeśli pole było puste, baner trafia do domyślnego placeholdera
         if (pIds.isEmpty()) {
             pIds.add('PH_HOME_MAIN'); 
         }
@@ -313,9 +439,6 @@ public class BannerDataGraphTransformer {
     // 4. INICJALIZATORY SCHEMATÓW DANYCH (SZABLONY / BOILERPLATES)
     // =========================================================================
 
-    /**
-     * Zwraca domyślny schemat pól analitycznych kampanii.
-     */
     public static Map<String, Object> getInitialCampaignDataSchema() {
         return new Map<String, Object>{
             'entryCampaignName' => '',
@@ -328,10 +451,6 @@ public class BannerDataGraphTransformer {
         };
     }
 
-    /**
-     * Zwraca docelowy schemat JSON-a na podstawie typu baneru (bannerType).
-     * Określa, jakie dokładnie klucze znajdą się w obiekcie contentData.
-     */
     public static Map<String, Object> getInitialContentDataSchema(String bannerType) {
         Map<String, Object> schema = new Map<String, Object>();
         
@@ -379,47 +498,64 @@ public class BannerDataGraphTransformer {
             schema.put('CTASecondaryIntent', '');
             schema.put('showClose', true);
         } else if (bannerType == 'smallBanner') {
-            // Skrócony szablon dla banerów kompaktowych
             schema.put('description', '');
             schema.put('imageURLLight', '');
             schema.put('imageURLDark', '');
             schema.put('CTAPrimaryURL', '');
             schema.put('CTAPrimaryIntent', '');
+        } else if (bannerType == 'storyBanner' || bannerType == 'story' || bannerType == 'PH_HOME_STORY') {
+            schema.put('storyTitle', '');
+            schema.put('storyIconURLlight', '');
+            schema.put('storyIconURLdark', '');
+            schema.put('durationSec', 5);
+            schema.put('cards', new List<Object>());
         }
         
         return schema;
     }
 
+    public static Map<String, Object> getInitialStoryCardSchema() {
+        return new Map<String, Object>{
+            'template'           => 'contentPhoto',
+            'backgroundImageURL' => '',
+            'imageLayout'        => '',
+            'imageURL1'          => '',
+            'imageURL2'          => '',
+            'tagLabel'           => '',
+            'title'              => '',
+            'subtitle'           => '',
+            'descriptionLong'    => '',
+            'descriptionShort'   => '',
+            'CTAPrimaryLabel'    => '',
+            'CTAPrimaryURL'      => '',
+            'CTAPrimaryIntent'   => '',
+            'altText'            => ''
+        };
+    }
+
     // =========================================================================
-    // 5. REGULARNE MAPOWANIE PÓL I OBSŁUGA ALIASÓW
+    // 5. MAPOWANIE PÓL, ALIASÓW ORAZ POJEDYNCZEJ KARTY STORY
     // =========================================================================
 
-    /**
-     * Przepisuje surowe wartości z Data Cloud do zadeklarowanego schematu.
-     * Wykonuje najpierw dopasowanie 1:1, a następnie obsługuje specyficzne aliasy pól.
-     */
     private static void populateContentData(Map<String, Object> schema, Map<String, Object> source, String bannerType) {
         if (source == null || source.isEmpty()) return;
 
-        // KROK 1: Bezpośrednie dopasowanie nazw kluczy (1:1)
+        // KROK 1: Dopasowanie nazw kluczy (w tym StoryTitle_c__c -> storyTitle, Story_Icon_URL_Light_c__c -> storyIconURLlight)
         for (String schemaKey : schema.keySet()) {
+            if (schemaKey == 'cards' || schemaKey == 'durationSec') continue;
+
             Object val = getValueCaseInsensitive(source, schemaKey);
             if (val != null) {
                 schema.put(schemaKey, val);
             }
         }
 
-        // KROK 2: Mapowanie aliasów dla specyficznych nazw pól
-
-        // Tytuły w formacie rozszerzonym (VAS)
+        // KROK 2: Aliasy dla standardowych banerów
         Object titleVal = getValueCaseInsensitive(source, 'title');
-        if (titleVal != null) {
-            if (schema.containsKey('title_Expanded') && String.isBlank(String.valueOf(schema.get('title_Expanded')))) {
-                schema.put('title_Expanded', titleVal);
-            }
+        if (titleVal != null && schema.containsKey('title_Expanded') && String.isBlank(String.valueOf(schema.get('title_Expanded')))) {
+            schema.put('title_Expanded', titleVal);
         }
 
-        // Noty i etykiety prawne
         Object legalNoteVal = getValueCaseInsensitive(source, 'legal_note');
         if (legalNoteVal != null && schema.containsKey('legalNote') && String.isBlank(String.valueOf(schema.get('legalNote')))) {
             schema.put('legalNote', legalNoteVal);
@@ -430,7 +566,6 @@ public class BannerDataGraphTransformer {
             schema.put('legalLabel', legalLabelVal);
         }
 
-        // Adresy grafik: przekierowanie imageUrl do imageURLLight lub backgroundImageURL
         Object imgUrlVal = getValueCaseInsensitive(source, 'imageUrl');
         if (imgUrlVal != null) {
             if (schema.containsKey('imageURLLight') && String.isBlank(String.valueOf(schema.get('imageURLLight')))) {
@@ -441,7 +576,6 @@ public class BannerDataGraphTransformer {
             }
         }
 
-        // Przyciski akcji głównej (Primary CTA)
         Object pLabel = getValueCaseInsensitive(source, 'primaryLabel');
         if (pLabel != null && schema.containsKey('CTAPrimaryLabel') && String.isBlank(String.valueOf(schema.get('CTAPrimaryLabel')))) {
             schema.put('CTAPrimaryLabel', pLabel);
@@ -467,7 +601,6 @@ public class BannerDataGraphTransformer {
             }
         }
 
-        // Przyciski akcji pobocznej (Secondary CTA)
         Object sLabel = getValueCaseInsensitive(source, 'secondaryLabel');
         if (sLabel != null && schema.containsKey('CTASecondaryLabel') && String.isBlank(String.valueOf(schema.get('CTASecondaryLabel')))) {
             schema.put('CTASecondaryLabel', sLabel);
@@ -483,30 +616,67 @@ public class BannerDataGraphTransformer {
             schema.put('CTASecondaryIntent', sIntent);
         }
 
-        // Flaga zamykania baneru
         Object showCloseVal = getValueCaseInsensitive(source, 'showClose');
         if (showCloseVal != null && schema.containsKey('showClose')) {
             schema.put('showClose', Boolean.valueOf(showCloseVal));
         }
+
+        // KROK 3: Obsługa durationSec (w tym Story_Duration_c__c)
+        if (schema.containsKey('durationSec')) {
+            Object durVal = getValueCaseInsensitive(source, 'durationSec');
+            if (durVal == null) {
+                durVal = getValueCaseInsensitive(source, 'storyDuration');
+            }
+            if (durVal != null && String.isNotBlank(String.valueOf(durVal))) {
+                try {
+                    schema.put('durationSec', Integer.valueOf(String.valueOf(durVal)));
+                } catch (Exception e) {
+                    schema.put('durationSec', 5);
+                }
+            }
+        }
     }
 
-    /**
-     * Mapuje parametry analityczne kampanii.
-     */
+    private static Map<String, Object> buildSingleStoryCard(Map<String, Object> rawCard) {
+        Map<String, Object> cardSchema = getInitialStoryCardSchema();
+        if (rawCard == null) return cardSchema;
+
+        for (String cardKey : cardSchema.keySet()) {
+            Object val = getValueCaseInsensitive(rawCard, cardKey);
+            if (val != null) {
+                cardSchema.put(cardKey, val);
+            }
+        }
+
+        Object pLabel = getValueCaseInsensitive(rawCard, 'primaryLabel');
+        if (pLabel != null && String.isBlank(String.valueOf(cardSchema.get('CTAPrimaryLabel')))) {
+            cardSchema.put('CTAPrimaryLabel', pLabel);
+        }
+        Object pUrl = getValueCaseInsensitive(rawCard, 'primaryUrl');
+        if (pUrl != null && String.isBlank(String.valueOf(cardSchema.get('CTAPrimaryURL')))) {
+            cardSchema.put('CTAPrimaryURL', pUrl);
+        }
+        Object pIntent = getValueCaseInsensitive(rawCard, 'primaryIntent');
+        if (pIntent != null && String.isBlank(String.valueOf(cardSchema.get('CTAPrimaryIntent')))) {
+            cardSchema.put('CTAPrimaryIntent', pIntent);
+        }
+
+        return cardSchema;
+    }
+
     private static void populateCampaignData(Map<String, Object> schema, Map<String, Object> source, String dlmMessageVersionId) {
         if (source != null) {
             Object innerCampaignObj = getValueCaseInsensitive(source, 'campaignData');
             if (innerCampaignObj != null && innerCampaignObj instanceof Map<String, Object>) {
                 Map<String, Object> innerCampaign = (Map<String, Object>) innerCampaignObj;
                 for (String key : innerCampaign.keySet()) {
-                    if (schema.containsKey(key)) {
+                    if (schema.containsKey(key) && String.isBlank(String.valueOf(schema.get(key)))) {
                         schema.put(key, getValueOrDefault(innerCampaign.get(key), ''));
                     }
                 }
             }
         }
         
-        // Zapewnienie fallbacku dla messageVersionId z poziomu relacji DLM
         if (String.isBlank((String) schema.get('messageVersionId'))) {
             schema.put('messageVersionId', getValueOrDefault(dlmMessageVersionId, ''));
         }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Product Family --></label>
+    <lookupFilter>
+        <errorMessage><!-- Only Product Family dictionary entries are allowed. --></errorMessage>
+    </lookupFilter>
+    <name>Product_Family_Dict__c</name>
+    <relationshipLabel><!-- Banner Placeholders (Product Family) --></relationshipLabel>
+</CustomFieldTranslation>

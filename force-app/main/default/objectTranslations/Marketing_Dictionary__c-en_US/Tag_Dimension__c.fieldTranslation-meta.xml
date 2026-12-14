@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Tag Dimension --></label>
+    <name>Tag_Dimension__c</name>
+    <picklistValues>
+        <masterLabel>CTA Intensity</masterLabel>
+        <translation><!-- CTA Intensity --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Context</masterLabel>
+        <translation><!-- Context --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Formality Tone</masterLabel>
+        <translation><!-- Formality Tone --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Styling</masterLabel>
+        <translation><!-- Styling --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Value Proposition</masterLabel>
+        <translation><!-- Value Proposition --></translation>
+    </picklistValues>
+</CustomFieldTranslation>

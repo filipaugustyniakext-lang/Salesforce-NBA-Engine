@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>rel_1792751905372_end__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <label>NotebookAI_Advanced_SI_index_SourceR_rel</label>
+    <referenceTo>NotebookAI_Advanced_SI_chunk__dlm</referenceTo>
+    <relationshipLabel>NotebookAI_Advanced_SI_index_SourceR_rel</relationshipLabel>
+    <relationshipName>rel_1792751905372_end</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

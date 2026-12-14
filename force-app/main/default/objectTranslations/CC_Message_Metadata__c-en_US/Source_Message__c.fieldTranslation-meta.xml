@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <help><!-- Message variant this Business Template was saved from. --></help>
+    <label><!-- Source Message --></label>
+    <name>Source_Message__c</name>
+    <relationshipLabel><!-- Business Templates From This Message --></relationshipLabel>
+</CustomFieldTranslation>

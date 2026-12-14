@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSetGroup xmlns="http://soap.sforce.com/2006/04/metadata">
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>MktPlanOperSpecialist</label>
+    <permissionSets>force__ComplianceUser</permissionSets>
+    <permissionSets>force__MktPlnOperCampaignManager</permissionSets>
+    <permissionSets>force__MktPlnOperGoalsCreator</permissionSets>
+    <permissionSets>force__MktPlnOperGovernanceCreator</permissionSets>
+    <permissionSets>force__MktPlnOperProgramsViewer</permissionSets>
+    <permissionSets>force__MktPlnOperTacticsManager</permissionSets>
+    <status>Updated</status>
+</PermissionSetGroup>

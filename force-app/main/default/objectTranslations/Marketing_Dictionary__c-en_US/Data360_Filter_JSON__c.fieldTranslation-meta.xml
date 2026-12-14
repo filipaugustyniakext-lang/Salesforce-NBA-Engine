@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <help><!-- Filter on the Data360 Individual DMO that defines this value. Edit it in Marketing Dictionary &gt; Person. --></help>
+    <label><!-- Data360 Filter JSON --></label>
+    <name>Data360_Filter_JSON__c</name>
+</CustomFieldTranslation>

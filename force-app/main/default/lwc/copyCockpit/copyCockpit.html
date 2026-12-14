@@ -71,6 +71,20 @@
                 <div class="ch-detail">
                     <template lwc:if={activeChannel}>
 
+                        <!-- Tabs: Messages | Business Templates -->
+                        <div class="slds-tabs_default cockpit-tabs">
+                            <ul class="slds-tabs_default__nav" role="tablist">
+                                <li class={messagesTabClass} role="presentation">
+                                    <a class="slds-tabs_default__link" role="tab" tabindex="0" aria-selected={messagesTabSelected}
+                                        data-tab="messages" onclick={handleSelectTab}>Messages</a>
+                                </li>
+                                <li class={templatesTabClass} role="presentation">
+                                    <a class="slds-tabs_default__link" role="tab" tabindex="-1" aria-selected={templatesTabSelected}
+                                        data-tab="templates" onclick={handleSelectTab}>Business Templates</a>
+                                </li>
+                            </ul>
+                        </div>
+
                         <!-- Panel header -->
                         <div class="cockpit-panel-header">
                             <div class="cockpit-panel-header__left">
@@ -116,20 +130,22 @@
                                 class="cockpit-search"
                             ></lightning-input>
                             <div class="cockpit-toolbar__right">
-                                <lightning-combobox
-                                    variant="label-hidden"
-                                    value={_statusFilter}
-                                    options={statusFilterOptions}
-                                    onchange={handleStatusFilterChange}
-                                    class="cockpit-status-dropdown"
-                                ></lightning-combobox>
-                                
-                                <lightning-button
-                                    label="Add Copy"
-                                    icon-name="utility:add"
-                                    variant="brand"
-                                    onclick={handleAddCopy}
-                                ></lightning-button>
+                                <template lwc:if={isMessagesTab}>
+                                    <lightning-combobox
+                                        variant="label-hidden"
+                                        value={_statusFilter}
+                                        options={statusFilterOptions}
+                                        onchange={handleStatusFilterChange}
+                                        class="cockpit-status-dropdown"
+                                    ></lightning-combobox>
+
+                                    <lightning-button
+                                        label="Add Copy"
+                                        icon-name="utility:add"
+                                        variant="brand"
+                                        onclick={handleAddCopy}
+                                    ></lightning-button>
+                                </template>
                             </div>
                         </div>
 
@@ -138,27 +154,31 @@
                             <div class="cockpit-bulk-bar" role="toolbar" aria-label="Bulk actions">
                                 <span class="cockpit-bulk-count">{selectionCountLabel}</span>
                                 <div class="cockpit-bulk-actions">
-                                    <lightning-button
-                                        label="Change Source Template"
-                                        icon-name="utility:insert_template"
-                                        onclick={handleBulkChangeSourceTemplate}
-                                    ></lightning-button>
-                                    <lightning-button
-                                        label="Sync with MCE"
-                                        icon-name="utility:sync"
-                                        onclick={handleBulkSyncMCE}
-                                        disabled={isSyncingMCE}
-                                    ></lightning-button>
-                                    <lightning-button
-                                        label="Publish"
-                                        icon-name="utility:upload"
-                                        onclick={handleBulkPublish}
-                                    ></lightning-button>
-                                    <lightning-button
-                                        label="Archive"
-                                        icon-name="utility:archive"
-                                        onclick={handleBulkArchive}
-                                    ></lightning-button>
+                                    <template lwc:if={isMessagesTab}>
+                                        <lightning-button
+                                            label="Change Source Template"
+                                            icon-name="utility:insert_template"
+                                            onclick={handleBulkChangeSourceTemplate}
+                                            disabled={bulkTemplateChangeDisabled}
+                                            title="Live variants must be set to Inactive before changing their template"
+                                        ></lightning-button>
+                                        <lightning-button
+                                            label="Sync with MCE"
+                                            icon-name="utility:sync"
+                                            onclick={handleBulkSyncMCE}
+                                            disabled={isSyncingMCE}
+                                        ></lightning-button>
+                                        <lightning-button
+                                            label="Publish"
+                                            icon-name="utility:upload"
+                                            onclick={handleBulkPublish}
+                                        ></lightning-button>
+                                        <lightning-button
+                                            label="Archive"
+                                            icon-name="utility:archive"
+                                            onclick={handleBulkArchive}
+                                        ></lightning-button>
+                                    </template>
                                     <lightning-button
                                         label="Delete"
                                         icon-name="utility:delete"
@@ -196,10 +216,10 @@
                                             onchange={handleSelectAllVisible}
                                         />
                                     </span>
-                                    <span class="cockpit-col-name">Message / Variant</span>
-                                    <span class="cockpit-col-status">Status</span>
-                                    <span class="cockpit-col-weight">Weight</span>
-                                    <span class="cockpit-col-versions">Versions</span>
+                                    <span class="cockpit-col-name">{nameColumnLabel}</span>
+                                    <span class="cockpit-col-status"><template lwc:if={isMessagesTab}>Status</template></span>
+                                    <span class="cockpit-col-weight"><template lwc:if={isMessagesTab}>Weight</template></span>
+                                    <span class="cockpit-col-versions"><template lwc:if={isMessagesTab}>Versions</template></span>
                                     <span class="cockpit-col-modified">Last Modified</span>
                                     <span class="cockpit-col-spacer" aria-hidden="true"></span>
                                     <span class="cockpit-col-actions cockpit-col-actions_sticky cockpit-list-header-actions">
@@ -271,26 +291,32 @@
                                                 </div>
                                                 <!-- Single status summary on master row (e.g. N Published) -->
                                                 <div class="cockpit-col-status">
-                                                    <span class={grp.masterStatusSummaryClass}>{grp.masterStatusSummary}</span>
+                                                    <template lwc:if={isMessagesTab}>
+                                                        <span class={grp.masterStatusSummaryClass}>{grp.masterStatusSummary}</span>
+                                                    </template>
                                                 </div>
                                                 <div class="cockpit-col-weight"></div>
                                                 <div class="cockpit-col-versions"></div>
                                                 <div class="cockpit-col-modified"></div>
                                                 <div class="cockpit-col-spacer" aria-hidden="true"></div>
                                                 <div class="cockpit-col-actions cockpit-col-actions_sticky">
-                                                    <lightning-button-icon 
-                                                        icon-name="utility:settings" 
-                                                        variant="border-filled" 
-                                                        onclick={handleMasterEdit} 
-                                                        alternative-text="Edit Settings" 
-                                                        data-name={grp.messageName}
-                                                        size="small" >    
-                                                    </lightning-button-icon>
+                                                    <template lwc:if={isMessagesTab}>
+                                                        <lightning-button-icon 
+                                                            icon-name="utility:settings" 
+                                                            variant="border-filled" 
+                                                            onclick={handleMasterEdit} 
+                                                            alternative-text="Edit Settings" 
+                                                            data-name={grp.messageName}
+                                                            size="small" >    
+                                                        </lightning-button-icon>
+                                                    </template>
                                                      <lightning-button-icon 
                                                         icon-name="utility:delete" 
                                                         variant="border-filled" 
                                                         onclick={handleMasterDelete} 
-                                                        alternative-text="Delete Message" 
+                                                        alternative-text={grp.deleteTitle}
+                                                        title={grp.deleteTitle}
+                                                        disabled={grp.deleteBlocked}
                                                         data-name={grp.messageName}
                                                         size="small" >    
                                                     </lightning-button-icon>
@@ -338,6 +364,7 @@
                                                             </template>
                                                         </div>
 
+                                                        <template lwc:if={isMessagesTab}>
                                                         <!-- Status (dropdown) -->
                                                         <div class="cockpit-col-status cockpit-status-cell">
                                                             <template lwc:if={v.hasSchedule}>
@@ -411,6 +438,14 @@
                                                                 </button>
                                                             </template>
                                                         </div>
+                                                        </template>
+                                                        <template lwc:else>
+                                                            <div class="cockpit-col-status cockpit-status-cell">
+                                                                <span class="slds-badge slds-badge_lightest">Business Template</span>
+                                                            </div>
+                                                            <div class="cockpit-col-weight"></div>
+                                                        </template>
+
 
                                                         <!-- Saved versions count -->
                                                         <div class="cockpit-col-versions">
@@ -481,16 +516,23 @@
                         <template lwc:elseif={isMessagesEmpty}>
                             <div class="cockpit-channel-empty">
                                 <lightning-icon icon-name="utility:chat" size="large" class="slds-m-bottom_small"></lightning-icon>
-                                <p class="slds-text-heading_small slds-m-bottom_x-small">No messages yet</p>
-                                <p class="slds-text-body_regular slds-text-color_weak slds-m-bottom_medium">
-                                    No copy found for <strong>{activeChannel.Name}</strong>. Create the first variant.
-                                </p>
-                                <lightning-button
-                                    label="Add Copy"
-                                    icon-name="utility:add"
-                                    variant="brand"
-                                    onclick={handleAddCopy}
-                                ></lightning-button>
+                                <p class="slds-text-heading_small slds-m-bottom_x-small">{listEmptyTitle}</p>
+                                <template lwc:if={isMessagesTab}>
+                                    <p class="slds-text-body_regular slds-text-color_weak slds-m-bottom_medium">
+                                        No copy found for <strong>{activeChannel.Name}</strong>. Create the first variant.
+                                    </p>
+                                    <lightning-button
+                                        label="Add Copy"
+                                        icon-name="utility:add"
+                                        variant="brand"
+                                        onclick={handleAddCopy}
+                                    ></lightning-button>
+                                </template>
+                                <template lwc:else>
+                                    <p class="slds-text-body_regular slds-text-color_weak">
+                                        Open the actions of a message variant and choose <strong>Save as Business Template</strong>.
+                                    </p>
+                                </template>
                             </div>
                         </template>
 
@@ -511,6 +553,55 @@
         ></c-copy-cockpit-add-modal>
     </template>
 
+    <!-- Save as Business Template -->
+    <template lwc:if={isSaveTemplateOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="save-template-title" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <h2 id="save-template-title" class="slds-modal__title">Save as Business Template</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <template lwc:if={saveTemplateIsUpdate}>
+                        <p class="slds-text-color_weak slds-m-bottom_small">
+                            A Business Template from <strong>{saveTemplateSource}</strong> already exists:
+                            <strong>{saveTemplateExistingName}</strong>. Saving updates it with the current source template,
+                            product family, offer, placeholders and content of this message instead of creating a new one.
+                            Messages already created from it keep their own content.
+                        </p>
+                    </template>
+                    <template lwc:else>
+                        <p class="slds-text-color_weak slds-m-bottom_small">
+                            A new Business Template is created from <strong>{saveTemplateSource}</strong>. It keeps the source
+                            template, product family, offer, placeholders and content, has no status and is never used by the
+                            NBA engine.
+                        </p>
+                    </template>
+                    <lightning-input
+                        label="Business Template name"
+                        value={saveTemplateName}
+                        maxlength="80"
+                        required
+                        onchange={handleSaveTemplateNameChange}
+                    ></lightning-input>
+                    <template lwc:if={saveTemplateError}>
+                        <p class="slds-text-color_error slds-m-top_x-small">{saveTemplateError}</p>
+                    </template>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleSaveTemplateCancel} disabled={saveTemplateSaving}></lightning-button>
+                    <lightning-button
+                        label={saveTemplateConfirmLabel}
+                        variant="brand"
+                        class="slds-m-left_x-small"
+                        onclick={handleSaveTemplateConfirm}
+                        disabled={saveTemplateDisabled}
+                    ></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
     <!-- Status change confirmation (Publish / Archive) -->
     <template lwc:if={isStatusConfirmOpen}>
         <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="status-confirm-title" class="slds-modal slds-fade-in-open">
@@ -525,26 +616,6 @@
                 <footer class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={handleStatusConfirmCancel} class="slds-m-right_x-small"></lightning-button>
                     <lightning-button label={statusConfirmProceedLabel} variant="brand" onclick={handleStatusConfirmProceed}></lightning-button>
-                </footer>
-            </div>
-        </section>
-        <div class="slds-backdrop slds-backdrop_open"></div>
-    </template>
-
-    <!-- Source template replace confirmation -->
-    <template lwc:if={isTemplateReplaceConfirmOpen}>
-        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="template-replace-confirm-title" class="slds-modal slds-fade-in-open">
-            <div class="slds-modal__container">
-                <header class="slds-modal__header slds-theme_warning slds-theme_alert-texture">
-                    <lightning-icon icon-name="utility:warning" size="small" class="slds-m-right_x-small"></lightning-icon>
-                    <h2 id="template-replace-confirm-title" class="slds-modal__title">Change source template?</h2>
-                </header>
-                <div class="slds-modal__content slds-p-around_medium">
-                    <p>{templateReplaceConfirmMessage}</p>
-                </div>
-                <footer class="slds-modal__footer">
-                    <lightning-button label="Cancel" onclick={handleTemplateReplaceConfirmCancel} class="slds-m-right_x-small"></lightning-button>
-                    <lightning-button label="Change template" variant="brand" onclick={handleTemplateReplaceConfirmProceed}></lightning-button>
                 </footer>
             </div>
         </section>
@@ -781,6 +852,7 @@
             channel-name={activeChannelName}
             channel-type={activeChannelType}
             initial-state={masterEditInitialState}
+            template-change-locked={masterEditModal.templateChangeLocked}
             saving={masterEditModal.isSaving}
             error-message={masterEditNamingError}
             onclose={handleMasterEditCancel}
@@ -802,7 +874,28 @@
                 </header>
                 <div class="slds-modal__content slds-p-around_medium">
                     <p class="slds-text-body_regular slds-m-bottom_medium">{sourceTemplateModal.subtitle}</p>
-                    <template lwc:if={selectableTemplatesLoading}>
+                    <lightning-radio-group
+                        name="sourceTemplateMethod"
+                        label="Creation Method"
+                        variant="label-hidden"
+                        type="radio"
+                        options={sourceTemplateMethodOptions}
+                        value={sourceTemplateModal.method}
+                        class="slds-m-bottom_small"
+                        onchange={handleSourceTemplateMethodChange}
+                    ></lightning-radio-group>
+                    <template lwc:if={isSourceTemplateBusinessMethod}>
+                        <lightning-combobox
+                            label="Business Template"
+                            placeholder="Select a Business Template..."
+                            value={sourceTemplateModal.selectedBusinessTemplateId}
+                            options={sourceTemplateBusinessOptions}
+                            required
+                            field-level-help="Only the template and the link to the Business Template change. Message content stays as it is."
+                            onchange={handleSourceBusinessTemplateChange}
+                        ></lightning-combobox>
+                    </template>
+                    <template lwc:elseif={selectableTemplatesLoading}>
                         <lightning-spinner size="small" alternative-text="Loading templates..."></lightning-spinner>
                     </template>
                     <template lwc:else>
@@ -819,11 +912,49 @@
                 </div>
                 <footer class="slds-modal__footer">
                     <lightning-button label="Cancel" onclick={handleSourceTemplateModalCancel} class="slds-m-right_x-small" disabled={sourceTemplateModal.isSaving}></lightning-button>
-                    <lightning-button label="Apply Template" variant="brand" onclick={handleSourceTemplateModalSave} disabled={sourceTemplateModal.isSaving}></lightning-button>
+                    <lightning-button label="Apply Template" variant="brand" onclick={handleSourceTemplateModalSave} disabled={sourceTemplateApplyDisabled}></lightning-button>
                 </footer>
             </div>
         </section>
         <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- Source / Business template change confirmation (two steps) -->
+    <template lwc:if={isTemplateChangeConfirmOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="template-change-confirm-title" class="slds-modal slds-fade-in-open" style="z-index: 9100;">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header slds-theme_warning slds-theme_alert-texture">
+                    <lightning-icon icon-name="utility:warning" size="small" class="slds-m-right_x-small"></lightning-icon>
+                    <h2 id="template-change-confirm-title" class="slds-modal__title">{templateChangeConfirmTitle}</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <template lwc:if={isTemplateChangeUnsupportedStep}>
+                        <p class="slds-m-bottom_small">
+                            The new template does not support some blocks of the selected message(s). These blocks stay in the
+                            message but will not be rendered for production send.
+                        </p>
+                        <ul class="slds-list_dotted slds-m-bottom_small">
+                            <template for:each={templateChangeIssues} for:item="issue">
+                                <li key={issue.key}>{issue.text}</li>
+                            </template>
+                        </ul>
+                        <p>Are you sure you want to proceed?</p>
+                    </template>
+                    <template lwc:else>
+                        <p>
+                            Updating the template on existing messages can impact their rendering. Make sure the new template is
+                            compatible with the message data, otherwise the message may not be rendered correctly.
+                        </p>
+                        <p class="slds-m-top_small">Are you sure you want to proceed?</p>
+                    </template>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleTemplateChangeConfirmCancel} class="slds-m-right_x-small"></lightning-button>
+                    <lightning-button label={templateChangeConfirmLabel} variant="brand" onclick={handleTemplateChangeConfirmProceed}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" style="z-index: 9099;"></div>
     </template>
 
     </div>

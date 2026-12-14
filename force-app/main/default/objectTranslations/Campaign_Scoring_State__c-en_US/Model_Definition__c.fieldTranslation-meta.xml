@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Model Definition --></label>
+    <lookupFilter>
+        <errorMessage><!-- Only Scoring Model dictionary entries are allowed. --></errorMessage>
+    </lookupFilter>
+    <name>Model_Definition__c</name>
+    <relationshipLabel><!-- Campaign Scoring States (Model) --></relationshipLabel>
+</CustomFieldTranslation>

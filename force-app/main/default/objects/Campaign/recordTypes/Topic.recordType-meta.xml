@@ -47,7 +47,7 @@
     <picklistValues>
         <picklist>Status</picklist>
         <values>
-            <fullName>Planned</fullName>
+            <fullName>Draft</fullName>
             <default>true</default>
         </values>
     </picklistValues>

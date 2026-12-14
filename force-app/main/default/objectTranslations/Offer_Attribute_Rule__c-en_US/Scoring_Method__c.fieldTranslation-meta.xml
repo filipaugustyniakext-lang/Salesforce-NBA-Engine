@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Scoring Method --></label>
+    <name>Scoring_Method__c</name>
+    <picklistValues>
+        <masterLabel>Amount Buckets</masterLabel>
+        <translation><!-- Amount Buckets --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Categorical</masterLabel>
+        <translation><!-- Categorical --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Deposit Rate Gap</masterLabel>
+        <translation><!-- Deposit Rate Gap --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Loan Rate Gap</masterLabel>
+        <translation><!-- Loan Rate Gap --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Min Max</masterLabel>
+        <translation><!-- Min Max --></translation>
+    </picklistValues>
+</CustomFieldTranslation>
