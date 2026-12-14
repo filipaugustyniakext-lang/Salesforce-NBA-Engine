@@ -3,8 +3,9 @@
     <fullName>BlockTemplateDefinitionContentTypes__c</fullName>
     <label>Block Content Types</label>
     <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackTrending>false</trackTrending>
     <type>MultiselectPicklist</type>
-    <visibleLines>5</visibleLines>
     <valueSet>
         <restricted>true</restricted>
         <valueSetDefinition>
@@ -36,4 +37,5 @@
             </value>
         </valueSetDefinition>
     </valueSet>
+    <visibleLines>5</visibleLines>
 </CustomField>

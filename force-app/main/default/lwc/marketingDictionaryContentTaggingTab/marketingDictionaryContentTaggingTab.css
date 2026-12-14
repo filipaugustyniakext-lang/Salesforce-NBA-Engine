@@ -1,0 +1,117 @@
+.ct-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.ct-toolbar-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.ct-search {
+    min-width: 240px;
+}
+
+.ct-info-banner {
+    background: #f3f6fb;
+    border: 1px solid #d8e2f0;
+    border-radius: 0.25rem;
+    padding: 0.65rem 0.9rem;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+    color: #1f2d3d;
+}
+
+.ct-dim-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.ct-badge-req {
+    background: #c23934;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    text-transform: uppercase;
+}
+
+.ct-badge-opt {
+    background: #706e6b;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    text-transform: uppercase;
+}
+
+.ct-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.ct-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.ct-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    background: #f3f3f3;
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.2rem;
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.ct-cell-with-tip {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.ct-has-tip {
+    border-bottom: 1px dotted #706e6b;
+    cursor: help;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ct-tip-icon {
+    flex: 0 0 auto;
+    line-height: 1;
+}
+
+.ct-inactive-row {
+    opacity: 0.55;
+}
+
+.ct-categories {
+    border: 1px solid #d8e2f0;
+    border-radius: 0.25rem;
+    padding: 0.75rem;
+    background: #f9fbfe;
+}
+
+.ct-categories-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}

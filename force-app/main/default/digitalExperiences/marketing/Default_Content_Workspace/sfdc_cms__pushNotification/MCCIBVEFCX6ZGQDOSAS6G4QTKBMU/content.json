@@ -1,0 +1,49 @@
+{
+  "type" : "sfdc_cms__pushNotification",
+  "title" : "1st PUSH UAT",
+  "contentBody" : {
+    "lightning:dataProviders" : [ {
+      "attributes" : {
+        "objectApiName" : "UnifiedIndividual__dlm"
+      },
+      "definition" : "sfdc_cms__unifiedIndividualDataProvider",
+      "sfdcExpressionKey" : "$unifiedIndividual"
+    } ],
+    "lightning:expressions" : [ ],
+    "notificationBlock" : {
+      "attributes" : {
+        "actions" : {
+          "attributes" : {
+            "action" : "0"
+          },
+          "definition" : "sfdc_cms__pushNotificationActions",
+          "id" : "6ea3211c-1b78-4465-bd6c-420ff9a782ab",
+          "type" : "block"
+        },
+        "androidButtonDefaultStyle" : {
+          "attributes" : {
+            "fontColor" : "#000000",
+            "fontSize" : "Medium",
+            "fontStyle" : "Regular",
+            "type" : "DEFAULT"
+          },
+          "definition" : "sfdc_cms__pushNotificationAndroidButtonStyle",
+          "id" : "e887ec8a-e3be-4915-9c12-0ed82770def4",
+          "type" : "block"
+        },
+        "sfdc_cms:pushNotificationContentMessage" : "Konto oszczędnościowe 2,5% bez limitu kwoty i skomplikowanych warunków. Załóż konto!",
+        "sfdc_cms:pushNotificationContentTitle" : "{{$unifiedIndividual.ssot__FirstName__c}} 2,5% bez limitu kwoty \uD83D\uDE80",
+        "type" : "Basic"
+      },
+      "definition" : "sfdc_cms__pushNotificationBasic",
+      "type" : "block",
+      "id" : "085462bd-5bc4-4439-9765-3b92cf18cee3"
+    },
+    "notificationType" : "Basic",
+    "sfdc_cms:title" : "1st PUSH UAT",
+    "totalBytes" : "4096",
+    "usedBytes" : "159",
+    "sfdc_cms:variants" : [ ]
+  },
+  "urlName" : "1st-push-uat"
+}

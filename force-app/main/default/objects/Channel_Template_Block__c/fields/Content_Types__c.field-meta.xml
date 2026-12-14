@@ -3,8 +3,8 @@
     <fullName>Content_Types__c</fullName>
     <label>Content Types</label>
     <required>false</required>
+    <trackTrending>false</trackTrending>
     <type>MultiselectPicklist</type>
-    <visibleLines>5</visibleLines>
     <valueSet>
         <restricted>true</restricted>
         <valueSetDefinition>
@@ -36,4 +36,5 @@
             </value>
         </valueSetDefinition>
     </valueSet>
+    <visibleLines>5</visibleLines>
 </CustomField>

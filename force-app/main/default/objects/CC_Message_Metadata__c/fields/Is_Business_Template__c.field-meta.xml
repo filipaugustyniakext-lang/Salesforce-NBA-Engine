@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Business_Template__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>True for a Business Template: a reusable message preset saved from a Copy Center message variant. Business Templates have no lifecycle status, are never pushed to MCE and are not used by the NBA engine for message selection.</description>
+    <inlineHelpText>Business Templates are listed under the Business Templates tab of Copy Center and are never used to select messages.</inlineHelpText>
+    <label>Is Business Template</label>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

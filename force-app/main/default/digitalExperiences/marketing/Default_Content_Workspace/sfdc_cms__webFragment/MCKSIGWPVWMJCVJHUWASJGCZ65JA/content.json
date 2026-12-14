@@ -1,0 +1,106 @@
+{
+  "type" : "sfdc_cms__webFragment",
+  "title" : "bannerMain",
+  "contentBody" : {
+    "lightning:backgroundImage" : {
+      "position" : "center center",
+      "repeat" : "no-repeat",
+      "size" : "cover"
+    },
+    "lightning:brandSource" : {
+      "defaultBrandOption" : "sfdcBrand"
+    },
+    "lightning:dataProviders" : [ ],
+    "sfdc_cms:block" : {
+      "definition" : "sfdc_cms/rootContentBlock",
+      "id" : "76144924-bb39-4d9e-9221-7fecfb1deb9c",
+      "type" : "block",
+      "children" : [ {
+        "attributes" : {
+          "lightning:borderRadius" : "{!$brand.borderRadius.square}",
+          "lightning:borderWidth" : "{!$brand.borderWeight.none}",
+          "lightning:colorScheme" : "{!$brand.colorScheme}",
+          "lightning:customCss" : [ {
+            "declaration" : "border-radius:12px;max-width:375px;margin:0 auto",
+            "selector" : ":host"
+          } ],
+          "lightning:margin" : "{!$brand.spacing.none}",
+          "lightning:padding" : {
+            "bottom" : {
+              "unit" : "px",
+              "value" : 20.0
+            },
+            "left" : {
+              "unit" : "px",
+              "value" : 20.0
+            },
+            "right" : {
+              "unit" : "px",
+              "value" : 20.0
+            },
+            "top" : {
+              "unit" : "px",
+              "value" : 20.0
+            }
+          },
+          "stackOnMobile" : true,
+          "reverseOrderOnMobile" : false,
+          "lightning:backgroundImage" : {
+            "repeat" : "no-repeat",
+            "position" : "center center",
+            "size" : "cover"
+          }
+        },
+        "definition" : "lightning/section",
+        "id" : "53a8ff13-6b0a-48ed-adc3-39735918cb2b",
+        "type" : "block",
+        "children" : [ {
+          "attributes" : {
+            "columnWidth" : 12.0,
+            "lightning:backgroundImage" : {
+              "position" : "center center",
+              "repeat" : "no-repeat",
+              "size" : "contain"
+            },
+            "lightning:borderRadius" : "{!$brand.borderRadius.square}",
+            "lightning:borderWidth" : "{!$brand.borderWeight.none}",
+            "lightning:colorScheme" : {
+              "accentDefault" : "#0176d3",
+              "border" : "#c9c9c9",
+              "contrast" : "#000000",
+              "error" : "#ea001e",
+              "link" : "#0176d3",
+              "neutral" : "#747474",
+              "primaryAccent" : "#0176d3",
+              "primaryAccentContrast" : "#ffffff",
+              "primaryAccentContrastDerived" : "#ffffff",
+              "primaryAccentDerived" : "#004ba1",
+              "root" : "#ffffff",
+              "secondaryAccent" : "#444444",
+              "secondaryAccentContrast" : "#ffffff",
+              "secondaryAccentDerived" : "#2b2b2b",
+              "success" : "#2e844a",
+              "surface" : "#f3f3f3",
+              "textMuted" : "#747474"
+            },
+            "lightning:customCss" : [ {
+              "declaration" : "background:#002d36;border-radius:12px;box-shadow:none;padding:16px",
+              "selector" : ":host"
+            } ],
+            "lightning:margin" : "{!$brand.spacing.none}",
+            "lightning:padding" : "{!$brand.spacing.none}",
+            "lightning:verticalAlignment" : "top"
+          },
+          "definition" : "lightning/column",
+          "id" : "da592d71-750d-4d92-9cca-ebe057b1fac4",
+          "type" : "block",
+          "children" : [ ]
+        } ]
+      } ]
+    },
+    "sfdc_cms:title" : "bannerMain",
+    "sfdc_cms:variants" : [ ],
+    "lightning:expressions" : [ ]
+  },
+  "urlName" : "bannermain"
+}

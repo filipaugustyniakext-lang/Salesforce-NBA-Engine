@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>LatestJourneyActivity_TransactionDateTim__c</fullName>
+    <label>LatestJourneyActivity_TransactionDateTim</label>
+    <mktDataModelFieldAttributes>
+        <definitionCreationType>Custom</definitionCreationType>
+        <isDynamicLookup>false</isDynamicLookup>
+        <labelOverride>LatestJourneyActivity_TransactionDateTime</labelOverride>
+        <masterLabel>LatestJourneyActivity_TransactionDateTim</masterLabel>
+        <usageTag>None</usageTag>
+    </mktDataModelFieldAttributes>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MarketSegmentDefinition xmlns="http://soap.sforce.com/2006/04/metadata">
+    <includeCriteria>{&quot;type&quot;:&quot;TextComparison&quot;,&quot;path&quot;:null,&quot;joinPath&quot;:null,&quot;subject&quot;:{&quot;objectApiName&quot;:&quot;UnifiedIndividual__dlm&quot;,&quot;fieldApiName&quot;:&quot;ssot__Id__c&quot;},&quot;selfReference&quot;:false,&quot;operator&quot;:&quot;in&quot;,&quot;subjectFieldDataType&quot;:&quot;TEXT&quot;,&quot;subjectFieldBusinessType&quot;:&quot;TEXT&quot;,&quot;subjectFieldSourceType&quot;:&quot;DIRECT&quot;,&quot;values&quot;:[&quot;893948b450606fe43d0638a411a81fd7&quot;,&quot;486479a790515b69c806eb8b70f82d8e&quot;]}</includeCriteria>
+    <masterLabel>JN_IR_UAT_MCA</masterLabel>
+    <segmentOn>UnifiedIndividual__dlm</segmentOn>
+    <segmentType>UI</segmentType>
+</MarketSegmentDefinition>

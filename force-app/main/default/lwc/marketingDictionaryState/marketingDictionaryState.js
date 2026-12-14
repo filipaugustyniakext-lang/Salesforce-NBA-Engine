@@ -11,16 +11,17 @@ export const MAIN_TAB_VALUES = [
     'campaign',
     'scoring',
     'channel',
+    'app',
+    'contentTags',
     'blackout',
     'locale'
 ];
 
 export const CHANNEL_SUB_TAB_VALUES = [
     'cooldown',
+    'consents',
     'weekly',
-    'templates',
-    'placements',
-    'intents'
+    'templates'
 ];
 
 const DEFAULT_MAIN_TAB = 'person';

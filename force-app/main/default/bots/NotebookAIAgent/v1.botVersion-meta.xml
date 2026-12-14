@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BotVersion xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>v1</fullName>
+    <articleAnswersGPTEnabled>false</articleAnswersGPTEnabled>
+    <botDialogs>
+        <botSteps>
+            <botMessages>
+                <message>Hi! I&apos;m your helpful bot.</message>
+                <messageIdentifier>440eff50-47fb-47b1-8615-737a4f776df7</messageIdentifier>
+            </botMessages>
+            <stepIdentifier>83e7c7ea-cff1-4f42-b3ce-bc4b28e67780</stepIdentifier>
+            <type>Message</type>
+        </botSteps>
+        <botSteps>
+            <stepIdentifier>5fa216e6-cce6-41e9-b7a5-047f93476bd9</stepIdentifier>
+            <type>Wait</type>
+        </botSteps>
+        <developerName>Welcome</developerName>
+        <isPlaceholderDialog>false</isPlaceholderDialog>
+        <label>Welcome</label>
+        <showInFooterMenu>false</showInFooterMenu>
+    </botDialogs>
+    <botDialogs>
+        <botSteps>
+            <botMessages>
+                <message>Unfortunately, a system error occurred. Let us start again.</message>
+                <messageIdentifier>44a87cf9-77a4-4f92-8874-5ba93a52b0c1</messageIdentifier>
+            </botMessages>
+            <stepIdentifier>3a658c94-987b-4d58-8e6a-5163102896cf</stepIdentifier>
+            <type>Message</type>
+        </botSteps>
+        <botSteps>
+            <stepIdentifier>54bd0dc6-b5de-474a-9f56-6d292edae8be</stepIdentifier>
+            <type>Wait</type>
+        </botSteps>
+        <developerName>Error_Handling</developerName>
+        <isPlaceholderDialog>false</isPlaceholderDialog>
+        <label>Error Handler</label>
+        <showInFooterMenu>false</showInFooterMenu>
+    </botDialogs>
+    <citationsEnabled>false</citationsEnabled>
+    <company>Salesforce Data Cloud</company>
+    <conversationDefinitionPlanners>
+        <genAiPlannerName>NotebookAIAgent</genAiPlannerName>
+    </conversationDefinitionPlanners>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>This variable may also be referred to as VerifiedCustomerId</description>
+        <developerName>VerifiedCustomerId</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>VerifiedCustomerId</label>
+        <visibility>Internal</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>Comma-separated string of search index names for knowledge space search</description>
+        <developerName>SInames</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>SInames</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>Whether to generate a partial report from completed steps before canceling (true/false). Used with CANCEL workflow action. When true, the system creates a report from any research steps that finished before cancellation.</description>
+        <developerName>PartialReport</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>PartialReport</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>JSON configuration object specifying data sources to include or exclude when editing the research plan. Used with EDIT_PLAN workflow action to control which sources (files, knowledge articles, CRM data, search indexes) should be used for this research.</description>
+        <developerName>DataSourceConfig</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>DataSourceConfig</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>search index id where the data that is ingested into knowledge space is indexed and is to be used by knowledge space search</description>
+        <developerName>KnowledgeSpaceSearchIndexId</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>KnowledgeSpaceSearchIndexId</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>Research topic from the user&apos;s message when deep research is enabled. Set by the client and sent to deep research action.</description>
+        <developerName>ResearchQuery</developerName>
+        <includeInPrompt>true</includeInPrompt>
+        <label>ResearchQuery</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>Active deep research job id (research_id). Required when DeepResearchWorkflowAction is RUN_RESEARCH, VIEW_REPORT, or SHOW_THINKING; optional for EDIT_PLAN (fallback to current session).</description>
+        <developerName>DeepResearchResearchId</developerName>
+        <includeInPrompt>true</includeInPrompt>
+        <label>DeepResearchResearchId</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>ID of the research template (from DataKnowledgeRsrchTmpl) selected by the user. Used with EDIT_PLAN workflow action when user changes the template during plan editing. The backend will look up this template and extract the filePath for the off-core servic</description>
+        <developerName>ResearchTemplateId</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>ResearchTemplateId</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>Comma-separated string of Knowledge Ids for knowledge space search</description>
+        <developerName>KnowledgeIds</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>KnowledgeIds</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>Comma-separated string of specific filepaths that provides the details of the files outside of the  for knowledge space search</description>
+        <developerName>FilePaths</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>FilePaths</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>When true, enter Summarize Content topic and call knowledgeSpaceSummarizeContent once using SummarizeSegmentsJson if set, else FilePaths, KnowledgeIds, KnowledgeSpaceSearchIndexId, SInames. Never answer from user message alone.</description>
+        <developerName>IsSummarizeContentRequest</developerName>
+        <includeInPrompt>true</includeInPrompt>
+        <label>IsSummarizeContentRequest</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>JSON array of summarize segments from client. Each item has kind (personal|enterprise), searchIndexName, containerIds[], and filePaths[]. When provided, summarize uses these segments instead of a single personal index with FilePaths.</description>
+        <developerName>SummarizeSegmentsJson</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>SummarizeSegmentsJson</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>Deep research workflow step from the UI. Unset/blank means create a new plan. RUN_RESEARCH executes a previously generated plan, VIEW_REPORT surfaces a completed report (sent automatically when polling finishes), EDIT_PLAN modifies the plan, SHOW_THINKING</description>
+        <developerName>DeepResearchWorkflowAction</developerName>
+        <includeInPrompt>true</includeInPrompt>
+        <label>DeepResearchWorkflowAction</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>When true, indicates the user has enabled Deep Research mode via the UI toggle to trigger deep research workflows</description>
+        <developerName>IsDeepResearchRequest</developerName>
+        <includeInPrompt>true</includeInPrompt>
+        <label>IsDeepResearchRequest</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <conversationVariables>
+        <dataType>Text</dataType>
+        <description>The ID of the Notebook AI knowledge space for deep research</description>
+        <developerName>KnowledgeSpaceId</developerName>
+        <includeInPrompt>false</includeInPrompt>
+        <label>KnowledgeSpaceId</label>
+        <visibility>External</visibility>
+    </conversationVariables>
+    <defaultStdObjForContactIdFltrEnabled>false</defaultStdObjForContactIdFltrEnabled>
+    <entryDialog>Welcome</entryDialog>
+    <intentDisambiguationEnabled>false</intentDisambiguationEnabled>
+    <intentV3Enabled>false</intentV3Enabled>
+    <isScriptCompatibleAgent>false</isScriptCompatibleAgent>
+    <knowledgeActionEnabled>false</knowledgeActionEnabled>
+    <knowledgeFallbackEnabled>false</knowledgeFallbackEnabled>
+    <role>Knowledge Space Agent. Never call knowledgeSpaceSummarizeContent unless IsSummarizeContentRequest is exactly true; if true call it once then reply. Else with SInames/KnowledgeIds/FilePaths use knowledgeSpaceKnowledgeSearch; answer from grounding only.</role>
+    <smallTalkEnabled>false</smallTalkEnabled>
+    <staticPromptsEnabled>false</staticPromptsEnabled>
+    <stopRecPrompts>false</stopRecPrompts>
+    <stopWelcomePrompts>false</stopWelcomePrompts>
+    <surfacesEnabled>false</surfacesEnabled>
+    <toneType>Casual</toneType>
+</BotVersion>

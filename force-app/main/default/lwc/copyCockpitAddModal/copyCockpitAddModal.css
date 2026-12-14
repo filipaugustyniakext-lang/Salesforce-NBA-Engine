@@ -169,6 +169,12 @@
     box-shadow: 0 0 0 2px #0176d3;
 }
 
+.add-modal-tile_disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
 .add-modal-tile__icon {
     flex-shrink: 0;
     margin-top: 0.1rem;

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Schedule End Type --></label>
+    <name>Schedule_End_Type__c</name>
+    <picklistValues>
+        <masterLabel>Never</masterLabel>
+        <translation><!-- Never --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>On</masterLabel>
+        <translation><!-- On --></translation>
+    </picklistValues>
+</CustomFieldTranslation>

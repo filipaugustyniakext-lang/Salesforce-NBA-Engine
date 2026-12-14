@@ -543,6 +543,12 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
     // --- SELECTED-OFFER SUMMARY (shown on the Summary step) ---
     @track offerSummaries = [];
     @track expandedOfferParams = {};
+    /** Accordion: at most one Matching Active Offers row expanded for in-wizard preview. */
+    @track expandedOfferPreviewId = null;
+    /** Lazy-loaded getOfferSummaries payloads keyed by Offer__c Id. */
+    @track offerPreviewById = {};
+    @track offerPreviewLoadingId = null;
+    @track offerPreviewErrorById = {};
 
     // --- COPY ASSIGNMENT -- 
     @track activeCopyChannelValue = '';
@@ -4078,14 +4084,51 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
             : this.matchingOffers;
         return list.map(o => {
             const selected = this.selectedOfferIds.includes(o.id);
+            const expanded = this.expandedOfferPreviewId === o.id;
+            const preview = this.offerPreviewById[o.id];
+            const loading = this.offerPreviewLoadingId === o.id;
+            const error = this.offerPreviewErrorById[o.id] || '';
             return {
                 ...o,
                 selected,
                 matchReason: this.buildOfferMatchReason(o),
-                rowClass: selected ? 'slds-hint-parent offer-row-selected' : 'slds-hint-parent',
+                rowClass: `slds-hint-parent${selected ? ' offer-row-selected' : ''}${expanded ? ' offer-row-expanded' : ''}`,
                 toggleIcon: selected ? 'utility:check' : 'utility:add',
                 toggleTitle: selected ? 'Remove offer' : 'Add offer',
-                toggleAssistive: selected ? 'Remove offer' : 'Add offer'
+                toggleAssistive: selected ? 'Remove offer' : 'Add offer',
+                isExpanded: expanded,
+                previewRowKey: `${o.id}-preview`,
+                previewRowClass: expanded ? 'offer-preview-row' : 'offer-preview-row slds-hide',
+                previewAriaHidden: expanded ? 'false' : 'true',
+                expandIcon: expanded ? 'utility:chevronup' : 'utility:chevrondown',
+                expandTitle: expanded ? 'Hide offer details' : 'Review offer details',
+                expandAssistive: expanded ? `Collapse ${o.name}` : `Expand ${o.name}`,
+                expandAriaExpanded: expanded ? 'true' : 'false',
+                isPreviewLoading: loading,
+                previewError: error,
+                hasPreview: !!preview && !loading && !error,
+                previewStatus: preview?.status || '—',
+                previewVersion: (preview?.versionNumber !== null && preview?.versionNumber !== undefined)
+                    ? String(preview.versionNumber)
+                    : '—',
+                previewIsPromo: preview?.isPromo === true,
+                previewAttractiveness: (preview?.attractivenessScore !== null && preview?.attractivenessScore !== undefined)
+                    ? String(preview.attractivenessScore)
+                    : null,
+                previewKeyInfo: preview
+                    ? [
+                        { label: 'Product Family', value: preview.productFamily || '—' },
+                        { label: 'Source Products', value: preview.sourceProducts || '—' },
+                        { label: 'Target Audience', value: preview.targetAudience || '—' },
+                        { label: 'Validity', value: this.formatValidity(preview.validFrom, preview.validTo) },
+                        { label: 'Country', value: preview.countryCode || '—' },
+                        { label: 'Currency', value: preview.currencyCode || '—' }
+                    ]
+                    : [],
+                previewParameters: (preview?.parameters || []).slice(0, 8),
+                hasPreviewParameters: (preview?.parameters || []).length > 0,
+                previewMoreParamCount: Math.max(0, (preview?.parameters || []).length - 8),
+                hasMorePreviewParams: (preview?.parameters || []).length > 8
             };
         });
     }
@@ -4160,10 +4203,53 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         }
     }
 
-    // Modify is navigation only: open the existing Offer record page (which hosts the
-    // Offer wizard) for this offer, preferring a new tab so the in-progress Campaign
-    // wizard and its unsaved Step 2 selection survive.
+    handleOfferPreviewToggle(event) {
+        event.stopPropagation();
+        const offerId = event.currentTarget.dataset.id;
+        if (!offerId) return;
+        if (this.expandedOfferPreviewId === offerId) {
+            this.expandedOfferPreviewId = null;
+            return;
+        }
+        this.expandedOfferPreviewId = offerId;
+        this._ensureOfferPreview(offerId);
+    }
+
+    _ensureOfferPreview(offerId) {
+        if (Object.prototype.hasOwnProperty.call(this.offerPreviewById, offerId)
+            || this.offerPreviewLoadingId === offerId) {
+            return;
+        }
+        this.offerPreviewLoadingId = offerId;
+        this.offerPreviewErrorById = { ...this.offerPreviewErrorById, [offerId]: '' };
+        getOfferSummaries({ offerIds: [offerId] })
+            .then(data => {
+                const row = (data || [])[0] || null;
+                this.offerPreviewById = { ...this.offerPreviewById, [offerId]: row };
+                if (!row) {
+                    this.offerPreviewErrorById = {
+                        ...this.offerPreviewErrorById,
+                        [offerId]: 'Active version details are unavailable for this offer.'
+                    };
+                }
+            })
+            .catch(() => {
+                this.offerPreviewById = { ...this.offerPreviewById, [offerId]: null };
+                this.offerPreviewErrorById = {
+                    ...this.offerPreviewErrorById,
+                    [offerId]: 'Could not load offer details. Try again or open the offer record.'
+                };
+            })
+            .finally(() => {
+                if (this.offerPreviewLoadingId === offerId) {
+                    this.offerPreviewLoadingId = null;
+                }
+            });
+    }
+
+    // Open Offer record page in a new tab only so the Campaign Wizard stays put.
     handleModifyOffer(event) {
+        event.stopPropagation();
         const offerId = event.currentTarget.dataset.id;
         if (!offerId) return;
         const pageRef = {
@@ -4176,14 +4262,32 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         };
         this[NavigationMixin.GenerateUrl](pageRef)
             .then(url => {
-                const opened = window.open(url, '_blank');
+                if (!url) {
+                    this.dispatchEvent(new ShowToastEvent({
+                        title: 'Open offer',
+                        message: 'Could not open the offer in a new tab. Allow pop-ups for this site, or open Offers from the app launcher.',
+                        variant: 'warning',
+                        mode: 'sticky'
+                    }));
+                    return;
+                }
+                const opened = window.open(url, '_blank', 'noopener,noreferrer');
                 if (!opened) {
-                    // Popup blocked or host disallows new tabs — fall back to same-tab navigation.
-                    this[NavigationMixin.Navigate](pageRef);
+                    this.dispatchEvent(new ShowToastEvent({
+                        title: 'Open offer',
+                        message: 'Pop-up blocked. Allow pop-ups for Salesforce to open the offer without leaving this campaign.',
+                        variant: 'warning',
+                        mode: 'sticky'
+                    }));
                 }
             })
             .catch(() => {
-                this[NavigationMixin.Navigate](pageRef);
+                this.dispatchEvent(new ShowToastEvent({
+                    title: 'Open offer',
+                    message: 'Could not open the offer in a new tab. The Campaign Wizard was left open so your work is safe.',
+                    variant: 'error',
+                    mode: 'sticky'
+                }));
             });
     }
 
@@ -4317,25 +4421,42 @@ export default class AgentforceCampaignWizard extends NavigationMixin(LightningE
         if (!variantId) {
             return;
         }
-        const variant = this.copyVariantData.find(v => v.id === variantId);
-        const messageType = variant?.messageType || variant?.channel || '';
+        // Standalone Copy Editor tab (Copy_Center_Editor flexipage). Do not use
+        // Copy_Cockpit_Editor — that tab hosts the cockpit list. Never Navigate in
+        // this tab: the Campaign Wizard must stay put.
         const pageRef = {
             type: 'standard__navItemPage',
-            attributes: { apiName: 'Copy_Cockpit_Editor' },
-            state: {
-                c__RecordID: variantId,
-                c__MessageType: messageType
-            }
+            attributes: { apiName: 'Copy_Center_Editor' },
+            state: { c__recordId: variantId }
         };
         this[NavigationMixin.GenerateUrl](pageRef)
             .then(url => {
+                if (!url) {
+                    this.dispatchEvent(new ShowToastEvent({
+                        title: 'Copy Editor',
+                        message: 'Could not open Copy Editor in a new tab. Allow pop-ups for this site, or open Copy Center from the app launcher.',
+                        variant: 'warning',
+                        mode: 'sticky'
+                    }));
+                    return;
+                }
                 const opened = window.open(url, '_blank', 'noopener,noreferrer');
                 if (!opened) {
-                    this[NavigationMixin.Navigate](pageRef);
+                    this.dispatchEvent(new ShowToastEvent({
+                        title: 'Copy Editor',
+                        message: 'Pop-up blocked. Allow pop-ups for Salesforce to open the Copy Editor without leaving this campaign.',
+                        variant: 'warning',
+                        mode: 'sticky'
+                    }));
                 }
             })
             .catch(() => {
-                this[NavigationMixin.Navigate](pageRef);
+                this.dispatchEvent(new ShowToastEvent({
+                    title: 'Copy Editor',
+                    message: 'Could not open Copy Editor in a new tab. The Campaign Wizard was left open so your work is safe.',
+                    variant: 'error',
+                    mode: 'sticky'
+                }));
             });
     }
 

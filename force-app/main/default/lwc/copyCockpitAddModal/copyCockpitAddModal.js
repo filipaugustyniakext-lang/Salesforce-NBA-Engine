@@ -5,6 +5,7 @@ import getPlaceholders from '@salesforce/apex/CopyCockpitController.getPlacehold
 import getProductFamilyForOffer from '@salesforce/apex/CopyCockpitController.getProductFamilyForOffer';
 import getStemVariantInfo from '@salesforce/apex/CopyCockpitController.getStemVariantInfo';
 import getMarketingLocales from '@salesforce/apex/CopyCockpitController.getMarketingLocales';
+import getBusinessTemplates from '@salesforce/apex/CopyCockpitController.getBusinessTemplates';
 import getSelectableTemplates from '@salesforce/apex/ChannelTemplateController.getSelectableTemplates';
 import getSalesforceLocales from '@salesforce/apex/SalesforceLocaleController.getSalesforceLocales';
 import {
@@ -23,15 +24,20 @@ import {
 } from 'c/copyMessageNaming';
 
 const SUBTYPE_OPTIONS = {
-    Email: [
-        { value: 'from_scratch', label: 'From Scratch',      icon: 'utility:text',         description: 'Start with a blank canvas' },
-        { value: 'template',     label: 'Business Template', icon: 'utility:layout',       description: 'Use a pre-approved layout' },
-    ],
     Push: [
         { value: 'standard', label: 'Standard', icon: 'utility:notification', description: 'Single-image push message' },
         { value: 'carousel', label: 'Carousel', icon: 'utility:carousel',     description: 'Multi-card swipeable push' },
     ],
 };
+
+function placeholderIdsOf(settingsJson) {
+    try {
+        const ids = JSON.parse(settingsJson || '{}')?.placeholderIds;
+        return Array.isArray(ids) ? ids.filter(Boolean) : [];
+    } catch (e) {
+        return [];
+    }
+}
 
 export default class CopyCockpitAddModal extends LightningElement {
 
@@ -41,11 +47,15 @@ export default class CopyCockpitAddModal extends LightningElement {
     /** 'create' for a new message, 'edit' for the settings of an existing master message. */
     @api mode = 'create';
     @api saving = false;
+
+    /** Edit mode: true when a variant is Live, the template cannot be changed until it is set to Inactive. */
+    @api templateChangeLocked = false;
     @api errorMessage = '';
 
     /**
      * Edit mode only: { messageName, channelPrefix, localeToken, messageNamePart,
-     * productFamilyId, productFamilyName, offerId, offerName, sourceTemplateId, placeholderIds }.
+     * productFamilyId, productFamilyName, offerId, offerName, sourceTemplateId, businessTemplateId,
+     * placeholderIds }.
      */
     @api
     get initialState() { return this._initialState; }
@@ -74,6 +84,11 @@ export default class CopyCockpitAddModal extends LightningElement {
 
     @track selectedSubtype = null;
     @track sourceTemplateId = '';
+
+    @track creationMethod = 'master';
+    @track businessTemplateId = '';
+    @track _businessTemplates = [];
+    @track _businessTemplatesLoading = false;
 
     @track isSaving         = false;
     _editOfferName          = '';
@@ -200,24 +215,90 @@ export default class CopyCockpitAddModal extends LightningElement {
         }));
     }
 
-    get usesTemplateTiles() {
-        return this.channelType !== 'Email' && this.channelType !== 'Push';
+
+    // ── creation method: master template or Business Template ───────────────
+
+    get creationMethodOptions() {
+        return [
+            { label: 'From Master Template', value: 'master' },
+            { label: 'From Business Template', value: 'business' },
+        ];
     }
 
-    get showSourceTemplatePicker() {
-        return !this.usesTemplateTiles;
+    get isBusinessMethod() { return this.creationMethod === 'business'; }
+
+    get showMethodChoice() { return true; }
+    get isTemplateLocked() { return this.isEdit && this.templateChangeLocked === true; }
+    get templateLockedHint() { return 'A Live message cannot change its template. Set it to Inactive first.'; }
+    get showMasterTemplateTiles() { return !this.isBusinessMethod; }
+
+    get masterTemplateTiles() {
+        return (this._wiredTemplates?.data || []).map(template => ({
+            value: template.id,
+            label: template.name,
+            icon: 'utility:layout',
+            description: template.description || template.packageLabel || '',
+            tileClass: `add-modal-tile${this.sourceTemplateId === template.id ? ' add-modal-tile_selected' : ''}${this.isTemplateLocked ? ' add-modal-tile_disabled' : ''}`,
+        }));
+    }
+
+    get businessTemplateTiles() {
+        return this._businessTemplates.map(t => ({
+            value: t.Id,
+            label: t.MessageName__c || t.Name,
+            icon: 'utility:template',
+            description: [t.Source_Template__r?.Name, t.Product_Family__r?.Name].filter(Boolean).join(' · '),
+            tileClass: `add-modal-tile${this.businessTemplateId === t.Id ? ' add-modal-tile_selected' : ''}${this.isTemplateLocked ? ' add-modal-tile_disabled' : ''}`,
+        }));
+    }
+    get hasBusinessTemplates() { return this._businessTemplates.length > 0; }
+    get showNoBusinessTemplates() {
+        return this.isBusinessMethod && !this._businessTemplatesLoading && !this.hasBusinessTemplates;
+    }
+    get businessTemplateValidationMsg() {
+        return this.isBusinessMethod && !this.businessTemplateId ? 'Please select a Business Template.' : '';
+    }
+
+    _loadBusinessTemplates() {
+        if (!this.channelType) return;
+        this._businessTemplatesLoading = true;
+        getBusinessTemplates({ channelType: this.channelType })
+            .then(rows => { this._businessTemplates = rows || []; })
+            .catch(() => { this._businessTemplates = []; })
+            .finally(() => { this._businessTemplatesLoading = false; });
+    }
+
+    handleCreationMethodChange(e) {
+        if (this.isTemplateLocked) return;
+        this.creationMethod = e.detail?.value || 'master';
+    }
+
+    handleSelectBusinessTemplate(e) {
+        if (this.isTemplateLocked) return;
+        const id = e.currentTarget.dataset.value;
+        const template = this._businessTemplates.find(t => t.Id === id);
+        if (!template) return;
+        this.businessTemplateId = id;
+        this.sourceTemplateId = template.Source_Template__c || '';
+        if (this.isEdit) return;
+        if (!this.productFamilyId && template.Product_Family__c) {
+            this.handleFamilyChange({ detail: { value: template.Product_Family__c } });
+        }
+        if (this.isBannerChannel && this.selectedPlaceholders.length === 0) {
+            const stored = placeholderIdsOf(template.Message_Settings_JSON__c);
+            if (stored.length) {
+                this.selectedPlaceholders = stored;
+                this._pruneUnavailablePlaceholders();
+            }
+        }
     }
 
     get hasTemplateOptions() {
         return this.templateOptions.length > 0;
     }
 
-    get showMissingTemplate() {
-        return this.showSourceTemplatePicker && !this.templatesLoading && !this.hasTemplateOptions;
-    }
-
     get showMissingTemplateTiles() {
-        return this.usesTemplateTiles && !this.templatesLoading && !this.hasTemplateOptions;
+        return this.showMasterTemplateTiles && !this.templatesLoading && !this.hasTemplateOptions;
     }
 
     get templatesLoading() {
@@ -262,28 +343,17 @@ export default class CopyCockpitAddModal extends LightningElement {
     }
 
     get subtypeOptions() {
-        if (this.usesTemplateTiles) {
-            return (this._wiredTemplates?.data || []).map(template => ({
-                value: template.id,
-                label: template.name,
-                icon: 'utility:layout',
-                description: template.description || template.packageLabel || ''
-            }));
-        }
         return SUBTYPE_OPTIONS[this.channelType] || [];
     }
 
     get hasSubtypeOptions() { return this.subtypeOptions.length > 0; }
 
+    /** Push has its own format choice next to the creation method. */
     get showMessageTypeSection() {
-        return this.usesTemplateTiles || (this.hasSubtypeOptions && !this.isEdit);
+        return this.hasSubtypeOptions && !this.isEdit && !this.isBusinessMethod;
     }
 
-    get subtypeLabel() {
-        if (this.channelType === 'Email') return 'Email Creation Method';
-        if (this.channelType === 'Push')  return 'Push Format';
-        return 'Message Type';
-    }
+    get subtypeLabel() { return 'Push Format'; }
 
     get subtypeTiles() {
         return this.subtypeOptions.map(o => ({
@@ -292,13 +362,15 @@ export default class CopyCockpitAddModal extends LightningElement {
         }));
     }
 
-    get subtypeRequired() { return this.hasSubtypeOptions && !this.isEdit; }
+    get subtypeRequired() { return this.hasSubtypeOptions && !this.isEdit && !this.isBusinessMethod; }
 
     get subtypeValidationMsg() {
-        if (this.subtypeRequired && !this.selectedSubtype) {
-            return `Please select a ${this.subtypeLabel.toLowerCase()}.`;
-        }
-        return '';
+        return this.subtypeRequired && !this.selectedSubtype ? 'Please select a push format.' : '';
+    }
+
+    get creationMethodValidationMsg() {
+        if (this.isBusinessMethod) return this.businessTemplateValidationMsg;
+        return !this.isEdit && !this.sourceTemplateId ? 'Please select a master template.' : '';
     }
 
     get hasDuplicateVariant() { return !this.isEdit && !!this.variantError; }
@@ -334,11 +406,14 @@ export default class CopyCockpitAddModal extends LightningElement {
     }
 
     get canSave() {
-        if (this.isEdit) return !this.nameLocked ? this._hasEditableName : true;
+        if (this.isEdit) {
+            if (this.isBusinessMethod && !this.businessTemplateId) return false;
+            return !this.nameLocked ? this._hasEditableName : true;
+        }
         if (!(this.localeToken || '').trim())  return false;
         if (!(this.messageName || '').trim())  return false;
         if (!this.version || this.version < 1) return false;
-        if (!this.sourceTemplateId)            return false;
+        if (this.isBusinessMethod ? !this.businessTemplateId : !this.sourceTemplateId) return false;
         if (!this.productFamilyId)             return false;
         if (this.hasDuplicateVariant)          return false;
         if (this.subtypeRequired && !this.selectedSubtype) return false;
@@ -357,6 +432,7 @@ export default class CopyCockpitAddModal extends LightningElement {
         if (this.isEdit && this._initialState && !this._editInitialised) {
             this._applyInitialState();
         }
+        this._loadBusinessTemplates();
     }
 
     _applyInitialState() {
@@ -368,7 +444,9 @@ export default class CopyCockpitAddModal extends LightningElement {
         this.productFamilyName = s.productFamilyName || null;
         this.offerId           = s.offerId || '';
         this.sourceTemplateId  = s.sourceTemplateId || '';
-        this.selectedSubtype   = this.usesTemplateTiles ? (s.sourceTemplateId || null) : null;
+        this.businessTemplateId = s.businessTemplateId || '';
+        this.creationMethod    = this.businessTemplateId ? 'business' : 'master';
+        this.selectedSubtype   = null;
         this.selectedPlaceholders = Array.isArray(s.placeholderIds) ? [...s.placeholderIds] : [];
         this._placeholdersTouched = false;
         this.nameLocked        = true;
@@ -409,10 +487,6 @@ export default class CopyCockpitAddModal extends LightningElement {
         this._onNamePartChanged();
     }
 
-    handleSourceTemplateChange(e) {
-        this.sourceTemplateId = e.detail?.value || '';
-    }
-
     handleFamilyChange(e) {
         const familyId = e.detail?.value || e.target?.value || '';
         const familyOption = (this.familyOptions || []).find(f => f.value === familyId);
@@ -447,9 +521,12 @@ export default class CopyCockpitAddModal extends LightningElement {
     }
 
     handleSelectSubtype(e) {
-        const value = e.currentTarget.dataset.value;
-        this.selectedSubtype = value;
-        if (this.usesTemplateTiles) this.sourceTemplateId = value;
+        this.selectedSubtype = e.currentTarget.dataset.value;
+    }
+
+    handleSelectMasterTemplate(e) {
+        if (this.isTemplateLocked) return;
+        this.sourceTemplateId = e.currentTarget.dataset.value || '';
     }
 
     handleCancel() {
@@ -531,6 +608,7 @@ export default class CopyCockpitAddModal extends LightningElement {
             productFamilyName: this.productFamilyName || null,
             offerId:           this.offerId || null,
             sourceTemplateId:  this.sourceTemplateId || null,
+            businessTemplateId: this.isBusinessMethod ? this.businessTemplateId || null : null,
         };
         if (this.isBannerChannel && this._placeholdersTouched) {
             const available = placeholdersForFamily(this._wiredPlaceholders.data || [], this.productFamilyId);
@@ -561,7 +639,10 @@ export default class CopyCockpitAddModal extends LightningElement {
                 channelName:       this.channelName,
                 channelType:       this.channelType,
                 sourceTemplateId:  this.sourceTemplateId,
-                messageSubtype:    this.usesTemplateTiles ? (selectedTemplate?.name || null) : this.selectedSubtype,
+                businessTemplateId: this.isBusinessMethod ? this.businessTemplateId : null,
+                messageSubtype:    this.isBusinessMethod
+                    ? null
+                    : (this.hasSubtypeOptions ? this.selectedSubtype : (selectedTemplate?.name || null)),
                 action,
             },
         }));

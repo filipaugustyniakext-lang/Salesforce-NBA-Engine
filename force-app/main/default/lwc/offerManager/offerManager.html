@@ -1,45 +1,39 @@
 <template>
     <section role="dialog" tabindex="-1" aria-modal="true" class="custom-modal-frame" onclick={handleBackdropClick}>
-        <div class="custom-modal-container" onclick={handleContainerClick}>
+        <div class="custom-modal-container md-app-root" onclick={handleContainerClick}>
 
             <template lwc:if={isLoading}>
                 <lightning-spinner alternative-text="Processing..." size="medium" variant="brand"></lightning-spinner>
             </template>
 
             <header class="custom-modal-header">
-                <h2 class="slds-text-heading_medium">{modalTitle}</h2>
-                <span class="live-score">{attractivenessScoreDisplay}</span>
+                <div class="wizard-header-title-row">
+                    <template lwc:if={showWizardModeBadge}>
+                        <span class="slds-badge slds-badge_inverse wizard-edit-mode-badge">{wizardModeBadgeLabel}</span>
+                    </template>
+                    <h2 class="slds-text-heading_medium wizard-header-title">{modalTitle}</h2>
+                    <template lwc:if={hasAttractivenessScore}>
+                        <span class="offer-attractiveness-badge slds-badge" title="Attractiveness score">{attractivenessScoreDisplay}</span>
+                    </template>
+                </div>
+                <lightning-progress-indicator
+                    type="path"
+                    class="wizard-progress-indicator"
+                    current-step={wizardCurrentStepValue}
+                    aria-label="Offer wizard progress">
+                    <template for:each={wizardSteps} for:item="step">
+                        <lightning-progress-step
+                            key={step.progressValue}
+                            label={step.label}
+                            value={step.progressValue}
+                            onstepfocus={handleWizardStepFocus}
+                            onstepblur={handleWizardStepBlur}>
+                        </lightning-progress-step>
+                    </template>
+                </lightning-progress-indicator>
             </header>
 
             <div class="custom-modal-body">
-
-                <!-- PROGRESS INDICATOR — always first below header -->
-                <div class="slds-progress wizard-progress-bar">
-                    <ol class="slds-progress__list">
-                        <template for:each={wizardSteps} for:item="step">
-                            <li key={step.value} class={step.className}>
-                                <template lwc:if={step.isComplete}>
-                                    <button class="slds-button slds-progress__marker slds-progress__marker_icon" data-step={step.value} onclick={handleStepClick}>
-                                        <lightning-icon icon-name="utility:success" size="xx-small" class="step-check-icon"></lightning-icon>
-                                    </button>
-                                </template>
-                                <template lwc:else>
-                                    <button class="slds-button slds-progress__marker" data-step={step.value} onclick={handleStepClick}>
-                                        <span class="slds-assistive-text">{step.label}</span>
-                                    </button>
-                                </template>
-                                <div class="slds-progress__item_content slds-grid slds-grid_align-center">
-                                    <span class="wizard-step-label">{step.label}</span>
-                                </div>
-                            </li>
-                        </template>
-                    </ol>
-                    <div class="slds-progress-bar slds-progress-bar_x-small" aria-valuemin="0" aria-valuemax="100" aria-valuenow={progressBarValue} role="progressbar">
-                        <span class="slds-progress-bar__value" style={progressBarStyle}>
-                            <span class="slds-assistive-text">Progress: {progressBarValue}%</span>
-                        </span>
-                    </div>
-                </div>
 
                 <template lwc:if={hasScoreIssues}>
                     <div class="score-issues" role="alert">
@@ -126,7 +120,7 @@
 
                 <div class="properties-vertical-stack animate-fade-in slds-m-top_large">
 
-                    <!-- STEP 1: Basic Setup -->
+                    <!-- STEP 1: Offer Properties -->
                     <template lwc:if={isStep1}>
 
                         <!-- STATUS CONTROL STRIP — only on step 1 -->
@@ -181,12 +175,26 @@
                             </div>
                         </template>
 
-                        <!-- Basic Info Card -->
+                        <!-- Offer Properties (Campaign Wizard–aligned field layout) -->
                         <div class="form-module-card slds-m-bottom_medium">
-                            <span class="module-header-title">Offer Identity</span>
+                            <span class="module-header-title">Offer Properties</span>
 
-                            <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                            <div class="slds-grid slds-gutters_x-small slds-m-top_medium">
+                                <div class="slds-col slds-size_1-of-5">
+                                    <lightning-combobox
+                                        name="offerLocale"
+                                        label="Locale"
+                                        placeholder="Select..."
+                                        value={selectedLocaleId}
+                                        options={localeOptions}
+                                        onchange={handleLocaleChange}
+                                        field-level-help={selectedLocaleHelp}
+                                        disabled={isIdentityReadOnly}
+                                        required
+                                        class="custom-form-input">
+                                    </lightning-combobox>
+                                </div>
+                                <div class="slds-col slds-size_4-of-5">
                                     <lightning-input
                                         type="text"
                                         label="Offer Name"
@@ -194,30 +202,14 @@
                                         value={offerName}
                                         onchange={handleOfferNameChange}
                                         disabled={isOfferNameReadOnly}
-                                        required>
+                                        required
+                                        class="custom-form-input">
                                     </lightning-input>
-                                </div>
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
-                                    <lightning-combobox
-                                        label="Country Code"
-                                        value={countryCode}
-                                        options={countryCodeOptions}
-                                        onchange={handleCountryCodeChange}
-                                        placeholder="Select a country code..."
-                                        disabled={isIdentityReadOnly}
-                                        required>
-                                    </lightning-combobox>
                                 </div>
                             </div>
 
-                        </div>
-
-                        <!-- Validity Period Card -->
-                        <div class="form-module-card slds-m-bottom_medium">
-                            <span class="module-header-title">Validity Period</span>
-
-                            <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                            <div class="slds-grid slds-gutters slds-m-top_medium">
+                                <div class="slds-col slds-size_1-of-2">
                                     <lightning-input
                                         type="date"
                                         label="Valid From"
@@ -225,10 +217,11 @@
                                         min={todayDate}
                                         onchange={handleValidFromChange}
                                         disabled={isValidFromReadOnly}
-                                        required>
+                                        required
+                                        class="custom-form-input">
                                     </lightning-input>
                                 </div>
-                                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                <div class="slds-col slds-size_1-of-2">
                                     <lightning-input
                                         type="date"
                                         label="Valid To"
@@ -236,7 +229,8 @@
                                         min={validToMin}
                                         onchange={handleValidToChange}
                                         disabled={isValidToReadOnly}
-                                        required>
+                                        required
+                                        class="custom-form-input">
                                     </lightning-input>
                                 </div>
                             </div>
@@ -248,62 +242,9 @@
                             </template>
                         </div>
 
-                        <!-- Customer Type Card -->
+                        <!-- Offer Links -->
                         <div class="form-module-card slds-m-bottom_medium">
-                            <span class="module-header-title">Customer Type</span>
-                            <div class="customer-type-badges slds-m-top_medium">
-                                <template for:each={customerTypeOptions} for:item="ct">
-                                    <button key={ct.value} class={ct.className} data-value={ct.value} onclick={handleCustomerTypeToggle}>
-                                        {ct.label}
-                                    </button>
-                                </template>
-                            </div>
-                            <template lwc:if={customerTypeError}>
-                                <div class="validation-error-box slds-m-top_small">
-                                    <lightning-icon icon-name="utility:error" size="xx-small" class="error-icon-inline"></lightning-icon>
-                                    <span>At least one customer type must be selected.</span>
-                                </div>
-                            </template>
-                        </div>
-
-                        <!-- Product Family Card -->
-                        <div class="form-module-card slds-m-bottom_medium">
-                            <span class="module-header-title">Product Family</span>
-                            <div class="slds-m-top_medium">
-                                <lightning-combobox
-                                    label="Select Product Family"
-                                    value={selectedProductFamily}
-                                    options={filteredProductFamilyOptions}
-                                    onchange={handleProductFamilyChange}
-                                    placeholder="Select a product family..."
-                                    disabled={areFieldsReadOnly}
-                                    required>
-                                </lightning-combobox>
-                            </div>
-
-                            <!-- Source Products List Builder -->
-                            <template lwc:if={hasProductFamilySelected}>
-                                <div class="source-products-section slds-m-top_medium">
-                                    <span class="module-subheader-title">Source Products</span>
-                                    <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
-                                        Products matching "{selectedProductFamily}" are pre-selected. Move items to customize.
-                                    </p>
-                                    <lightning-dual-listbox
-                                        label="Assign Products"
-                                        source-label="Available"
-                                        selected-label="Selected"
-                                        options={availableProductOptions}
-                                        value={selectedProductIds}
-                                        onchange={handleProductSelectionChange}
-                                        required-options={lockedProductIds}>
-                                    </lightning-dual-listbox>
-                                </div>
-                            </template>
-                        </div>
-
-                        <!-- CTA / Registration URLs Card -->
-                        <div class="form-module-card slds-m-bottom_medium">
-                            <span class="module-header-title">CTA &amp; Registration</span>
+                            <span class="module-header-title">Offer Links</span>
                             <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
                                 <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
                                     <lightning-input
@@ -326,14 +267,61 @@
                                     </lightning-input>
                                 </div>
                                 <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
-                                    <lightning-input
-                                        type="text"
-                                        label="CTA Intent"
-                                        value={ctaIntent}
-                                        onchange={handleCtaIntentChange}
-                                        disabled={areCtaFieldsReadOnly}
-                                        placeholder="e.g. apply, learn_more">
-                                    </lightning-input>
+                                    <div class="slds-form-element">
+                                        <label class="slds-form-element__label" for="cta-intent-search">
+                                            <span>CTA Intent</span>
+                                            <lightning-helptext content="Values from Dictionary App → App → Intents. Type to filter the list."></lightning-helptext>
+                                        </label>
+                                        <div class="slds-form-element__control">
+                                            <div class="slds-combobox_container">
+                                                <div class={ctaIntentComboboxClass} aria-expanded={ctaIntentDropdownOpen} aria-haspopup="listbox" role="combobox">
+                                                    <div class="slds-combobox__form-element slds-input-has-icon slds-input-has-icon_right" role="none">
+                                                        <input
+                                                            type="text"
+                                                            id="cta-intent-search"
+                                                            class="slds-input slds-combobox__input"
+                                                            role="textbox"
+                                                            autocomplete="off"
+                                                            disabled={areCtaFieldsReadOnly}
+                                                            value={ctaIntentSearch}
+                                                            placeholder="Search or select an intent..."
+                                                            onfocus={handleCtaIntentFocus}
+                                                            oninput={handleCtaIntentSearchInput}
+                                                            onkeydown={handleCtaIntentKeydown}
+                                                            onblur={handleCtaIntentBlur} />
+                                                        <span class="slds-icon_container slds-icon-utility-search slds-input__icon slds-input__icon_right">
+                                                            <lightning-icon icon-name="utility:search" size="x-small" alternative-text="Search"></lightning-icon>
+                                                        </span>
+                                                    </div>
+                                                    <template lwc:if={ctaIntentDropdownOpen}>
+                                                        <div class="slds-dropdown slds-dropdown_length-7 slds-dropdown_fluid cta-intent-dropdown" role="listbox" onmousedown={handleCtaIntentDropdownMouseDown}>
+                                                            <ul class="slds-listbox slds-listbox_vertical" role="presentation">
+                                                                <template for:each={filteredCtaIntentOptions} for:item="opt">
+                                                                    <li key={opt.value} role="presentation" class="slds-listbox__item">
+                                                                        <div
+                                                                            class={opt.optionClass}
+                                                                            role="option"
+                                                                            aria-selected={opt.isSelected}
+                                                                            data-value={opt.value}
+                                                                            onclick={handleCtaIntentSelect}>
+                                                                            <span class="slds-truncate" title={opt.label}>{opt.label}</span>
+                                                                        </div>
+                                                                    </li>
+                                                                </template>
+                                                                <template lwc:if={ctaIntentNoMatches}>
+                                                                    <li role="presentation" class="slds-listbox__item">
+                                                                        <div class="slds-media slds-listbox__option slds-p-around_small slds-text-color_weak" role="option">
+                                                                            No matching intents
+                                                                        </div>
+                                                                    </li>
+                                                                </template>
+                                                            </ul>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
                                     <lightning-input
@@ -348,16 +336,127 @@
                             </div>
                             <template lwc:if={showCtaUpdateButton}>
                                 <div class="slds-m-top_small">
-                                    <button class="pill-action-btn secondary-pill" onclick={handleSaveCtaFields}>Save CTA Fields</button>
+                                    <button class="pill-action-btn secondary-pill" onclick={handleSaveCtaFields}>Save</button>
                                 </div>
                             </template>
                         </div>
                     </template>
 
-                    <!-- STEP 2: Properties -->
+                    <!-- STEP 2: Offering -->
                     <template lwc:if={isStep2}>
+                        <div class="form-module-card slds-m-bottom_medium">
+                            <span class="module-header-title">Offering</span>
+                            <label class="slds-form-element__label custom-label-style slds-m-top_small">Select Target Product Family</label>
+                            <p class="slds-text-body_small slds-text-color_weak">Choose one customer type (from Marketing Dictionary types linked to products). Record type is Product (offers cannot target Services). Then pick one product family.</p>
+                            <div class="slds-box slds-theme_default slds-m-top_xx-small wizard-offering-panel">
+                                <div class="pf-filter-bar slds-p-bottom_small" style="border-bottom: 1px solid #dddbda;">
+                                    <div class="slds-grid slds-wrap slds-grid_vertical-align-end slds-gutters_x-small">
+                                        <div class="slds-col slds-size_1-of-2">
+                                            <label class="pf-filter-label">Customer Type</label>
+                                            <div class="pf-filter-pills" role="radiogroup" aria-label="Customer Type">
+                                                <template for:each={offerCustomerTypeFilterOptions} for:item="ctf">
+                                                    <span
+                                                        key={ctf.value}
+                                                        class={ctf.className}
+                                                        data-value={ctf.value}
+                                                        role="radio"
+                                                        tabindex="0"
+                                                        aria-checked={ctf.isSelected}
+                                                        aria-disabled={ctf.isDisabled}
+                                                        onclick={handleCustomerTypeToggle}>{ctf.label}</span>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <div class="slds-col slds-size_1-of-2">
+                                            <label class="pf-filter-label">Record Type</label>
+                                            <div class="pf-filter-pills" role="radiogroup" aria-label="Record Type">
+                                                <template for:each={offerRecordTypeFilterOptions} for:item="rtf">
+                                                    <span
+                                                        key={rtf.value}
+                                                        class={rtf.className}
+                                                        role="radio"
+                                                        tabindex="-1"
+                                                        aria-checked={rtf.isSelected}
+                                                        aria-disabled={rtf.isDisabled}
+                                                        title={rtf.title}>{rtf.label}</span>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <template lwc:if={customerTypeError}>
+                                    <div class="validation-error-box slds-m-top_small">
+                                        <lightning-icon icon-name="utility:error" size="xx-small" class="error-icon-inline"></lightning-icon>
+                                        <span>At least one customer type must be selected.</span>
+                                    </div>
+                                </template>
+
+                                <template lwc:if={showOfferProductFamilyGuide}>
+                                    <p class="slds-text-body_small slds-text-color_weak slds-p-vertical_small">Select a customer type to see product families.</p>
+                                </template>
+                                <template lwc:else>
+                                    <div class="slds-m-top_medium">
+                                        <span class="pf-group-header">Product</span>
+                                        <div class="slds-grid pf-group-body slds-wrap slds-m-top_x-small" role="radiogroup" aria-label="Product Family">
+                                            <template for:each={offerProductFamilyRadios} for:item="pf">
+                                                <div key={pf.value} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                                    <div class="slds-form-element">
+                                                        <div class="slds-form-element__control">
+                                                            <div class="slds-radio">
+                                                                <input
+                                                                    type="radio"
+                                                                    name="offer-target-product-family"
+                                                                    id={pf.inputId}
+                                                                    checked={pf.checked}
+                                                                    data-value={pf.value}
+                                                                    disabled={areFieldsReadOnly}
+                                                                    onchange={handleProductFamilyChange}
+                                                                    style="position: absolute; opacity: 0; width: 0; height: 0;" />
+                                                                <label class="slds-radio__label" for={pf.inputId} style="display: inline-flex; align-items: flex-start; width: 100%;">
+                                                                    <span class="slds-radio_faux"></span>
+                                                                    <span class="slds-form-element__label pf-checkbox-label-wrapper" style="padding-top:0;">
+                                                                        <span class="pf-label-text">{pf.label}</span>
+                                                                    </span>
+                                                                </label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                        <template lwc:if={showOfferNoFamilies}>
+                                            <p class="slds-text-body_small slds-text-color_weak">No product families match this customer type.</p>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <template lwc:if={hasProductFamilySelected}>
+                                    <div class="source-products-section slds-m-top_medium">
+                                        <span class="module-subheader-title">Assigned Products</span>
+                                        <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+                                            Products matching "{selectedProductFamily}" are pre-selected. Move items to customize.
+                                        </p>
+                                        <lightning-dual-listbox
+                                            label="Assign Products"
+                                            source-label="Available"
+                                            selected-label="Selected"
+                                            options={availableProductOptions}
+                                            value={selectedProductIds}
+                                            onchange={handleProductSelectionChange}
+                                            required-options={lockedProductIds}
+                                            disabled={areFieldsReadOnly}>
+                                        </lightning-dual-listbox>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- STEP 3: Offer Attributes -->
+                    <template lwc:if={isStep3}>
                         <div class="form-module-card slds-m-bottom_large">
-                            <span class="module-header-title">Properties</span>
+                            <span class="module-header-title">Offer Attributes</span>
                             <template lwc:if={hasVisibleParams}>
                                 <!-- MERGE 2026-09-14: loading spinner while attributes fetch (from Filip's version) -->
                                 <template lwc:if={isLoadingAttributes}>
@@ -372,11 +471,12 @@
                                         <template for:each={requiredParams} for:item="param">
                                             <div key={param.key} class={param.colClass}>
                                                 <template lwc:if={param.isWeighted}>
-                                                    <p class="param-weight" title="Counts toward the attractiveness score">
+                                                    <p class="param-weight">
                                                         <svg class="param-weight__icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
                                                             <path d="M12 3v17M8 20h8M4 6h16M4 6l-2.5 6h5zM20 6l-2.5 6h5zM1.5 12a2.5 2.5 0 0 0 5 0M17.5 12a2.5 2.5 0 0 0 5 0"></path>
                                                         </svg>
                                                         <span class="param-weight__text">{param.weightLabel}</span>
+                                                        <lightning-helptext content={param.weightHelpText}></lightning-helptext>
                                                     </p>
                                                 </template>
                                                 <!-- MERGE 2026-09-14: per-param description (from Filip's version) -->
@@ -601,32 +701,50 @@
                             </template>
                         </div>
 
-                        <!-- Reference properties: live values pulled from the Marketing Dictionary (read-only) -->
-                        <template lwc:if={hasMdAttributes}>
-                            <div class="form-module-card slds-m-bottom_large">
-                                <span class="module-header-title">Reference Properties</span>
+                        <!-- Reference Properties: informational MD benchmarks (always on Attributes when a family is set) -->
+                        <template lwc:if={showReferencePropertiesPanel}>
+                            <div class="form-module-card reference-properties-card slds-m-bottom_large">
+                                <lightning-icon
+                                    icon-name="utility:info"
+                                    size="x-small"
+                                    alternative-text="Information"
+                                    class="reference-properties-info-icon">
+                                </lightning-icon>
+                                <span class="module-header-title reference-properties-title">Reference Properties</span>
                                 <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
                                     Standardized values from the Marketing Dictionary for this product family.
                                 </p>
-                                <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
-                                    <template for:each={mdAttributeViewModels} for:item="attr">
-                                        <div key={attr.key} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
-                                            <lightning-input
-                                                type="text"
-                                                label={attr.label}
-                                                value={attr.displayValue}
-                                                field-level-help={attr.helpText}
-                                                readonly>
-                                            </lightning-input>
-                                        </div>
-                                    </template>
-                                </div>
+                                <template lwc:if={isLoadingAttributes}>
+                                    <div class="slds-m-top_medium slds-align_absolute-center">
+                                        <lightning-spinner alternative-text="Loading reference properties..." size="small" variant="brand"></lightning-spinner>
+                                    </div>
+                                </template>
+                                <template lwc:elseif={hasMdAttributes}>
+                                    <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
+                                        <template for:each={mdAttributeViewModels} for:item="attr">
+                                            <div key={attr.key} class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-p-vertical_x-small">
+                                                <lightning-input
+                                                    type="text"
+                                                    label={attr.label}
+                                                    value={attr.displayValue}
+                                                    field-level-help={attr.helpText}
+                                                    readonly>
+                                                </lightning-input>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template lwc:else>
+                                    <p class="slds-m-top_medium slds-text-body_small slds-text-color_weak">
+                                        No reference values are configured for this product family in the Marketing Dictionary.
+                                    </p>
+                                </template>
                             </div>
                         </template>
                     </template>
 
-                    <!-- STEP 3: Summary -->
-                    <template lwc:if={isStep3}>
+                    <!-- STEP 4: Summary -->
+                    <template lwc:if={isStep4}>
                         <div class="form-module-card slds-m-bottom_large">
                             <span class="module-header-title">Summary</span>
                             <div class="summary-grid slds-m-top_medium">
@@ -637,6 +755,10 @@
                                 <div class="summary-row">
                                     <span class="summary-label">Offer Name</span>
                                     <span class="summary-value">{generatedOfferName}</span>
+                                </div>
+                                <div class="summary-row">
+                                    <span class="summary-label">Locale</span>
+                                    <span class="summary-value">{summaryLocale}</span>
                                 </div>
                                 <div class="summary-row">
                                     <span class="summary-label">Country Code</span>

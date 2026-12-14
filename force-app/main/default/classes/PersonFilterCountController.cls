@@ -76,6 +76,46 @@ public with sharing class PersonFilterCountController {
         }
     }
 
+    /** Validates a Channel Consent definition and returns the SQL that will be run (no query is executed). */
+    @AuraEnabled
+    public static String previewConsentSql(
+        String individualFilterJson,
+        String relatedDmo,
+        String relatedJoinJson,
+        String relatedFilterJson
+    ) {
+        try {
+            return Data360PersonFilterService.buildConsentCountSql(
+                individualFilterJson,
+                relatedDmo,
+                relatedJoinJson,
+                relatedFilterJson
+            );
+        } catch (Exception e) {
+            throw auraError(e);
+        }
+    }
+
+    /** Counts unified individuals matching a Channel Consent definition. */
+    @AuraEnabled
+    public static Long countConsentDefinition(
+        String individualFilterJson,
+        String relatedDmo,
+        String relatedJoinJson,
+        String relatedFilterJson
+    ) {
+        try {
+            return Data360PersonFilterService.countConsent(
+                individualFilterJson,
+                relatedDmo,
+                relatedJoinJson,
+                relatedFilterJson
+            );
+        } catch (Exception e) {
+            throw auraError(e);
+        }
+    }
+
     /** The last stored total, so the Person tab can show it before any Data360 call. */
     @AuraEnabled
     public static Map<String, Object> getStoredTotal() {

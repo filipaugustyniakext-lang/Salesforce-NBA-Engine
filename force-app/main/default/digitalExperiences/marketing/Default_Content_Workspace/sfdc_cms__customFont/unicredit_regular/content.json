@@ -1,0 +1,17 @@
+{
+  "type" : "sfdc_cms__customFont",
+  "title" : "unicredit-regular.woff",
+  "contentBody" : {
+    "fallbackFont" : "arial",
+    "sfdc_cms:media" : {
+      "source" : {
+        "fileSize" : 31112.0,
+        "mimeType" : "font/woff",
+        "ref" : "0sNds000000SrW1EAK",
+        "size" : 31112,
+        "type" : "file"
+      }
+    }
+  },
+  "urlName" : "unicredit-regular-woff"
+}

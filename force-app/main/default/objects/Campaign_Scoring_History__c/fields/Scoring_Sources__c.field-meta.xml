@@ -3,7 +3,7 @@
     <fullName>Scoring_Sources__c</fullName>
     <description>Which sources exist for this pair: APR, ML or APR, ML (both).</description>
     <externalId>false</externalId>
-    <formula>IF(ISPICKVAL(Apriori_Status__c, ''), '', 'APR') &amp; IF(OR(ISPICKVAL(Apriori_Status__c, ''), ISPICKVAL(ML_Status__c, '')), '', ', ') &amp; IF(ISPICKVAL(ML_Status__c, ''), '', 'ML')</formula>
+    <formula>IF(ISPICKVAL(Apriori_Status__c, &apos;&apos;), &apos;&apos;, &apos;APR&apos;) &amp; IF(OR(ISPICKVAL(Apriori_Status__c, &apos;&apos;), ISPICKVAL(ML_Status__c, &apos;&apos;)), &apos;&apos;, &apos;, &apos;) &amp; IF(ISPICKVAL(ML_Status__c, &apos;&apos;), &apos;&apos;, &apos;ML&apos;)</formula>
     <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
     <label>Scoring Sources</label>
     <required>false</required>

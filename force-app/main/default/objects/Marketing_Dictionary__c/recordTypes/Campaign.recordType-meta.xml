@@ -217,6 +217,44 @@
         </values>
     </picklistValues>
     <picklistValues>
+        <picklist>Tag_Dimension__c</picklist>
+        <values>
+            <fullName>CTA Intensity</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Context</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Formality Tone</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Styling</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Value Proposition</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Tag_Sub_Group__c</picklist>
+        <values>
+            <fullName>Lifestyle</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Seasonality</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Trigger</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
         <picklist>Timing_Evaluation_Type__c</picklist>
         <values>
             <fullName>Duration</fullName>

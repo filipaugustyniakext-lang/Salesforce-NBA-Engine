@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Commit_Timestamp_Exact__c</fullName>
+    <label>Commit Timestamp Exact</label>
+    <mktDataModelFieldAttributes>
+        <definitionCreationType>Activation_Audience</definitionCreationType>
+        <isDynamicLookup>false</isDynamicLookup>
+        <labelOverride>Commit Timestamp Exact</labelOverride>
+        <masterLabel>Commit Timestamp Exact</masterLabel>
+        <refAttrDeveloperName>Commit_Timestamp_Exact</refAttrDeveloperName>
+        <usageTag>None</usageTag>
+    </mktDataModelFieldAttributes>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

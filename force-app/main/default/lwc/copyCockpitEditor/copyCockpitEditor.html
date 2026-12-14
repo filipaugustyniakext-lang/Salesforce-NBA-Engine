@@ -7,13 +7,13 @@
         </div>
     </template>
 
-    <!-- ── Error ──────────────────────────────────────────────────────────── -->
+    <!-- ── Error / not ready ──────────────────────────────────────────────── -->
     <template lwc:elseif={hasError}>
         <div class="editor-error">
-            <lightning-icon icon-name="utility:error" size="medium" class="slds-m-bottom_small editor-error-icon"></lightning-icon>
-            <p class="slds-text-heading_small slds-m-bottom_x-small">Failed to load message</p>
+            <lightning-icon icon-name="utility:info" size="medium" class="slds-m-bottom_small editor-error-icon"></lightning-icon>
+            <p class="slds-text-heading_small slds-m-bottom_x-small">Editor cannot be loaded yet</p>
             <p class="slds-text-body_regular slds-text-color_weak">{errorMsg}</p>
-            <lightning-button label="Back to list" icon-name="utility:back" onclick={handleBack} class="slds-m-top_medium"></lightning-button>
+            <lightning-button label="Close" icon-name="utility:close" onclick={handleBack} class="slds-m-top_medium"></lightning-button>
         </div>
     </template>
 

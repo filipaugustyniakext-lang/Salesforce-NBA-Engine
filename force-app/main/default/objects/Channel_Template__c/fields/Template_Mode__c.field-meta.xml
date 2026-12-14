@@ -3,6 +3,7 @@
     <fullName>Template_Mode__c</fullName>
     <label>Template Mode</label>
     <required>false</required>
+    <trackTrending>false</trackTrending>
     <type>Picklist</type>
     <valueSet>
         <restricted>true</restricted>

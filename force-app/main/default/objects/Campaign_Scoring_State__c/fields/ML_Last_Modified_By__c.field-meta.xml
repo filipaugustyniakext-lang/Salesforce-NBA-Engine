@@ -8,7 +8,6 @@
     <relationshipLabel>Campaign Scoring States (ML)</relationshipLabel>
     <relationshipName>Campaign_Scoring_States_MLBy</relationshipName>
     <required>false</required>
-    <trackHistory>false</trackHistory>
     <trackTrending>false</trackTrending>
     <type>Lookup</type>
 </CustomField>

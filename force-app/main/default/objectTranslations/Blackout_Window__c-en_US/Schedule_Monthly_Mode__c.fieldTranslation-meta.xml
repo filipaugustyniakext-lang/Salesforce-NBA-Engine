@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Schedule Monthly Mode --></label>
+    <name>Schedule_Monthly_Mode__c</name>
+    <picklistValues>
+        <masterLabel>On day</masterLabel>
+        <translation><!-- On day --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>On last day</masterLabel>
+        <translation><!-- On last day --></translation>
+    </picklistValues>
+</CustomFieldTranslation>

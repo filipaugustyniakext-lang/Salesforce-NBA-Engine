@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomApplication xmlns="http://soap.sforce.com/2006/04/metadata">
+    <formFactors>Small</formFactors>
+    <formFactors>Large</formFactors>
+    <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
+    <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
+    <isNavTabPersistenceDisabled>false</isNavTabPersistenceDisabled>
+    <isOmniPinnedViewEnabled>false</isOmniPinnedViewEnabled>
+    <label>Marketing Ops</label>
+    <navType>Console</navType>
+    <tabs>standard-Campaign</tabs>
+    <tabs>standard-Task</tabs>
+    <tabs>standard-MarketingTactic</tabs>
+    <tabs>standard-MarketingTacticTemplate</tabs>
+    <tabs>standard-MarketingGoal</tabs>
+    <tabs>standard-MarketingProgram</tabs>
+    <tabs>standard-ApprovalWorkItem</tabs>
+    <tabs>standard-ReviewExecution</tabs>
+    <uiType>Lightning</uiType>
+    <workspaceConfig>
+        <mappings>
+            <tab>standard-ApprovalWorkItem</tab>
+        </mappings>
+        <mappings>
+            <tab>standard-Campaign</tab>
+        </mappings>
+        <mappings>
+            <tab>standard-MarketingGoal</tab>
+        </mappings>
+        <mappings>
+            <tab>standard-MarketingProgram</tab>
+        </mappings>
+        <mappings>
+            <tab>standard-MarketingTactic</tab>
+        </mappings>
+        <mappings>
+            <tab>standard-MarketingTacticTemplate</tab>
+        </mappings>
+        <mappings>
+            <tab>standard-ReviewExecution</tab>
+        </mappings>
+        <mappings>
+            <tab>standard-Task</tab>
+        </mappings>
+    </workspaceConfig>
+</CustomApplication>

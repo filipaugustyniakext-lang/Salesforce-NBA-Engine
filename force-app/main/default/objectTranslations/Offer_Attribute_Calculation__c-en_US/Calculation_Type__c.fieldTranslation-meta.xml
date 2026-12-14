@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Calculation Type --></label>
+    <name>Calculation_Type__c</name>
+    <picklistValues>
+        <masterLabel>Formula</masterLabel>
+        <translation><!-- Formula --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Formula with Bands</masterLabel>
+        <translation><!-- Formula with Bands --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Value Map</masterLabel>
+        <translation><!-- Value Map --></translation>
+    </picklistValues>
+</CustomFieldTranslation>

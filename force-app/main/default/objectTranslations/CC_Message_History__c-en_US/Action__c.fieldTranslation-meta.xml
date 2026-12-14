@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Action --></label>
+    <name>Action__c</name>
+    <picklistValues>
+        <masterLabel>Activated</masterLabel>
+        <translation><!-- Activated --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Created</masterLabel>
+        <translation><!-- Created --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Migrated</masterLabel>
+        <translation><!-- Migrated --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Restored</masterLabel>
+        <translation><!-- Restored --></translation>
+    </picklistValues>
+</CustomFieldTranslation>

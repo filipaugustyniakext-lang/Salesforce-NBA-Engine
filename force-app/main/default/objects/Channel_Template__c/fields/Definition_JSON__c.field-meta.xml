@@ -4,6 +4,7 @@
     <description>Schema v1 template definition. See docs/copy-center/binding-syntax.md.</description>
     <label>Definition JSON</label>
     <length>131072</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>10</visibleLines>
 </CustomField>

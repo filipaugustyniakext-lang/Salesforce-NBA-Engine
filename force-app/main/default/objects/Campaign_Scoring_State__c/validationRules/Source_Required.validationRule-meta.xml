@@ -3,7 +3,7 @@
     <fullName>Source_Required</fullName>
     <active>true</active>
     <description>A pair without any source has no reason to exist.</description>
-    <errorConditionFormula>AND(ISPICKVAL(Apriori_Status__c, ''), ISPICKVAL(ML_Status__c, ''))</errorConditionFormula>
+    <errorConditionFormula>AND(ISPICKVAL(Apriori_Status__c, &apos;&apos;), ISPICKVAL(ML_Status__c, &apos;&apos;))</errorConditionFormula>
     <errorDisplayField>Apriori_Status__c</errorDisplayField>
     <errorMessage>A scoring record needs an apriori source or an ML source.</errorMessage>
 </ValidationRule>

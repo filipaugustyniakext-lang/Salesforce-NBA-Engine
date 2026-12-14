@@ -73,7 +73,34 @@
                     <div class="slds-p-around_medium md-app-root">
                         <template lwc:if={tabCtors.channel}>
                             <lwc:component lwc:is={tabCtors.channel} data-tab="channel"
-                                onchannelactivechange={handleChannelActiveChange}></lwc:component>
+                                onchannelactivechange={handleChannelActiveChange}
+                                onnavigatetoperson={handleNavigateToPerson}></lwc:component>
+                        </template>
+                        <template lwc:else>
+                            <div class="md-tab-loading">
+                                <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                            </div>
+                        </template>
+                    </div>
+                </lightning-tab>
+
+                <lightning-tab value="app" label="App" icon-name="standard:connected_apps" onactive={handleMainTabActive}>
+                    <div class="slds-p-around_medium md-app-root">
+                        <template lwc:if={tabCtors.app}>
+                            <lwc:component lwc:is={tabCtors.app} data-tab="app"></lwc:component>
+                        </template>
+                        <template lwc:else>
+                            <div class="md-tab-loading">
+                                <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                            </div>
+                        </template>
+                    </div>
+                </lightning-tab>
+
+                <lightning-tab value="contentTags" label="Content Tags" icon-name="standard:topic2" onactive={handleMainTabActive}>
+                    <div class="slds-p-around_medium md-app-root">
+                        <template lwc:if={tabCtors.contentTags}>
+                            <lwc:component lwc:is={tabCtors.contentTags} data-tab="contentTags"></lwc:component>
                         </template>
                         <template lwc:else>
                             <div class="md-tab-loading">

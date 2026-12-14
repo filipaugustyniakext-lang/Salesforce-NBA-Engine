@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <help><!-- Priority from 1 to 1000 (1 - top prio) --></help>
+    <label><!-- Priority --></label>
+    <name>Priority__c</name>
+</CustomFieldTranslation>

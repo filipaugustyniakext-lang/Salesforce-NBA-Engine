@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Source --></label>
+    <name>Source__c</name>
+    <picklistValues>
+        <masterLabel>Copy Center Save</masterLabel>
+        <translation><!-- Copy Center Save --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>On-Demand Sync</masterLabel>
+        <translation><!-- On-Demand Sync --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>REST Future</masterLabel>
+        <translation><!-- REST Future --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>SOAP Queueable</masterLabel>
+        <translation><!-- SOAP Queueable --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>Scheduled Apex Job</masterLabel>
+        <translation><!-- Scheduled Apex Job --></translation>
+    </picklistValues>
+</CustomFieldTranslation>

@@ -4,6 +4,7 @@
     <columns>ACCOUNT.NAME</columns>
     <columns>ACCOUNT.PHONE1</columns>
     <columns>PC_EMAIL</columns>
+    <columns>gcp_externalCustomerId__pc</columns>
     <columns>ACCOUNT.TYPE</columns>
     <columns>gcp_branch__pc</columns>
     <columns>gcp_Customer_Status__pc</columns>

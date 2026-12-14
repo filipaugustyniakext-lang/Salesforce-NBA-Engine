@@ -898,3 +898,8 @@ button.cockpit-template-action:disabled lightning-icon {
     padding: 0.15rem 0.4rem;
     border-radius: 0.2rem;
 }
+
+.cockpit-tabs {
+    padding: 0 var(--slds-g-spacing-4, 1rem);
+    background: #fff;
+}

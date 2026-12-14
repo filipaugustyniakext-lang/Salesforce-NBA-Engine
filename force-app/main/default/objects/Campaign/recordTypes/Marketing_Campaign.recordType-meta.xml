@@ -74,7 +74,7 @@
     <picklistValues>
         <picklist>Status</picklist>
         <values>
-            <fullName>Active</fullName>
+            <fullName>Archived</fullName>
             <default>false</default>
         </values>
         <values>
@@ -82,8 +82,12 @@
             <default>false</default>
         </values>
         <values>
-            <fullName>Planned</fullName>
+            <fullName>Draft</fullName>
             <default>true</default>
+        </values>
+        <values>
+            <fullName>Live</fullName>
+            <default>false</default>
         </values>
         <values>
             <fullName>Suspended</fullName>

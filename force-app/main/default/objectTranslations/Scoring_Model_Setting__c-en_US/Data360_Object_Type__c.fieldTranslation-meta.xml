@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label><!-- Data360 Object Type --></label>
+    <name>Data360_Object_Type__c</name>
+    <picklistValues>
+        <masterLabel>DLO</masterLabel>
+        <translation><!-- DLO --></translation>
+    </picklistValues>
+    <picklistValues>
+        <masterLabel>DMO</masterLabel>
+        <translation><!-- DMO --></translation>
+    </picklistValues>
+</CustomFieldTranslation>

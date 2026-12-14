@@ -968,25 +968,33 @@
 
                                             <!-- Interactive list builder table -->
                                             <div class="slds-scrollable slds-grow offer-list-builder-scroll">
-                                                <div class="slds-scrollable_none">
+                                                <div class="offer-list-table-wrap">
                                                     <table
                                                         aria-multiselectable="true"
-                                                        class="slds-table slds-table_header-hidden slds-no-row-hover slds-table_bordered"
+                                                        class="slds-table slds-table_header-hidden slds-no-row-hover slds-table_bordered offer-list-table"
                                                         role="grid"
                                                         aria-label="Matching Active Offers">
+                                                        <colgroup>
+                                                            <col class="offer-list-col-select" />
+                                                            <col class="offer-list-col-name" />
+                                                            <col class="offer-list-col-expand" />
+                                                            <col class="offer-list-col-open" />
+                                                        </colgroup>
                                                         <thead class="slds-assistive-text">
                                                             <tr class="slds-line-height_reset">
-                                                                <th scope="col" style="width:3.75rem"></th>
-                                                                <th scope="col"><div class="slds-truncate" title="Offer Name">Offer Name</div></th>
-                                                                <th scope="col" style="width:6rem"><div class="slds-truncate" title="Actions">Actions</div></th>
+                                                                <th scope="col" class="offer-list-col-select">Select</th>
+                                                                <th scope="col" class="offer-list-col-name">Offer Name</th>
+                                                                <th scope="col" class="offer-list-col-expand">Expand</th>
+                                                                <th scope="col" class="offer-list-col-open">Open</th>
                                                             </tr>
                                                         </thead>
                                                         <tbody>
                                                             <template lwc:if={filteredMatchingOffers.length}>
                                                                 <template for:each={filteredMatchingOffers} for:item="offer">
                                                                     <tr key={offer.id} aria-selected={offer.selected} class={offer.rowClass}>
-                                                                        <td class="slds-text-align_right" role="gridcell" style="width:3.75rem">
+                                                                        <td class="offer-list-col-select" role="gridcell">
                                                                             <button
+                                                                                type="button"
                                                                                 class="slds-button slds-button_icon slds-button_icon-border-filled offer-add-btn"
                                                                                 data-id={offer.id}
                                                                                 title={offer.toggleTitle}
@@ -995,23 +1003,95 @@
                                                                                 <span class="slds-assistive-text">{offer.toggleAssistive}</span>
                                                                             </button>
                                                                         </td>
-                                                                        <td role="gridcell" class="slds-p-horizontal_medium">
+                                                                        <td role="gridcell" class="slds-p-horizontal_small offer-list-col-name">
                                                                             <div class="offer-name-cell">
-                                                                                <span class="slds-truncate slds-truncate_container_75 offer-name-text" title={offer.name}>{offer.name}</span>
+                                                                                <span class="slds-truncate offer-name-text" title={offer.name}>{offer.name}</span>
                                                                                 <span class="fon-tooltip-container offer-match-tooltip" data-tooltip={offer.matchReason} tabindex="0" onclick={handleIconClick}>
                                                                                     <lightning-icon icon-name="utility:info" size="x-small" class="fon-info-icon" alternative-text="Why this offer matches"></lightning-icon>
                                                                                 </span>
                                                                             </div>
                                                                         </td>
-                                                                        <td class="slds-text-align_right slds-p-horizontal_x-small" role="gridcell" style="width:6rem">
-                                                                            <lightning-button data-id={offer.id} label="Modify" title="Modify Offer" icon-name="utility:new_window" class="slds-m-left_x-small"></lightning-button>
+                                                                        <td class="slds-text-align_center offer-list-col-expand" role="gridcell">
+                                                                            <button
+                                                                                type="button"
+                                                                                class="slds-button slds-button_icon offer-expand-btn"
+                                                                                data-id={offer.id}
+                                                                                title={offer.expandTitle}
+                                                                                aria-expanded={offer.expandAriaExpanded}
+                                                                                onclick={handleOfferPreviewToggle}>
+                                                                                <lightning-icon icon-name={offer.expandIcon} size="xx-small" alternative-text={offer.expandTitle}></lightning-icon>
+                                                                                <span class="slds-assistive-text">{offer.expandAssistive}</span>
+                                                                            </button>
+                                                                        </td>
+                                                                        <td class="slds-text-align_right offer-list-col-open offer-list-open-cell" role="gridcell">
+                                                                            <button
+                                                                                type="button"
+                                                                                class="slds-button slds-button_icon slds-button_icon-border"
+                                                                                data-id={offer.id}
+                                                                                title="Open offer in new tab"
+                                                                                onclick={handleModifyOffer}>
+                                                                                <lightning-icon icon-name="utility:chevronright" size="xx-small" alternative-text="Open offer in new tab"></lightning-icon>
+                                                                                <span class="slds-assistive-text">Open offer in new tab</span>
+                                                                            </button>
+                                                                        </td>
+                                                                    </tr>
+                                                                    <tr key={offer.previewRowKey} class={offer.previewRowClass} aria-hidden={offer.previewAriaHidden}>
+                                                                        <td colspan="4" role="gridcell" class="offer-preview-cell">
+                                                                            <div class="offer-preview-panel">
+                                                                                <template lwc:if={offer.isPreviewLoading}>
+                                                                                    <div class="slds-p-around_small slds-text-align_center">
+                                                                                        <lightning-spinner size="small" alternative-text="Loading offer details"></lightning-spinner>
+                                                                                    </div>
+                                                                                </template>
+                                                                                <template lwc:elseif={offer.previewError}>
+                                                                                    <p class="slds-text-color_weak slds-p-around_small">{offer.previewError}</p>
+                                                                                </template>
+                                                                                <template lwc:elseif={offer.hasPreview}>
+                                                                                    <div class="offer-preview-badges">
+                                                                                        <span class="slds-badge slds-badge_lightest">{offer.previewStatus}</span>
+                                                                                        <span class="slds-badge slds-badge_lightest">Variant {offer.previewVersion}</span>
+                                                                                        <template lwc:if={offer.previewIsPromo}>
+                                                                                            <span class="slds-badge">Promo</span>
+                                                                                        </template>
+                                                                                        <template lwc:if={offer.previewAttractiveness}>
+                                                                                            <span class="slds-badge slds-badge_lightest">Attractiveness {offer.previewAttractiveness}</span>
+                                                                                        </template>
+                                                                                    </div>
+                                                                                    <dl class="offer-preview-grid">
+                                                                                        <template for:each={offer.previewKeyInfo} for:item="info">
+                                                                                            <div key={info.label} class="offer-preview-kv">
+                                                                                                <dt class="offer-preview-label">{info.label}</dt>
+                                                                                                <dd class="offer-preview-value" title={info.value}>{info.value}</dd>
+                                                                                            </div>
+                                                                                        </template>
+                                                                                    </dl>
+                                                                                    <template lwc:if={offer.hasPreviewParameters}>
+                                                                                        <div class="offer-preview-params">
+                                                                                            <div class="offer-preview-params-title">Key parameters</div>
+                                                                                            <dl class="offer-preview-grid">
+                                                                                                <template for:each={offer.previewParameters} for:item="param">
+                                                                                                    <div key={param.label} class="offer-preview-kv">
+                                                                                                        <dt class="offer-preview-label">{param.label}</dt>
+                                                                                                        <dd class="offer-preview-value" title={param.value}>{param.value}</dd>
+                                                                                                    </div>
+                                                                                                </template>
+                                                                                            </dl>
+                                                                                            <template lwc:if={offer.hasMorePreviewParams}>
+                                                                                                <p class="slds-text-body_small slds-text-color_weak slds-m-top_x-small">
+                                                                                                    +{offer.previewMoreParamCount} more on the offer record ›
+                                                                                                </p>
+                                                                                            </template>
+                                                                                        </div>
+                                                                                    </template>
+                                                                                </template>
+                                                                            </div>
                                                                         </td>
                                                                     </tr>
                                                                 </template>
                                                             </template>
                                                             <template lwc:else>
                                                                 <tr>
-                                                                    <td colspan="3" class="slds-text-align_center slds-text-color_weak slds-p-vertical_medium">
+                                                                    <td colspan="4" class="slds-text-align_center slds-text-color_weak slds-p-vertical_medium">
                                                                         <template lwc:if={isLoadingOffers}>Loading…</template>
                                                                         <template lwc:else>No active offers currently match the selected families.</template>
                                                                     </td>
@@ -1096,7 +1176,7 @@
                                                         </div>
                                                     </div>
                                                     <div class="copy-assignment-list-scroll">
-                                                        <div class="slds-scrollable_none">
+                                                        <div class="copy-assignment-table-wrap">
                                                             <table
                                                                 aria-multiselectable="true"
                                                                 class="slds-table slds-table_cell-buffer slds-table_bordered copy-assignment-table"
@@ -1105,7 +1185,7 @@
                                                                 <thead>
                                                                     <tr class="slds-line-height_reset">
                                                                         <th scope="col" class="copy-assignment-col-select" aria-label="Select"></th>
-                                                                        <th scope="col"><div class="slds-truncate" title="Message Name">Message Name</div></th>
+                                                                        <th scope="col" class="copy-assignment-col-name"><div class="slds-truncate" title="Message Name">Message Name</div></th>
                                                                         <th scope="col" class="copy-assignment-col-variant"><div class="slds-truncate" title="Message Variant">Variant #</div></th>
                                                                         <th scope="col" class="copy-assignment-col-weight"><div class="slds-truncate" title="Display Weight">Weight</div></th>
                                                                         <th scope="col" class="copy-assignment-col-normalized"><div class="slds-truncate" title="Normalized Weight">Normalized Weight</div></th>
@@ -1142,15 +1222,15 @@
                                                                                 <td role="gridcell">
                                                                                     <span class={variant.statusClass}>{variant.status}</span>
                                                                                 </td>
-                                                                                <td class="slds-text-align_right" role="gridcell">
+                                                                                <td class="slds-text-align_right copy-assignment-open-cell" role="gridcell">
                                                                                     <button
                                                                                         type="button"
                                                                                         class="slds-button slds-button_icon slds-button_icon-border"
                                                                                         data-id={variant.id}
-                                                                                        title="Open in Copy Center"
+                                                                                        title="Open in Copy Editor"
                                                                                         onclick={handleCopyVariantPreview}>
-                                                                                        <lightning-icon icon-name="utility:chevronright" size="xx-small" alternative-text="Open in Copy Center"></lightning-icon>
-                                                                                        <span class="slds-assistive-text">Open in Copy Center</span>
+                                                                                        <lightning-icon icon-name="utility:chevronright" size="xx-small" alternative-text="Open in Copy Editor"></lightning-icon>
+                                                                                        <span class="slds-assistive-text">Open in Copy Editor</span>
                                                                                     </button>
                                                                                 </td>
                                                                             </tr>

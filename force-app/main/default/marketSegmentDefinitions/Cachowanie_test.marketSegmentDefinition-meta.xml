@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MarketSegmentDefinition xmlns="http://soap.sforce.com/2006/04/metadata">
+    <includeCriteria>{&quot;type&quot;:&quot;TextComparison&quot;,&quot;path&quot;:null,&quot;joinPath&quot;:null,&quot;subject&quot;:{&quot;objectApiName&quot;:&quot;GCP_EXTERNAL_CUSTOMER_DMO__dlm&quot;,&quot;fieldApiName&quot;:&quot;cstmr_id__c&quot;},&quot;selfReference&quot;:false,&quot;operator&quot;:&quot;in&quot;,&quot;subjectFieldDataType&quot;:&quot;TEXT&quot;,&quot;subjectFieldBusinessType&quot;:&quot;TEXT&quot;,&quot;subjectFieldSourceType&quot;:&quot;DIRECT&quot;,&quot;values&quot;:[&quot;b4170a9d-160d-4ef1-a6e3-79ac9136f5a7&quot;,&quot;50daba91-96dc-4f22-85d1-4dbcc1f0f2b9&quot;,&quot;dd3473a4-2051-41af-b00e-fdfd2d5c9cc9&quot;,&quot;f0a338f0-188b-4b61-8ec1-410484a2e1bd&quot;]}</includeCriteria>
+    <masterLabel>Cachowanie_test</masterLabel>
+    <segmentOn>GCP_EXTERNAL_CUSTOMER_DMO__dlm</segmentOn>
+    <segmentType>UI</segmentType>
+</MarketSegmentDefinition>

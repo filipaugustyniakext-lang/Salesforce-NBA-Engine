@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Commit_Timestamp_Truncated__c</fullName>
+    <label>Commit Timestamp Truncated</label>
+    <mktDataModelFieldAttributes>
+        <definitionCreationType>Activation_Audience</definitionCreationType>
+        <isDynamicLookup>false</isDynamicLookup>
+        <labelOverride>Commit Timestamp Truncated</labelOverride>
+        <masterLabel>Commit Timestamp Truncated</masterLabel>
+        <refAttrDeveloperName>Commit_Timestamp_Truncated</refAttrDeveloperName>
+        <usageTag>None</usageTag>
+    </mktDataModelFieldAttributes>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

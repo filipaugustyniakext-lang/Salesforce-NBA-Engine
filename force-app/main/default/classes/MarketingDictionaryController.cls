@@ -303,6 +303,34 @@ public with sharing class MarketingDictionaryController {
         ];
     }
 
+    /**
+     * Distinct Banner App Intent names (Dictionary App → App → Intents) for CTA Intent pickers.
+     * Values are Channel_Banner_Intent__c.Name strings stored on Offer_Version__c.CTA_Intent__c.
+     */
+    @AuraEnabled(cacheable=true)
+    public static List<Map<String, String>> getBannerIntentOptions() {
+        List<Map<String, String>> options = new List<Map<String, String>>();
+        Set<String> seen = new Set<String>();
+        for (Channel_Banner_Intent__c row : [
+            SELECT Name
+            FROM Channel_Banner_Intent__c
+            WHERE Name != null
+            ORDER BY Name ASC
+            LIMIT 2000
+        ]) {
+            String intentName = row.Name;
+            if (String.isBlank(intentName) || seen.contains(intentName)) {
+                continue;
+            }
+            seen.add(intentName);
+            options.add(new Map<String, String>{
+                'label' => intentName,
+                'value' => intentName
+            });
+        }
+        return options;
+    }
+
     @AuraEnabled(cacheable=true)
     public static List<Marketing_Dictionary__c> getChannelDictionaryRecords() {
         return [

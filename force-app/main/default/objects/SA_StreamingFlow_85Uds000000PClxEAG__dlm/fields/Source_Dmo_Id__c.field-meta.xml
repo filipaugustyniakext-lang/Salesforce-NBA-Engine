@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Source_Dmo_Id__c</fullName>
+    <label>Source Dmo Id</label>
+    <length>60</length>
+    <mktDataModelFieldAttributes>
+        <definitionCreationType>Activation_Audience</definitionCreationType>
+        <isDynamicLookup>false</isDynamicLookup>
+        <labelOverride>Source Dmo Id</labelOverride>
+        <masterLabel>Source Dmo Id</masterLabel>
+        <refAttrDeveloperName>Source_Dmo_Id</refAttrDeveloperName>
+        <usageTag>None</usageTag>
+    </mktDataModelFieldAttributes>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

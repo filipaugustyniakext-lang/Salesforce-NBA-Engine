@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomFieldTranslation xmlns="http://soap.sforce.com/2006/04/metadata">
+    <help><!-- Prefilled when campaign and Copy Center message names are generated. Only one locale can be the default. --></help>
+    <label><!-- Is Default --></label>
+    <name>Is_Default__c</name>
+</CustomFieldTranslation>

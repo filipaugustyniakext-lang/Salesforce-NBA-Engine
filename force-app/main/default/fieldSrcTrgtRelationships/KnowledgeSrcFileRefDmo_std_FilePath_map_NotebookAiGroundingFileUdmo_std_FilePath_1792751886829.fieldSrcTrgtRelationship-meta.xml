@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FieldSrcTrgtRelationship xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <definitionCreationType>Standard</definitionCreationType>
+    <lookupFieldName>KnowledgeSrcFileRefDmo_std__dlm.rel_1792751886829_end__c</lookupFieldName>
+    <masterLabel>KnowledgeSrcFileRefDmo_std_FilePath_map_NotebookAiGroundingFileUdmo_std_FilePath_1792751886829</masterLabel>
+    <owner>DataCloud</owner>
+    <relationshipCardinality>OneToOne</relationshipCardinality>
+    <sourceFieldName>KnowledgeSrcFileRefDmo_std__dlm.FilePath__c</sourceFieldName>
+    <targetEntity xsi:nil="true"/>
+    <targetFieldName>NotebookAiGroundingFileUdmo_std__dlm.FilePath__c</targetFieldName>
+</FieldSrcTrgtRelationship>
