@@ -25,6 +25,8 @@ import scoreOffer from '@salesforce/apex/OfferAttractivenessCalculator.scoreOffe
 import scoreIssues from '@salesforce/apex/OfferAttractivenessCalculator.scoreIssues';
 import getActiveLocales from '@salesforce/apex/MarketingDictionaryController.getActiveLocales';
 import getBannerIntentOptions from '@salesforce/apex/MarketingDictionaryController.getBannerIntentOptions';
+import getProductFamilyCustomerTypes from '@salesforce/apex/MarketingDictionaryController.getProductFamilyCustomerTypes';
+import getProductFamilyByRecordType from '@salesforce/apex/MarketingDictionaryController.getProductFamilyByRecordType';
 import getSalesforceLocales from '@salesforce/apex/SalesforceLocaleController.getSalesforceLocales';
 import {
     buildLocaleLabelMap,
@@ -137,10 +139,13 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
 
     // selectedCustomerTypes holds Marketing_Dictionary__c Ids (Id-based junction selection).
     @track selectedCustomerTypes = [];
-    // Customer Type dictionary entries [{id, name}] driving the badge options; ctNameById maps
-    // an Id back to its name for name-based product matching and summary display.
+    // Customer Type dictionary entries [{id, name}] for Id↔Name resolution on save/load.
+    // Offering pills are derived like Campaign Wizard from productFamilyCustomerTypes
+    // (only CTs actually linked to active products), not the full dictionary list.
     @track customerTypeDictOptions = [];
     ctNameById = {};
+    @track productFamilyCustomerTypes = {};
+    @track productFamilyByRecordType = {};
     @track selectedProductFamily = '';
     @track selectedProductIds = [];
 
@@ -470,6 +475,26 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         }
         if (error) {
             console.error('Error loading customer types:', error);
+        }
+    }
+
+    @wire(getProductFamilyCustomerTypes)
+    wiredProductFamilyCustomerTypes({ data, error }) {
+        if (data) {
+            this.productFamilyCustomerTypes = data;
+        }
+        if (error) {
+            console.error('Error loading product-family customer types:', error);
+        }
+    }
+
+    @wire(getProductFamilyByRecordType)
+    wiredProductFamilyByRecordType({ data, error }) {
+        if (data) {
+            this.productFamilyByRecordType = data;
+        }
+        if (error) {
+            console.error('Error loading product families by record type:', error);
         }
     }
 
@@ -1058,41 +1083,75 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         return String(this.currentStep);
     }
 
-    // Customer Type — options come from the Marketing Dictionary; value is the dictionary Id.
-    // An offer has one customer type, so once one is picked the others are hidden.
-    get customerTypeOptions() {
-        const picked = this.selectedCustomerTypes;
-        return this.customerTypeDictOptions
-            .filter(o => picked.length === 0 || picked.includes(o.id))
-            .map(o => ({
-            value: o.id,
-            label: o.name,
-            className: this.selectedCustomerTypes.includes(o.id)
-                ? 'ct-badge ct-badge-selected'
-                : 'ct-badge ct-badge-unselected'
-        }));
+    // Name→Id for MD Customer Type definitions (save still uses dictionary Ids).
+    get _customerTypeIdByName() {
+        const map = {};
+        (this.customerTypeDictOptions || []).forEach(o => {
+            if (o && o.name) map[o.name] = o.id;
+        });
+        return map;
     }
 
-    // Wizard-aligned Customer Type pills (same selection state as customerTypeOptions).
-    get offerCustomerTypeFilterOptions() {
-        const picked = this.selectedCustomerTypes;
+    // Same source as Campaign Wizard: unique CT names linked to active product families.
+    // Intersect with MD Customer Type definitions so orphan / unconfigured names stay out.
+    get _offeringCustomerTypeNames() {
+        const types = new Set();
+        Object.values(this.productFamilyCustomerTypes || {}).forEach(arr => {
+            (arr || []).forEach(ct => types.add(ct));
+        });
+        const defined = this._customerTypeIdByName;
+        return [...types].filter(name => defined[name]).sort();
+    }
+
+    // Legacy badge getter kept for any remaining callers.
+    get customerTypeOptions() {
         const readOnly = this.areFieldsReadOnly;
-        return this.customerTypeDictOptions
-            .filter(o => picked.length === 0 || picked.includes(o.id))
-            .map(o => {
-                const isSelected = picked.includes(o.id);
-                const isDisabled = readOnly;
-                let className = 'pf-filter-pill';
-                if (isSelected) className += ' pf-filter-pill-active';
-                if (isDisabled) className += ' pf-filter-pill-disabled';
-                return {
-                    value: o.id,
-                    label: o.name,
-                    isSelected,
-                    isDisabled,
-                    className
-                };
+        return this._offeringCustomerTypeNames.map(name => {
+            const id = this._customerTypeIdByName[name];
+            const isSelected = this.selectedCustomerTypes.includes(id);
+            return {
+                value: id,
+                label: name,
+                className: isSelected
+                    ? 'ct-badge ct-badge-selected'
+                    : (readOnly ? 'ct-badge ct-badge-unselected' : 'ct-badge ct-badge-unselected')
+            };
+        });
+    }
+
+    // Campaign Wizard–aligned Customer Type pills (all linked CTs stay visible).
+    get offerCustomerTypeFilterOptions() {
+        const readOnly = this.areFieldsReadOnly;
+        const idByName = this._customerTypeIdByName;
+        const options = this._offeringCustomerTypeNames.map(name => {
+            const id = idByName[name];
+            const isSelected = this.selectedCustomerTypes.includes(id);
+            let className = 'pf-filter-pill';
+            if (isSelected) className += ' pf-filter-pill-active';
+            if (readOnly) className += ' pf-filter-pill-disabled';
+            return {
+                value: id,
+                label: name,
+                isSelected,
+                isDisabled: readOnly,
+                className
+            };
+        });
+        // Keep a previously saved CT visible if it is no longer linked to any family.
+        (this.selectedCustomerTypes || []).forEach(id => {
+            if (options.some(o => o.value === id)) return;
+            const name = this.ctNameById[id] || id;
+            options.unshift({
+                value: id,
+                label: `${name} (inactive)`,
+                isSelected: true,
+                isDisabled: readOnly,
+                className: readOnly
+                    ? 'pf-filter-pill pf-filter-pill-active pf-filter-pill-disabled'
+                    : 'pf-filter-pill pf-filter-pill-active'
             });
+        });
+        return options;
     }
 
     // Offers target Products only — Service is shown disabled for parity with the wizard filter bar.
@@ -1141,21 +1200,28 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
             .join(', ');
     }
 
-    // Product Families filtered by customer type + Product record type (offers are products only).
+    // Product Families: Campaign Wizard logic — Product record type ∩ selected customer type
+    // via getProductFamilyCustomerTypes / getProductFamilyByRecordType.
     get filteredProductFamilyOptions() {
-        let families = [...this.allProductFamilies];
-
-        if (this.selectedCustomerTypes.length > 0) {
-            const validFamilies = new Set();
-            this.allProducts.forEach(p => {
-                if (!this.productMatchesCustomerType(p)) return;
-                if (!this.productIsOfferRecordType(p)) return;
-                if (p.family) validFamilies.add(p.family);
-            });
-            families = families.filter(f => validFamilies.has(f));
+        if (this.selectedCustomerTypes.length === 0) {
+            return [];
         }
+        const selectedNames = this.selectedCustomerTypes
+            .map(id => this.ctNameById[id])
+            .filter(Boolean);
+        const productRtFamilies = this.productFamilyByRecordType?.Product
+            || this.productFamilyByRecordType?.product
+            || null;
+        let families = Array.isArray(productRtFamilies) && productRtFamilies.length
+            ? [...productRtFamilies]
+            : [...this.allProductFamilies];
 
-        return families.map(f => ({ label: f, value: f }));
+        families = families.filter(family => {
+            const types = this.productFamilyCustomerTypes[family] || [];
+            return selectedNames.some(name => types.includes(name));
+        });
+
+        return families.sort().map(f => ({ label: f, value: f }));
     }
 
     get hasProductFamilySelected() {
@@ -1729,15 +1795,16 @@ export default class OfferManager extends NavigationMixin(LightningElement) {
         if (this.areFieldsReadOnly) return;
         const value = event.currentTarget.dataset.value;
         if (!value) return;
-        this.selectedCustomerTypes = this.selectedCustomerTypes.includes(value)
-            ? this.selectedCustomerTypes.filter(t => t !== value)
-            : [value];
+        // Campaign Wizard: single-select radio behavior (always one CT).
+        this.selectedCustomerTypes = [value];
 
         if (this.selectedProductFamily) {
             const validFamilies = this.filteredProductFamilyOptions.map(f => f.value);
             if (!validFamilies.includes(this.selectedProductFamily)) {
                 this.selectedProductFamily = '';
                 this.selectedProductIds = [];
+                this.offerParams = {};
+                this.mdAttributes = [];
             } else {
                 this.autoSelectProducts();
             }
