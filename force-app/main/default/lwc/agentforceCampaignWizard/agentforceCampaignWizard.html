@@ -974,10 +974,16 @@
                                                         class="slds-table slds-table_header-hidden slds-no-row-hover slds-table_bordered offer-list-table"
                                                         role="grid"
                                                         aria-label="Matching Active Offers">
+                                                        <colgroup>
+                                                            <col class="offer-list-col-select" />
+                                                            <col class="offer-list-col-name" />
+                                                            <col class="offer-list-col-expand" />
+                                                            <col class="offer-list-col-open" />
+                                                        </colgroup>
                                                         <thead class="slds-assistive-text">
                                                             <tr class="slds-line-height_reset">
                                                                 <th scope="col" class="offer-list-col-select">Select</th>
-                                                                <th scope="col">Offer Name</th>
+                                                                <th scope="col" class="offer-list-col-name">Offer Name</th>
                                                                 <th scope="col" class="offer-list-col-expand">Expand</th>
                                                                 <th scope="col" class="offer-list-col-open">Open</th>
                                                             </tr>
@@ -997,7 +1003,7 @@
                                                                                 <span class="slds-assistive-text">{offer.toggleAssistive}</span>
                                                                             </button>
                                                                         </td>
-                                                                        <td role="gridcell" class="slds-p-horizontal_small">
+                                                                        <td role="gridcell" class="slds-p-horizontal_small offer-list-col-name">
                                                                             <div class="offer-name-cell">
                                                                                 <span class="slds-truncate offer-name-text" title={offer.name}>{offer.name}</span>
                                                                                 <span class="fon-tooltip-container offer-match-tooltip" data-tooltip={offer.matchReason} tabindex="0" onclick={handleIconClick}>
