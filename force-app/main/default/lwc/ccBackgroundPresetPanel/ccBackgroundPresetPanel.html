@@ -175,5 +175,38 @@
                 </template>
             </div>
         </template>
+
+        <div class="cc-preset__group">
+            <div class="slds-text-title_bold">Pseudo-elements</div>
+            <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">Enable ::before or ::after and paste its CSS. The rule is added to this zone, the same element the background is applied to.</p>
+            <lightning-input
+                class="slds-m-top_x-small"
+                type="toggle"
+                label="Enable ::before"
+                checked={beforeEnabled}
+                data-pseudo="before"
+                disabled={disabled}
+                message-toggle-active=""
+                message-toggle-inactive=""
+                onchange={handlePseudoToggle}>
+            </lightning-input>
+            <template lwc:if={beforeEnabled}>
+                <lightning-textarea class="slds-m-top_x-small" label="::before CSS" value={beforeCss} data-pseudo="before" placeholder={pseudoPlaceholder} disabled={disabled} onchange={handlePseudoCss}></lightning-textarea>
+            </template>
+            <lightning-input
+                class="slds-m-top_small"
+                type="toggle"
+                label="Enable ::after"
+                checked={afterEnabled}
+                data-pseudo="after"
+                disabled={disabled}
+                message-toggle-active=""
+                message-toggle-inactive=""
+                onchange={handlePseudoToggle}>
+            </lightning-input>
+            <template lwc:if={afterEnabled}>
+                <lightning-textarea class="slds-m-top_x-small" label="::after CSS" value={afterCss} data-pseudo="after" placeholder={pseudoPlaceholder} disabled={disabled} onchange={handlePseudoCss}></lightning-textarea>
+            </template>
+        </div>
     </div>
 </template>

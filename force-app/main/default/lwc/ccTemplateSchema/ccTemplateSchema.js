@@ -244,6 +244,26 @@ export function normalizeBackground(source) {
     };
 }
 
+export function defaultPseudoElements() {
+    return {
+        before: { enabled: false, css: '' },
+        after: { enabled: false, css: '' }
+    };
+}
+
+/** ::before and ::after CSS the author pasted for the zone that carries the background. */
+export function normalizePseudoElements(source) {
+    const base = defaultPseudoElements();
+    const input = source && typeof source === 'object' ? source : {};
+    ['before', 'after'].forEach(name => {
+        base[name] = {
+            enabled: !!input[name]?.enabled,
+            css: input[name]?.css ? String(input[name].css) : ''
+        };
+    });
+    return base;
+}
+
 export function defaultVisibility() {
     return { hideDesktop: false, hideMobile: false };
 }
@@ -513,6 +533,12 @@ export function validateDefinition(definition) {
         });
         const targets = section.targets || {};
         const hasTargets = Object.keys(targets).length > 0;
+        const pseudo = section.pseudoElements || {};
+        ['before', 'after'].forEach(name => {
+            if (pseudo[name]?.enabled && !String(pseudo[name].css || '').trim()) {
+                pushIssue(warnings, section.sectionId, `::${name} is enabled but has no CSS.`);
+            }
+        });
         if ((section.binds || []).includes('background')) {
             if (!hasTargets && !(presets.colors || []).length && !(presets.gradients || []).length) {
                 pushIssue(warnings, section.sectionId, 'Background is bound but no color or gradient presets are configured.');

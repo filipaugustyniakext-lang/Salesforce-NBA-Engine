@@ -5,6 +5,7 @@ import {
     isHexColor,
     defaultBackground,
     normalizeBackground,
+    normalizePseudoElements,
     backgroundImageFromPreset
 } from 'c/ccTemplateSchema';
 import { isolateNativeEvents } from 'c/ccEventGuard';
@@ -252,6 +253,30 @@ export default class CcBackgroundPresetPanel extends LightningElement {
 
     get showDarkMobileImage() {
         return !this.darkMobileUsesDesktop;
+    }
+
+    get pseudo() {
+        return normalizePseudoElements(this._section?.pseudoElements);
+    }
+
+    get beforeEnabled() {
+        return this.pseudo.before.enabled;
+    }
+
+    get afterEnabled() {
+        return this.pseudo.after.enabled;
+    }
+
+    get beforeCss() {
+        return this.pseudo.before.css;
+    }
+
+    get afterCss() {
+        return this.pseudo.after.css;
+    }
+
+    get pseudoPlaceholder() {
+        return "content: '';\nposition: absolute;\nwidth: 100%;\nheight: 100%;\nbackground-color: #000000;\nfilter: none;";
     }
 
     get groups() {
@@ -585,6 +610,27 @@ export default class CcBackgroundPresetPanel extends LightningElement {
                 section.defaults.background = this.backgroundFor(kind, editingId, presetsOf(section));
             }
         }, true);
+    }
+
+    commitPseudo(name, patch) {
+        const section = clone(this._section) || {};
+        const pseudo = normalizePseudoElements(section.pseudoElements);
+        pseudo[name] = { ...pseudo[name], ...patch };
+        section.pseudoElements = pseudo;
+        this.dispatchEvent(new CustomEvent('change', { detail: { section, skipBinds: true } }));
+    }
+
+    handlePseudoToggle(event) {
+        const name = event.target.dataset.pseudo;
+        if (name !== 'before' && name !== 'after') return;
+        const enabled = event.detail?.checked !== undefined ? !!event.detail.checked : !!event.target.checked;
+        this.commitPseudo(name, { enabled });
+    }
+
+    handlePseudoCss(event) {
+        const name = event.target.dataset.pseudo;
+        if (name !== 'before' && name !== 'after') return;
+        this.commitPseudo(name, { css: this.fieldValue(event) });
     }
 
     handleAllow(event) {

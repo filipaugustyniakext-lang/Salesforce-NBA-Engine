@@ -365,6 +365,7 @@ export default class CcSectionSettingsPanel extends LightningElement {
         const section = event.detail?.section;
         if (!section) return;
         this.dispatchEvent(new CustomEvent('sectionchange', { detail: { section } }));
+        if (event.detail?.skipBinds) return;
         this.dispatchEvent(new CustomEvent('bindschange', { detail: { binds: section.binds || [] } }));
     }
 
