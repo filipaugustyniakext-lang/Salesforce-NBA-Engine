@@ -20,6 +20,7 @@ import {
     placeTarget,
     removeTarget,
     setSectionBinds,
+    applySpacingStyle,
     setRowAsColumn,
     pendingTargets
 } from 'c/ccElementMarking';
@@ -687,6 +688,31 @@ export default class CcBindingWorkspace extends LightningElement {
         this.html = result.html;
         this.reparse();
         return true;
+    }
+
+    handleSpacingChange(event) {
+        const section = this.settingsSection;
+        const node = this.settingsNode;
+        if (!section || node === null) return;
+        const detail = event.detail || {};
+        this.patchSection(section.sectionId, item => {
+            item.defaults = {
+                ...(item.defaults || {}),
+                padding: detail.active ? detail.padding : null,
+                margin: detail.active ? detail.margin : null
+            };
+            const targets = { ...(item.targets || {}) };
+            if (detail.active && detail.allowPadding) targets.padding = { fallback: detail.paddingCss || '' };
+            if (detail.active && detail.allowMargin) targets.margin = { fallback: detail.marginCss || '' };
+            item.targets = targets;
+        });
+        this.applyHtmlChange(applySpacingStyle(this.html, node, {
+            active: !!detail.active,
+            paddingCss: detail.paddingCss || '0px',
+            marginCss: detail.marginCss || '0px',
+            allowPadding: !!detail.allowPadding,
+            allowMargin: !!detail.allowMargin
+        }));
     }
 
     handleBindsChange(event) {

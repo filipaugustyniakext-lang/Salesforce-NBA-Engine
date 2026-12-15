@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { TARGET_TOKENS, TARGET_LABELS } from 'c/ccTemplateSchema';
+import { TARGET_TOKENS, TARGET_LABELS, normalizeSpacing, defaultSpacing, sidesFromCss } from 'c/ccTemplateSchema';
 import { isolateNativeEvents } from 'c/ccEventGuard';
 
 const LEVEL_LABELS = { container: 'container', row: 'row', column: 'column' };
@@ -24,11 +24,9 @@ const GROUP_NOTES = {
 };
 
 /**
- * Step 2 of a content block or single-block template: for the selected container, row or column choose the settings
- * marketers can change and tell where each value goes in the HTML. The existing declaration in the element's style
- * becomes the placeholder and its value the fallback; settings without one get a declaration added.
- * Emits bindschange { binds }, place { target, fallback }, unplace { target }, fallbackchange { target, fallback },
- * sectionchange { section }, next.
+ * Step 2 of a content block or single-block template. Settings are tabs. Each tab starts disabled.
+ * Padding and margin share one tab: defaults are edited on the box, and each can be opened to marketers.
+ * Emits spacingchange, bindschange { binds }, place, unplace, fallbackchange, sectionchange, nosections, next.
  */
 export default class CcSectionSettingsPanel extends LightningElement {
     connectedCallback() {
@@ -57,6 +55,14 @@ export default class CcSectionSettingsPanel extends LightningElement {
         return this.section?.level === 'column' || !!this.section?.asColumn;
     }
 
+    get isRow() {
+        return this.section?.level === 'row';
+    }
+
+    get zoneName() {
+        return this.section?.label || this.section?.sectionId || 'Content zone';
+    }
+
     get settingsDisabled() {
         return this.disabled || this.noSections;
     }
@@ -69,16 +75,8 @@ export default class CcSectionSettingsPanel extends LightningElement {
         return this.isColumnZone && (this.noSections || this.canContinue);
     }
 
-    get bindOptions() {
-        return BIND_OPTIONS.filter(option => option.value !== 'column-direction' || this.section?.level === 'row');
-    }
-
     get binds() {
         return this.section?.binds || [];
-    }
-
-    get hasBinds() {
-        return this.binds.length > 0;
     }
 
     get style() {
@@ -160,12 +158,215 @@ export default class CcSectionSettingsPanel extends LightningElement {
         return (this.errors || []).length > 0;
     }
 
-    get hasDefaults() {
-        return this.hasBinds;
+    get backgroundGroup() {
+        return this.groups.find(group => group.key === 'background') || null;
     }
 
-    handleBinds(event) {
-        this.dispatchEvent(new CustomEvent('bindschange', { detail: { binds: event.detail.value } }));
+    get spacingEnabled() {
+        const defaults = this.section?.defaults || {};
+        return !!(defaults.padding || defaults.margin || this.binds.includes('padding') || this.binds.includes('margin'));
+    }
+
+    get backgroundEnabled() {
+        return this.binds.includes('background');
+    }
+
+    get visibilityEnabled() {
+        return this.binds.includes('hide');
+    }
+
+    get columnsEnabled() {
+        return this.binds.includes('column-direction');
+    }
+
+    get allowPadding() {
+        return this.binds.includes('padding');
+    }
+
+    get allowMargin() {
+        return this.binds.includes('margin');
+    }
+
+    get spacingToggleLabel() {
+        return this.spacingEnabled ? 'Disable this setting' : 'Enable this setting';
+    }
+
+    get backgroundToggleLabel() {
+        return this.backgroundEnabled ? 'Disable this setting' : 'Enable this setting';
+    }
+
+    get visibilityToggleLabel() {
+        return this.visibilityEnabled ? 'Disable this setting' : 'Enable this setting';
+    }
+
+    get columnsToggleLabel() {
+        return this.columnsEnabled ? 'Disable this setting' : 'Enable this setting';
+    }
+
+    get spacingFieldsDisabled() {
+        return this.settingsDisabled || !this.spacingEnabled;
+    }
+
+    get spacingBodyClass() {
+        return this.spacingFieldsDisabled ? 'cc-settings__tab-body cc-settings__body_muted' : 'cc-settings__tab-body';
+    }
+
+    get backgroundBodyClass() {
+        return this.settingsDisabled || !this.backgroundEnabled ? 'cc-settings__tab-body cc-settings__body_muted' : 'cc-settings__tab-body';
+    }
+
+    get visibilityBodyClass() {
+        return this.settingsDisabled || !this.visibilityEnabled ? 'cc-settings__tab-body cc-settings__body_muted' : 'cc-settings__tab-body';
+    }
+
+    get columnsBodyClass() {
+        return this.settingsDisabled || !this.columnsEnabled ? 'cc-settings__tab-body cc-settings__body_muted' : 'cc-settings__tab-body';
+    }
+
+    get paddingTop() { return this.box('padding').top; }
+    get paddingRight() { return this.box('padding').right; }
+    get paddingBottom() { return this.box('padding').bottom; }
+    get paddingLeft() { return this.box('padding').left; }
+    get paddingLocked() { return this.box('padding').chained; }
+    get paddingLockIcon() { return this.box('padding').lockIcon; }
+    get paddingLockTitle() { return this.box('padding').lockTitle; }
+
+    get marginTop() { return this.box('margin').top; }
+    get marginRight() { return this.box('margin').right; }
+    get marginBottom() { return this.box('margin').bottom; }
+    get marginLeft() { return this.box('margin').left; }
+    get marginLocked() { return this.box('margin').chained; }
+    get marginLockIcon() { return this.box('margin').lockIcon; }
+    get marginLockTitle() { return this.box('margin').lockTitle; }
+
+    box(kind) {
+        const sides = this.liveSpacing(kind).desktop;
+        const chained = !!sides.chained;
+        return {
+            ...sides,
+            chained,
+            lockIcon: chained ? 'utility:lock' : 'utility:unlock',
+            lockTitle: chained
+                ? 'Sides are locked. Unlock to set each side separately.'
+                : 'Lock sides. The top value is copied to every side.'
+        };
+    }
+
+    liveSpacing(kind) {
+        const saved = this.section?.defaults?.[kind];
+        if (saved) return normalizeSpacing(saved);
+        return this.spacingFromStyle(kind) || defaultSpacing(0);
+    }
+
+    spacingFromStyle(kind) {
+        const raw = this.style[kind];
+        const text = raw && !String(raw).includes('{{cc-') ? raw : this.section?.targets?.[kind]?.fallback;
+        const sides = sidesFromCss(text);
+        return sides ? normalizeSpacing({ desktop: sides, mobile: { inheritFromDesktop: true } }) : null;
+    }
+
+    cssOf(spacing) {
+        const sides = normalizeSpacing(spacing).desktop;
+        return `${sides.top}px ${sides.right}px ${sides.bottom}px ${sides.left}px`;
+    }
+
+    emitSpacing({ active, padding, margin, allowPadding, allowMargin }) {
+        this.dispatchEvent(new CustomEvent('spacingchange', {
+            detail: {
+                active,
+                padding,
+                margin,
+                allowPadding,
+                allowMargin,
+                paddingCss: padding ? this.cssOf(padding) : this.cssOf(this.liveSpacing('padding')),
+                marginCss: margin ? this.cssOf(margin) : this.cssOf(this.liveSpacing('margin'))
+            }
+        }));
+    }
+
+    handleSpacingToggle(event) {
+        const active = !!event.target.checked;
+        if (!active) {
+            this.emitSpacing({ active: false, padding: null, margin: null, allowPadding: false, allowMargin: false });
+            return;
+        }
+        this.emitSpacing({
+            active: true,
+            padding: this.liveSpacing('padding'),
+            margin: this.liveSpacing('margin'),
+            allowPadding: this.allowPadding,
+            allowMargin: this.allowMargin
+        });
+    }
+
+    handleAllow(event) {
+        const kind = event.target.dataset.kind;
+        const on = !!event.target.checked;
+        this.emitSpacing({
+            active: true,
+            padding: this.liveSpacing('padding'),
+            margin: this.liveSpacing('margin'),
+            allowPadding: kind === 'padding' ? on : this.allowPadding,
+            allowMargin: kind === 'margin' ? on : this.allowMargin
+        });
+    }
+
+    handleSide(event) {
+        const kind = event.target.dataset.kind;
+        const side = event.target.dataset.side;
+        const amount = Math.max(0, parseInt(event.target.value, 10) || 0);
+        const current = this.box(kind);
+        const next = { top: current.top, right: current.right, bottom: current.bottom, left: current.left, chained: current.chained };
+        next[side] = amount;
+        if (current.chained) {
+            next.top = amount;
+            next.right = amount;
+            next.bottom = amount;
+            next.left = amount;
+        }
+        this.commitBox(kind, next);
+    }
+
+    handleLock(event) {
+        const kind = event.currentTarget.dataset.kind;
+        const current = this.box(kind);
+        const chained = !current.chained;
+        const next = {
+            top: current.top,
+            right: chained ? current.top : current.right,
+            bottom: chained ? current.top : current.bottom,
+            left: chained ? current.top : current.left,
+            chained
+        };
+        this.commitBox(kind, next);
+    }
+
+    commitBox(kind, sides) {
+        const padding = kind === 'padding' ? this.replaceDesktop('padding', sides) : this.liveSpacing('padding');
+        const margin = kind === 'margin' ? this.replaceDesktop('margin', sides) : this.liveSpacing('margin');
+        this.emitSpacing({
+            active: true,
+            padding,
+            margin,
+            allowPadding: this.allowPadding,
+            allowMargin: this.allowMargin
+        });
+    }
+
+    replaceDesktop(kind, sides) {
+        const previous = this.liveSpacing(kind);
+        return normalizeSpacing({
+            desktop: sides,
+            mobile: previous.mobile
+        });
+    }
+
+    handleBindToggle(event) {
+        const bind = event.target.dataset.bind;
+        const next = new Set(this.binds);
+        if (event.target.checked) next.add(bind);
+        else next.delete(bind);
+        this.dispatchEvent(new CustomEvent('bindschange', { detail: { binds: Array.from(next) } }));
     }
 
     handleTyped(event) {

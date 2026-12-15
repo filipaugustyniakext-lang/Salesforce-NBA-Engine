@@ -807,6 +807,51 @@ export function setRowAsColumn(html, index, on) {
     return { html: serializeHtml(doc, isDocument), errors: [] };
 }
 
+function upsertDeclaration(element, property, value) {
+    const items = splitStyle(element.getAttribute('style'));
+    const existing = items.find(item => item.name === property);
+    if (existing) existing.value = value;
+    else items.push({ name: property, value, raw: `${property}: ${value}` });
+    setStyleAttribute(element, items);
+}
+
+/**
+ * Writes padding and margin for a zone.
+ * When `active` is false, placeholders are restored to the literal fallback and the binds are removed.
+ * When a side is allowed, its declaration is the placeholder token; otherwise it is the literal default.
+ * Other binds on the element are left as they are.
+ */
+export function applySpacingStyle(html, index, spec = {}) {
+    const { doc, isDocument } = parseHtml(html);
+    const element = bodyElements(doc)[index];
+    if (!element || !element.hasAttribute('data-cc-section')) {
+        return { html: null, errors: ['Select a container, row or column first.'] };
+    }
+    const binds = new Set(String(element.getAttribute('data-cc-bind') || '').split(/\s+/).filter(Boolean));
+    const write = (key, property, css, allow) => {
+        const token = TARGET_TOKENS[key];
+        const literal = css || '0px';
+        if (!spec.active) {
+            binds.delete(key);
+            const current = splitStyle(element.getAttribute('style')).find(item => item.name === property);
+            if (current && String(current.value).includes(token)) upsertDeclaration(element, property, literal);
+            return;
+        }
+        if (allow) {
+            binds.add(key);
+            upsertDeclaration(element, property, token);
+        } else {
+            binds.delete(key);
+            upsertDeclaration(element, property, literal);
+        }
+    };
+    write('padding', 'padding', spec.paddingCss, spec.allowPadding);
+    write('margin', 'margin', spec.marginCss, spec.allowMargin);
+    if (binds.size) element.setAttribute('data-cc-bind', Array.from(binds).join(' '));
+    else element.removeAttribute('data-cc-bind');
+    return { html: serializeHtml(doc, isDocument), errors: [] };
+}
+
 /** Sets which settings a section exposes (data-cc-bind). Placeholders of settings that are switched off are removed. */
 export function setSectionBinds(html, index, binds, fallbacks = {}) {
     const { doc, isDocument } = parseHtml(html);

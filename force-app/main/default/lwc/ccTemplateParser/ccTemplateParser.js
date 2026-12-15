@@ -129,14 +129,17 @@ export function upgradeLegacyHtml(html) {
     return serializeHtml(doc, isDocument);
 }
 
-/** Keeps the saved defaults and adds the ones a newly bound setting needs (a setting that is no longer bound is dropped). */
+/** Keeps saved defaults. A bound setting with no default gets one. An unbound setting keeps a default the template author saved. */
 function reconcileDefaults(prior, level, binds) {
     const fresh = defaultSectionSettings(level, binds);
     if (!prior) return fresh;
     const defaults = { ...prior };
     ['padding', 'margin', 'background'].forEach(key => {
-        if (!binds.includes(key)) defaults[key] = null;
-        else if (!defaults[key]) defaults[key] = fresh[key];
+        if (binds.includes(key)) {
+            if (!defaults[key]) defaults[key] = fresh[key];
+        } else if (!defaults[key]) {
+            defaults[key] = null;
+        }
     });
     if (level === 'row') {
         if (!binds.includes('column-direction')) defaults.columnDirection = null;
