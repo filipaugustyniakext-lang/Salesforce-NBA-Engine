@@ -2761,10 +2761,6 @@
         <visible>true</visible>
     </recordTypeVisibilities>
     <recordTypeVisibilities>
-        <recordType>Campaign.Topic</recordType>
-        <visible>true</visible>
-    </recordTypeVisibilities>
-    <recordTypeVisibilities>
         <recordType>Marketing_Dictionary__c.Campaign</recordType>
         <visible>true</visible>
     </recordTypeVisibilities>
