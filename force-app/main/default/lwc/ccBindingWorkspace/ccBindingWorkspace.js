@@ -72,6 +72,7 @@ export default class CcBindingWorkspace extends LightningElement {
     fileName;
     pickedNodes = [];
     activeStep = 1;
+    zoneEditorRequested = false;
     markerErrors = [];
     _markerCache = { html: null, node: null, mode: null, info: null };
     _templateMode = 'multi';
@@ -186,6 +187,29 @@ export default class CcBindingWorkspace extends LightningElement {
         return !!this.html;
     }
 
+    get hasDefinedContentZones() {
+        const definition = this.definition;
+        if (!definition) return false;
+        return (definition.sections || []).length > 0 || (definition.contentSlots || []).length > 0;
+    }
+
+    /** Single-block shell / block setup stays hidden until a content zone is started or already saved. */
+    get showContentZoneEmpty() {
+        return this.hasHtml && this.isGuidedBlock && !this.hasDefinedContentZones && !this.zoneEditorRequested;
+    }
+
+    get showBindingWorkspace() {
+        return this.hasHtml && !this.showContentZoneEmpty;
+    }
+
+    get showBindingAlerts() {
+        return !this.showContentZoneEmpty;
+    }
+
+    handleDefineContentZone() {
+        this.zoneEditorRequested = true;
+    }
+
     get uploadLabel() {
         return this.kind === 'shell' ? 'Upload template shell HTML' : 'Upload content block HTML';
     }
@@ -290,6 +314,7 @@ export default class CcBindingWorkspace extends LightningElement {
             return;
         }
         this.fileName = file.name;
+        this.zoneEditorRequested = false;
         const text = await file.text();
         this.html = text;
         this.reparse();

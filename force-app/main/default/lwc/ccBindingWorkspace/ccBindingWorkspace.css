@@ -2,6 +2,19 @@
     margin-top: 0.75rem;
 }
 
+.cc-workspace__empty {
+    margin-top: 2rem;
+    text-align: center;
+}
+
+.cc-workspace__desert {
+    display: block;
+    width: 280px;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto 0.5rem;
+}
+
 .cc-workspace__alert {
     justify-content: flex-start;
     margin-top: 0.75rem;

@@ -14,26 +14,43 @@
             </template>
         </div>
 
-        <template lwc:if={hasErrors}>
-            <div class="slds-notify slds-notify_alert slds-alert_error cc-workspace__alert" role="alert">
-                <ul class="slds-list_dotted slds-text-align_left">
-                    <template for:each={errorItems} for:item="item">
-                        <li key={item.key}>{item.message}</li>
-                    </template>
-                </ul>
-            </div>
+        <template lwc:if={showBindingAlerts}>
+            <template lwc:if={hasErrors}>
+                <div class="slds-notify slds-notify_alert slds-alert_error cc-workspace__alert" role="alert">
+                    <ul class="slds-list_dotted slds-text-align_left">
+                        <template for:each={errorItems} for:item="item">
+                            <li key={item.key}>{item.message}</li>
+                        </template>
+                    </ul>
+                </div>
+            </template>
+            <template lwc:if={hasWarnings}>
+                <div class="slds-notify slds-notify_alert slds-alert_warning cc-workspace__alert" role="status">
+                    <ul class="slds-list_dotted slds-text-align_left">
+                        <template for:each={warningItems} for:item="item">
+                            <li key={item.key}>{item.message}</li>
+                        </template>
+                    </ul>
+                </div>
+            </template>
         </template>
-        <template lwc:if={hasWarnings}>
-            <div class="slds-notify slds-notify_alert slds-alert_warning cc-workspace__alert" role="status">
-                <ul class="slds-list_dotted slds-text-align_left">
-                    <template for:each={warningItems} for:item="item">
-                        <li key={item.key}>{item.message}</li>
-                    </template>
-                </ul>
+
+        <template lwc:if={showContentZoneEmpty}>
+            <div class="cc-workspace__empty">
+                <img class="cc-workspace__desert" src="/img/chatter/Desert.svg" alt="" />
+                <lightning-empty-state title="There are no Content Zones defined yet for this template">
+                    <p slot="description">Define a content zone before marking containers, settings, and content.</p>
+                    <lightning-button
+                        slot="cta"
+                        variant="brand"
+                        label="Define Content Zone"
+                        onclick={handleDefineContentZone}>
+                    </lightning-button>
+                </lightning-empty-state>
             </div>
         </template>
 
-        <template lwc:if={hasHtml}>
+        <template lwc:if={showBindingWorkspace}>
             <template lwc:if={isRawHtml}>
                 <div class="slds-notify slds-notify_alert slds-alert_info cc-workspace__alert" role="status">
                     <span>No bindings were found in this file. Turn on <strong>Mark elements</strong> in the preview and click an element to tell the processor what it is. Shift-click neighbouring elements to treat them as one.</span>
