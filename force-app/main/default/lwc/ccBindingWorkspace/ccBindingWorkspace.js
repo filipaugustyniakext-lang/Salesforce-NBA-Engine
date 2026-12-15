@@ -998,6 +998,11 @@ export default class CcBindingWorkspace extends LightningElement {
         this.pickedNodes = next;
         this.markerErrors = [];
         this._revealPending = next.length > 0;
+        if (this.isGuidedBlock && !this.testMode && next.length && this.zoneView !== 'editor') {
+            this.zoneView = 'editor';
+            this.focusSectionId = null;
+            this.emitPreviewMode();
+        }
     }
 
     /** Shift-click: extends the selection from the first picked element to `node` (neighbours in one parent). */
@@ -1121,7 +1126,7 @@ export default class CcBindingWorkspace extends LightningElement {
     }
 
     emitPreviewMode() {
-        const interactive = this.isGuidedBlock ? this.zoneView === 'editor' && !this.testMode : true;
+        const interactive = this.isGuidedBlock ? !this.testMode : true;
         if (interactive === this._interactive) return;
         this._interactive = interactive;
         this.dispatchEvent(new CustomEvent('previewmode', { detail: { interactive } }));
@@ -1132,15 +1137,6 @@ export default class CcBindingWorkspace extends LightningElement {
         if (!key) return;
         this.selectedKey = key;
         this.dispatchEvent(new CustomEvent('select', { detail: { key } }));
-    }
-
-    handleDefineContainer() {
-        this.zoneView = 'editor';
-        this.focusSectionId = null;
-        this.selectedKey = null;
-        this.markerErrors = [];
-        this.setPicked([]);
-        this.emitPreviewMode();
     }
 
     handleEditZone(event) {

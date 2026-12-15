@@ -113,7 +113,7 @@
                     </template>
                 </template>
                 <template lwc:elseif={hasZoneTree}>
-                    <p class="slds-text-body_small slds-text-color_weak">Select a zone to highlight it. Edit opens that zone. A green row is complete. A yellow row still needs setup. Hover the warning for what is missing.</p>
+                    <p class="slds-text-body_small slds-text-color_weak">Select a zone to highlight it, or click an element on the preview to define another. Edit opens that zone. A green row is complete. A yellow row still needs setup. Hover the warning for what is missing.</p>
                     <div class="cc-zone-card__tree" role="tree">
                         <template for:each={zoneTree} for:item="zone">
                             <div key={zone.key} class={zone.rowClass} role="treeitem">
@@ -137,14 +137,12 @@
                             </div>
                         </template>
                     </div>
-                    <lightning-button class="slds-m-top_small" label="Set Content Zones" variant="brand" onclick={handleDefineContainer}></lightning-button>
                 </template>
                 <template lwc:else>
                     <div class="cc-workspace__empty">
                         <img class="cc-workspace__desert" src="/img/chatter/Desert.svg" alt="" />
                         <lightning-empty-state title="There are no Content Zones defined yet for this template">
-                            <p slot="description">Set the container, its rows and their columns from the preview. You can save one zone and come back for the rest.</p>
-                            <lightning-button slot="cta" variant="brand" label="Set Content Zones" onclick={handleDefineContainer}></lightning-button>
+                            <p slot="description">Click an element on the preview to define a zone. You can save one and come back for the rest.</p>
                         </lightning-empty-state>
                     </div>
                 </template>
