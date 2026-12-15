@@ -182,10 +182,6 @@ export default class CcBindingWorkspace extends LightningElement {
         this.dispatchEvent(new CustomEvent('testchange', { detail: { config: this.testConfig } }));
     }
 
-    get guideOpen() {
-        return !this.html;
-    }
-
     get hasHtml() {
         return !!this.html;
     }
@@ -196,8 +192,8 @@ export default class CcBindingWorkspace extends LightningElement {
 
     get helpText() {
         return this.kind === 'shell'
-            ? 'One HTML file with its CSS inlined in <style> tags. Mark sections with data-cc-section, regions with data-cc-region (fixed-read, fixed-edit, blocks) and content with data-cc-content.'
-            : 'One HTML file for this block. The Master Template HTML shell must already contain the CSS this markup relies on (classes, media queries, resets); only the block markup is uploaded here.';
+            ? 'Upload one HTML file with CSS inlined in <style> tags. Then use Mark elements in the preview to select DOM nodes for data binding.'
+            : 'Upload one HTML file for this block, then mark elements in the preview to bind content. Shell CSS (classes, media queries) must already cover this markup.';
     }
 
     get hasErrors() {
