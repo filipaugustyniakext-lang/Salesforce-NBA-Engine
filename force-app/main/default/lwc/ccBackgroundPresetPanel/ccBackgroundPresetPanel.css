@@ -46,6 +46,12 @@
     min-width: 0;
 }
 
+.cc-preset__actions {
+    display: flex;
+    gap: 0.25rem;
+    flex: 0 0 auto;
+}
+
 .cc-preset__columns {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));

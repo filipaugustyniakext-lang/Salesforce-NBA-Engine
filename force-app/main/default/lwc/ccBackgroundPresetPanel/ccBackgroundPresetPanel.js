@@ -44,6 +44,41 @@ function firstHex(css) {
     return match ? expandHex(match[0]) : '';
 }
 
+/** Turn a builder-shaped linear-gradient back into angle and stops. Anything else stays as pasted CSS. */
+function parseLinearGradient(css) {
+    const match = String(css || '').trim().match(/^linear-gradient\(\s*(-?\d+(?:\.\d+)?)deg\s*,\s*(.+)\)$/i);
+    if (!match) return null;
+    const stops = match[2].split(',').map(part => {
+        const stop = part.trim().match(/^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})\s+(\d+(?:\.\d+)?)%$/);
+        if (!stop) return null;
+        return { color: expandHex(stop[1]), position: Number(stop[2]) };
+    });
+    if (stops.length < 2 || stops.some(stop => !stop)) return null;
+    return { angle: Number(match[1]) || 0, stops };
+}
+
+function imageFrom(source, useDesktopImage) {
+    const base = emptyImage(useDesktopImage);
+    if (!source || typeof source !== 'object') return base;
+    return {
+        ...base,
+        source: source.source || base.source,
+        url: source.url || null,
+        contentId: source.contentId || null,
+        size: source.size || base.size,
+        repeat: source.repeat || base.repeat,
+        positionX: source.positionX || base.positionX,
+        positionY: source.positionY || base.positionY,
+        useDesktopImage: source.useDesktopImage !== undefined ? !!source.useDesktopImage : base.useDesktopImage
+    };
+}
+
+function listKeyFor(kind) {
+    if (kind === 'color') return 'colors';
+    if (kind === 'gradient') return 'gradients';
+    return 'images';
+}
+
 function presetsOf(section) {
     const presets = section?.presets || {};
     return {
@@ -73,6 +108,7 @@ export default class CcBackgroundPresetPanel extends LightningElement {
     sizeOptions = SIZE_OPTIONS;
     repeatOptions = REPEAT_OPTIONS;
     defining = false;
+    editingId = null;
     presetType = 'color';
     label = '';
     hex = '#0176d3';
@@ -102,7 +138,10 @@ export default class CcBackgroundPresetPanel extends LightningElement {
         return this._section;
     }
     set section(next) {
-        if (next?.sectionId !== this._section?.sectionId) this.defining = false;
+        if (next?.sectionId !== this._section?.sectionId) {
+            this.defining = false;
+            this.editingId = null;
+        }
         this._section = next;
     }
 
@@ -121,6 +160,18 @@ export default class CcBackgroundPresetPanel extends LightningElement {
 
     get showDefineButton() {
         return this.hasPresets && !this.defining;
+    }
+
+    get editing() {
+        return !!this.editingId;
+    }
+
+    get typeDisabled() {
+        return this.disabled || this.editing;
+    }
+
+    get saveLabel() {
+        return this.editing ? 'Save changes' : 'Save preset';
     }
 
     get isColor() {
@@ -257,6 +308,7 @@ export default class CcBackgroundPresetPanel extends LightningElement {
 
     handleDefine() {
         this.formError = '';
+        this.editingId = null;
         this.presetType = 'color';
         this.label = '';
         this.hex = '#0176d3';
@@ -281,8 +333,64 @@ export default class CcBackgroundPresetPanel extends LightningElement {
         this.defining = true;
     }
 
+    handleEdit(event) {
+        const { kind, id } = event.currentTarget.dataset;
+        const presets = this.presets;
+        const preset = (presets[listKeyFor(kind)] || []).find(item => item.id === id);
+        if (!preset) return;
+        this.handleDefine();
+        this.editingId = preset.id;
+        this.presetType = kind;
+        this.label = preset.label || '';
+        if (kind === 'color') this.loadColor(preset);
+        else if (kind === 'gradient') this.loadGradient(preset);
+        else this.loadImage(preset);
+        this.formError = '';
+        Promise.resolve().then(() => {
+            this.template.querySelector('.cc-preset')?.scrollIntoView({ block: 'start' });
+        });
+    }
+
+    loadColor(preset) {
+        this.hex = preset.hex || '#0176d3';
+        this.differentForDark = isHexColor(preset.dark?.hex);
+        this.darkHex = this.differentForDark ? preset.dark.hex : (expandHex(this.hex) || '#181818');
+    }
+
+    loadGradient(preset) {
+        const parsed = parseLinearGradient(preset.css);
+        if (parsed) {
+            this.angle = parsed.angle;
+            this.stops = parsed.stops.map((stop, index) => ({ key: `s${index}`, ...stop }));
+            this.cssText = '';
+        } else {
+            this.cssText = preset.css || '';
+        }
+        const darkParsed = parseLinearGradient(preset.dark?.css);
+        this.differentForDark = !!preset.dark?.css;
+        if (darkParsed) {
+            this.darkAngle = darkParsed.angle;
+            this.darkStops = darkParsed.stops.map((stop, index) => ({ key: `d${index}`, ...stop }));
+            this.darkCssText = '';
+        } else if (preset.dark?.css) {
+            this.darkCssText = preset.dark.css;
+        }
+    }
+
+    loadImage(preset) {
+        this.desktop = imageFrom(preset.desktop, false);
+        this.mobile = imageFrom(preset.mobile, true);
+        const dark = preset.dark;
+        this.differentForDark = !!(dark?.desktop || dark?.mobile);
+        if (this.differentForDark) {
+            this.darkDesktop = imageFrom(dark.desktop, false);
+            this.darkMobile = imageFrom(dark.mobile, true);
+        }
+    }
+
     handleCancel() {
         this.defining = false;
+        this.editingId = null;
         this.formError = '';
     }
 
@@ -406,64 +514,77 @@ export default class CcBackgroundPresetPanel extends LightningElement {
             this.formError = 'Name the preset before saving.';
             return;
         }
-        const id = uuid().slice(0, 8);
+        const id = this.editingId || uuid().slice(0, 8);
+        let preset;
         if (this.presetType === 'color') {
             const hex = expandHex(this.hex);
             if (!hex) {
                 this.formError = 'Enter a hex color such as #0176d3.';
                 return;
             }
-            const color = { id, label, hex };
+            preset = { id, label, hex };
             if (this.differentForDark) {
                 const darkHex = expandHex(this.darkHex);
                 if (!darkHex) {
                     this.formError = 'Enter a dark-mode hex color such as #181818.';
                     return;
                 }
-                color.dark = { hex: darkHex };
+                preset.dark = { hex: darkHex };
             }
-            this.commit(presets => presets.colors.push(color), null, true);
-            return;
-        }
-        if (this.presetType === 'gradient') {
+        } else if (this.presetType === 'gradient') {
             const css = this.gradientCss;
             if (!/gradient\(/i.test(css)) {
                 this.formError = 'Build a gradient or paste CSS that contains gradient(...).';
                 return;
             }
-            const gradient = { id, label, css, fallbackColor: firstHex(css) || '#ffffff' };
+            preset = { id, label, css, fallbackColor: firstHex(css) || '#ffffff' };
             if (this.differentForDark) {
                 const darkCss = this.darkGradientCss;
                 if (!/gradient\(/i.test(darkCss)) {
                     this.formError = 'Build a dark-mode gradient or paste CSS that contains gradient(...).';
                     return;
                 }
-                gradient.dark = { css: darkCss, fallbackColor: firstHex(darkCss) || '#181818' };
+                preset.dark = { css: darkCss, fallbackColor: firstHex(darkCss) || '#181818' };
             }
-            this.commit(presets => presets.gradients.push(gradient), null, true);
-            return;
-        }
-        if (!this.desktop.url) {
-            this.formError = 'Choose a desktop image before saving.';
-            return;
-        }
-        if (!this.mobile.useDesktopImage && !this.mobile.url) {
-            this.formError = 'Choose a mobile image, or use the desktop image.';
-            return;
-        }
-        const image = { id, label, desktop: { ...this.desktop }, mobile: { ...this.mobile } };
-        if (this.differentForDark) {
-            if (!this.darkDesktop.url) {
-                this.formError = 'Choose a dark-mode desktop image before saving.';
+        } else {
+            if (!this.desktop.url) {
+                this.formError = 'Choose a desktop image before saving.';
                 return;
             }
-            if (!this.darkMobile.useDesktopImage && !this.darkMobile.url) {
-                this.formError = 'Choose a dark-mode mobile image, or use the dark desktop image.';
+            if (!this.mobile.useDesktopImage && !this.mobile.url) {
+                this.formError = 'Choose a mobile image, or use the desktop image.';
                 return;
             }
-            image.dark = { desktop: { ...this.darkDesktop }, mobile: { ...this.darkMobile } };
+            preset = { id, label, desktop: { ...this.desktop }, mobile: { ...this.mobile } };
+            if (this.differentForDark) {
+                if (!this.darkDesktop.url) {
+                    this.formError = 'Choose a dark-mode desktop image before saving.';
+                    return;
+                }
+                if (!this.darkMobile.useDesktopImage && !this.darkMobile.url) {
+                    this.formError = 'Choose a dark-mode mobile image, or use the dark desktop image.';
+                    return;
+                }
+                preset.dark = { desktop: { ...this.darkDesktop }, mobile: { ...this.darkMobile } };
+            }
         }
-        this.commit(presets => presets.images.push(image), null, true);
+        const listKey = listKeyFor(this.presetType);
+        const editingId = this.editingId;
+        const kind = this.presetType;
+        this.commit(presets => {
+            if (!editingId) {
+                presets[listKey].push(preset);
+                return;
+            }
+            const index = presets[listKey].findIndex(item => item.id === editingId);
+            if (index >= 0) presets[listKey][index] = preset;
+            else presets[listKey].push(preset);
+        }, section => {
+            if (editingId && this.isDefault(kind, editingId, section.defaults?.background || {})) {
+                section.defaults = { ...(section.defaults || {}) };
+                section.defaults.background = this.backgroundFor(kind, editingId, presetsOf(section));
+            }
+        }, true);
     }
 
     handleAllow(event) {
@@ -537,6 +658,7 @@ export default class CcBackgroundPresetPanel extends LightningElement {
         section.binds = Array.from(binds);
         if (close) {
             this.defining = false;
+            this.editingId = null;
             this.formError = '';
         }
         this.dispatchEvent(new CustomEvent('change', { detail: { section } }));

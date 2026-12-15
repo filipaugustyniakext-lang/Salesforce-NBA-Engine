@@ -5,13 +5,16 @@
         </template>
 
         <template lwc:if={defining}>
+            <template lwc:if={editing}>
+                <p class="slds-text-title_bold slds-m-top_small">Edit preset</p>
+            </template>
             <lightning-radio-group
                 class="slds-m-top_small"
                 label="Preset type"
                 type="button"
                 options={typeOptions}
                 value={presetType}
-                disabled={disabled}
+                disabled={typeDisabled}
                 onchange={handleType}>
             </lightning-radio-group>
 
@@ -128,7 +131,7 @@
                 <p class="slds-text-body_small slds-text-color_error slds-m-top_xx-small">{formError}</p>
             </template>
             <div class="slds-m-top_small">
-                <lightning-button label="Save preset" variant="brand" disabled={disabled} onclick={handleSave}></lightning-button>
+                <lightning-button label={saveLabel} variant="brand" disabled={disabled} onclick={handleSave}></lightning-button>
                 <lightning-button class="slds-m-left_x-small" label="Cancel" disabled={disabled} onclick={handleCancel}></lightning-button>
             </div>
         </template>
@@ -164,7 +167,10 @@
                             <div class="slds-text-body_small slds-text-color_weak slds-truncate" title={item.detail}>{item.detail}</div>
                             <lightning-input type="checkbox" label="Use as default" checked={item.isDefault} data-kind={item.kind} data-id={item.id} disabled={disabled} onchange={handleDefault}></lightning-input>
                         </div>
-                        <lightning-button-icon icon-name="utility:delete" variant="bare" alternative-text="Remove preset" data-kind={item.kind} data-id={item.id} disabled={disabled} onclick={handleRemove}></lightning-button-icon>
+                        <div class="cc-preset__actions">
+                            <lightning-button-icon icon-name="utility:edit" variant="bare" alternative-text="Edit preset" data-kind={item.kind} data-id={item.id} disabled={disabled} onclick={handleEdit}></lightning-button-icon>
+                            <lightning-button-icon icon-name="utility:delete" variant="bare" alternative-text="Remove preset" data-kind={item.kind} data-id={item.id} disabled={disabled} onclick={handleRemove}></lightning-button-icon>
+                        </div>
                     </div>
                 </template>
             </div>
