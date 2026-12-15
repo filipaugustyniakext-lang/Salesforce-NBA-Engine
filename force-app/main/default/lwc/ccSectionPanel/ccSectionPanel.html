@@ -39,9 +39,7 @@
                     onchange={handleLevel}>
                 </lightning-radio-group>
                 <p class="slds-text-body_small slds-text-color_weak">{levelHelp}</p>
-                <template lwc:if={showLabel}>
-                    <lightning-input label="Label (optional)" value={labelValue} data-field="label" onchange={handleField}></lightning-input>
-                </template>
+                <lightning-input label="Zone label" value={labelValue} data-field="label" onchange={handleField}></lightning-input>
                 <div class="cc-sections__actions">
                     <template lwc:if={isMarkedSection}>
                         <template lwc:if={confirmingRemove}>

@@ -86,10 +86,6 @@ export default class CcSectionPanel extends LightningElement {
         return !this.embedded;
     }
 
-    get showLabel() {
-        return !this.embedded;
-    }
-
     get showZoneList() {
         return !this.embedded && this.hasSections;
     }
@@ -122,8 +118,18 @@ export default class CcSectionPanel extends LightningElement {
         ];
     }
 
+    /** First zone of a type is "Container". The next one is "Container 2", and the same for rows and columns. */
+    labelFor(level) {
+        const title = level === 'row' ? 'Row' : level === 'column' ? 'Column' : 'Container';
+        const currentId = this.isMarkedSection ? this.info.marks.id : null;
+        const count = (this.sections || []).filter(section => section.level === level && section.sectionId !== currentId).length + 1;
+        return count === 1 ? title : `${title} ${count}`;
+    }
+
     get labelValue() {
-        return this.draft.label !== undefined ? this.draft.label : (this.isMarkedSection ? this.info.marks.label || '' : '');
+        if (this.draft.label !== undefined) return this.draft.label;
+        if (this.isMarkedSection && this.info.marks.label) return this.info.marks.label;
+        return this.labelFor(this.levelValue);
     }
 
     get levelOptions() {
@@ -185,7 +191,11 @@ export default class CcSectionPanel extends LightningElement {
     }
 
     handleLevel(event) {
-        this.setDraft({ level: event.detail.value });
+        const level = event.detail.value;
+        const current = this.labelValue;
+        const changes = { level };
+        if (!current || current === this.labelFor(this.levelValue)) changes.label = this.labelFor(level);
+        this.setDraft(changes);
     }
 
     handleField(event) {

@@ -252,12 +252,6 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
         binds.forEach(bind => {
             if (!SECTION_BINDS.includes(bind)) errors.push(`Section "${sectionId}" has unknown binding "${bind}".`);
         });
-        if (parent) {
-            const parentLevel = parent.getAttribute('data-cc-section');
-            if (level === 'container' && parentLevel !== 'container') errors.push(`Container "${sectionId}" cannot be nested in a ${parentLevel}.`);
-            if (level === 'row' && parentLevel === 'column') errors.push(`Row "${sectionId}" cannot be nested in a column.`);
-            if (level === 'column' && parentLevel === 'column') errors.push(`Column "${sectionId}" cannot be nested in a column.`);
-        }
         const section = {
             sectionId,
             level,

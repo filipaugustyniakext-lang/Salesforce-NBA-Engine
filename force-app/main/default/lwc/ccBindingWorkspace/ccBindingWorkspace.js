@@ -60,15 +60,19 @@ function zoneDisplayName(section, sections, index, parent) {
     return rowNumber && columnNumber ? `Row ${rowNumber} · Col ${columnNumber}` : 'Column';
 }
 
+function zoneHasDescendant(sections, index, level) {
+    const depth = sections[index].depth;
+    for (let cursor = index + 1; cursor < sections.length && sections[cursor].depth > depth; cursor += 1) {
+        if (sections[cursor].level === level) return true;
+    }
+    return false;
+}
+
 function zoneIssue(section, sections, index, parent, slots, pending) {
     if (section.level === 'container') {
-        const hasRow = sections.some((item, itemIndex) => item.level === 'row' && zoneParent(sections, itemIndex)?.sectionId === section.sectionId);
-        if (!hasRow) return 'Add at least one row inside this container.';
+        if (!zoneHasDescendant(sections, index, 'row')) return 'Add at least one row inside this container.';
     } else if (section.level === 'row') {
-        if (!parent || parent.level !== 'container') return 'This row is not inside the container.';
         if (!section.asColumn && !section.hasColumns) return 'Add a column inside this row. A row with no nested elements is itself the column.';
-    } else if (section.level === 'column') {
-        if (!parent || parent.level !== 'row') return 'This column is not inside a row.';
     }
     const needsContent = section.level === 'column' || section.asColumn;
     if (needsContent && !slots.some(slot => slot.sectionId === section.sectionId)) return 'Add a content binding in this column.';
@@ -331,7 +335,7 @@ export default class CcBindingWorkspace extends LightningElement {
             return {
                 key,
                 id: section.sectionId,
-                label: zoneDisplayName(section, sections, index, parent),
+                label: section.label || zoneDisplayName(section, sections, index, parent),
                 meta: section.asColumn ? 'row and column' : section.level,
                 icon: LEVEL_ICONS[section.level] || 'utility:layout',
                 valid,
@@ -349,11 +353,12 @@ export default class CcBindingWorkspace extends LightningElement {
         if (!section) return 'Zone definition';
         const sections = this.bindings.sections;
         const index = sections.findIndex(item => item.sectionId === section.sectionId);
+        if (section.label) return section.label;
         return index < 0 ? 'Zone definition' : zoneDisplayName(section, sections, index, zoneParent(sections, index));
     }
 
     get zoneEditorHint() {
-        return 'Choose the path, then the zone type. A row has to sit inside the container, and a column has to sit inside a row. Save this zone even if the others are still missing. You can come back to it for settings.';
+        return 'Choose the path, the zone type and the label. Zones can sit inside each other. Save this one even if the others are still missing, and come back later for settings.';
     }
 
     get markedSection() {

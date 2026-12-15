@@ -273,10 +273,6 @@ function slugify(value) {
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-function markedSections(elements, target, level) {
-    return elements.filter(item => item !== target && item.getAttribute('data-cc-section') === level);
-}
-
 function sectionParent(element, level) {
     let current = element.parentElement;
     while (current) {
@@ -284,34 +280,6 @@ function sectionParent(element, level) {
         current = current.parentElement;
     }
     return null;
-}
-
-/** A row has to sit inside the container, and a column has to sit inside a row. */
-function sectionPlacementErrors(target, elements, level) {
-    const errors = [];
-    if (level === 'container') {
-        if (markedSections(elements, target, 'container').length) errors.push('This template already has a container.');
-        if (sectionParent(target, 'row') || sectionParent(target, 'column')) {
-            errors.push('The container has to wrap the rows and columns. Pick an element outside them.');
-        }
-    }
-    if (level === 'row') {
-        const containers = markedSections(elements, target, 'container');
-        if (containers.some(item => target.contains(item)) || sectionParent(target, 'column')) {
-            errors.push('A row cannot sit outside the container. Pick an element inside the container.');
-        } else if (containers.length && !containers.some(item => item.contains(target))) {
-            errors.push('A row has to sit inside the container.');
-        }
-    }
-    if (level === 'column') {
-        const rows = markedSections(elements, target, 'row');
-        if (rows.some(item => target.contains(item))) {
-            errors.push('A column cannot sit outside its row. Pick an element inside the row.');
-        } else if (!rows.some(item => item.contains(target))) {
-            errors.push('A column has to sit inside a row.');
-        }
-    }
-    return errors;
 }
 
 /** A row with no nested layout elements is itself the column. */
@@ -414,7 +382,6 @@ export function applyMarking(html, index, marking, { kind = 'block' } = {}) {
         if (id && others.some(item => item.getAttribute('data-cc-id') === id)) errors.push(`The id "${id}" is already used.`);
         const binds = (marking.binds || []).filter(bind => SECTION_BINDS.includes(bind));
         if (binds.includes('column-direction') && marking.level !== 'row') errors.push('Column order can only be bound on a row.');
-        errors.push(...sectionPlacementErrors(target, elements, marking.level));
     } else if (role === 'content') {
         if (!CONTENT_TYPES.includes(marking.contentType)) errors.push('Choose a content type.');
         const key = String(marking.key || '').trim();
