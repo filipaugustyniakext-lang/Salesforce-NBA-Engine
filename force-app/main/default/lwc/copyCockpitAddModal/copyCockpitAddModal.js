@@ -136,8 +136,8 @@ export default class CopyCockpitAddModal extends LightningElement {
         }
     }
 
-    @wire(getSelectableTemplates, { channelName: '$channelName', channelType: '$channelType' })
-    _wiredTemplates;
+    @track _selectableTemplates = [];
+    @track _selectableTemplatesLoading = false;
 
     get isEdit() { return this.mode === 'edit'; }
 
@@ -209,7 +209,7 @@ export default class CopyCockpitAddModal extends LightningElement {
     }
 
     get templateOptions() {
-        return (this._wiredTemplates?.data || []).map(template => ({
+        return (this._selectableTemplates || []).map(template => ({
             value: template.id,
             label: template.packageLabel ? `${template.name} (${template.packageLabel})` : template.name
         }));
@@ -233,7 +233,7 @@ export default class CopyCockpitAddModal extends LightningElement {
     get showMasterTemplateTiles() { return !this.isBusinessMethod; }
 
     get masterTemplateTiles() {
-        return (this._wiredTemplates?.data || []).map(template => ({
+        return (this._selectableTemplates || []).map(template => ({
             value: template.id,
             label: template.name,
             icon: 'utility:layout',
@@ -266,6 +266,22 @@ export default class CopyCockpitAddModal extends LightningElement {
             .then(rows => { this._businessTemplates = rows || []; })
             .catch(() => { this._businessTemplates = []; })
             .finally(() => { this._businessTemplatesLoading = false; });
+    }
+
+    /** Loaded when the dialog opens. A wire cannot call this method: it is not cacheable, so the list stayed empty. */
+    _loadSelectableTemplates() {
+        const channelName = this.channelName;
+        const channelType = this.channelType;
+        if (!channelName && !channelType) {
+            this._selectableTemplates = [];
+            this._selectableTemplatesLoading = false;
+            return;
+        }
+        this._selectableTemplatesLoading = true;
+        getSelectableTemplates({ channelName, channelType })
+            .then(rows => { this._selectableTemplates = rows || []; })
+            .catch(() => { this._selectableTemplates = []; })
+            .finally(() => { this._selectableTemplatesLoading = false; });
     }
 
     handleCreationMethodChange(e) {
@@ -302,7 +318,7 @@ export default class CopyCockpitAddModal extends LightningElement {
     }
 
     get templatesLoading() {
-        return !this._wiredTemplates?.data && !this._wiredTemplates?.error;
+        return this._selectableTemplatesLoading;
     }
 
     get familyOptions() {
@@ -433,6 +449,7 @@ export default class CopyCockpitAddModal extends LightningElement {
             this._applyInitialState();
         }
         this._loadBusinessTemplates();
+        this._loadSelectableTemplates();
     }
 
     _applyInitialState() {
@@ -621,7 +638,7 @@ export default class CopyCockpitAddModal extends LightningElement {
         this.isSaving = true;
         const fullName = this.composedName;
         const loc = parseLocale(this.localeToken);
-        const selectedTemplate = (this._wiredTemplates?.data || []).find(template => template.id === this.sourceTemplateId);
+        const selectedTemplate = (this._selectableTemplates || []).find(template => template.id === this.sourceTemplateId);
         this.dispatchEvent(new CustomEvent('save', {
             detail: {
                 messageName:       fullName,

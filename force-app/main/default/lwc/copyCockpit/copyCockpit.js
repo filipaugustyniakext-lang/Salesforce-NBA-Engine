@@ -634,8 +634,8 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
     @wire(getChannelRecords)
     _wiredChannels;
 
-    @wire(getSelectableTemplates, { channelName: '$activeChannelName', channelType: '$activeChannelType' })
-    _wiredSelectableTemplates;
+    @track _selectableTemplates = [];
+    @track _selectableTemplatesLoading = false;
 
     // ── channel state ──────────────────────────────────────────────────────
 
@@ -696,14 +696,29 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
     }
 
     get selectableTemplateOptions() {
-        return (this._wiredSelectableTemplates?.data || []).map(template => ({
+        return (this._selectableTemplates || []).map(template => ({
             value: template.id,
             label: template.packageLabel ? `${template.name} (${template.packageLabel})` : template.name
         }));
     }
 
     get selectableTemplatesLoading() {
-        return !this._wiredSelectableTemplates?.data && !this._wiredSelectableTemplates?.error;
+        return this._selectableTemplatesLoading;
+    }
+
+    _loadSelectableTemplates() {
+        const channelName = this.activeChannelName;
+        const channelType = this.activeChannelType;
+        if (!channelName && !channelType) {
+            this._selectableTemplates = [];
+            this._selectableTemplatesLoading = false;
+            return;
+        }
+        this._selectableTemplatesLoading = true;
+        getSelectableTemplates({ channelName, channelType })
+            .then(rows => { this._selectableTemplates = rows || []; })
+            .catch(() => { this._selectableTemplates = []; })
+            .finally(() => { this._selectableTemplatesLoading = false; });
     }
 
     get addChannelName() { return this._addChannelName; }
@@ -1681,6 +1696,7 @@ export default class CopyCockpit extends NavigationMixin(LightningElement) {
             businessTemplates: [],
             isSaving: false
         };
+        this._loadSelectableTemplates();
         const channelType = getChannelTypeKey(this.activeChannel);
         if (channelType) {
             getBusinessTemplates({ channelType })
