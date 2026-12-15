@@ -7,14 +7,6 @@
         class="slds-modal slds-fade-in-open slds-modal_large custom-modal-frame"
         onclick={handleBackdropClick}>
         <div class="slds-modal__container custom-modal-container md-app-root" onclick={handleContainerClick}>
-            <button
-                type="button"
-                class="slds-button slds-button_icon cc-wizard__close"
-                title="Close"
-                onclick={handleClose}>
-                <lightning-icon icon-name="utility:close" alternative-text="Close" size="small"></lightning-icon>
-                <span class="slds-assistive-text">Close</span>
-            </button>
             <header class="custom-modal-header">
                 <div class="wizard-header-title-row">
                     <template lwc:if={isEditMode}>
