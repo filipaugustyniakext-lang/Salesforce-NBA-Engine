@@ -273,6 +273,33 @@ function slugify(value) {
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+function sectionAncestor(element) {
+    let current = element.parentElement;
+    while (current) {
+        if (current.hasAttribute('data-cc-section')) return current;
+        current = current.parentElement;
+    }
+    return null;
+}
+
+/** Next free zone id. Existing row-1 does not force the next row to reuse row-1. */
+function uniqueSectionId(target, level, others) {
+    const used = new Set();
+    others.forEach(item => {
+        const id = slugify(item.getAttribute('data-cc-id'));
+        if (id) used.add(id);
+    });
+    const parent = sectionAncestor(target);
+    const parentId = parent ? slugify(parent.getAttribute('data-cc-id')) : '';
+    if (level === 'container' && !parentId && !used.has('block')) return 'block';
+    const stem = !parentId || parentId === 'block'
+        ? (level === 'container' ? 'container' : level)
+        : `${parentId}-${level === 'column' ? 'col' : level}`;
+    let count = 1;
+    while (used.has(`${stem}-${count}`)) count += 1;
+    return `${stem}-${count}`;
+}
+
 function wrapChildren(element, doc) {
     const span = doc.createElement('span');
     while (element.firstChild) span.appendChild(element.firstChild);
@@ -360,11 +387,13 @@ export function applyMarking(html, index, marking, { kind = 'block' } = {}) {
 
     const keptBinds = String(target.getAttribute('data-cc-bind') || '').split(/\s+/).filter(Boolean);
     const keptAsColumn = target.getAttribute('data-cc-as-column') === 'true';
+    const previousId = slugify(target.getAttribute('data-cc-id'));
+    const previousIdFree = previousId && !others.some(item => slugify(item.getAttribute('data-cc-id')) === previousId);
     clearMarks(target);
     if (role === 'section') {
         target.setAttribute('data-cc-section', marking.level);
-        const id = slugify(marking.id);
-        if (id) target.setAttribute('data-cc-id', id);
+        const id = slugify(marking.id) || (previousIdFree ? previousId : uniqueSectionId(target, marking.level, others));
+        target.setAttribute('data-cc-id', id);
         const wanted = marking.binds === undefined ? keptBinds : marking.binds;
         const binds = wanted.filter(bind => SECTION_BINDS.includes(bind) && (bind !== 'column-direction' || marking.level === 'row'));
         if (binds.length) target.setAttribute('data-cc-bind', binds.join(' '));

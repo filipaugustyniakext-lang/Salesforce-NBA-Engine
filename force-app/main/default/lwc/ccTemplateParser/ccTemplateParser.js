@@ -165,6 +165,24 @@ function slugify(value) {
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/** A free id under the parent. An id already used by an earlier zone is replaced so each zone stays selectable on its own. */
+function allocateSectionId(element, level, parentId, counters, usedIds) {
+    const original = slugify(element.getAttribute('data-cc-id'));
+    if (original && !usedIds.has(original)) return original;
+    if (level === 'container' && !parentId && !usedIds.has('block')) return 'block';
+    const stem = !parentId || parentId === 'block'
+        ? (level === 'container' ? 'container' : level)
+        : `${parentId}-${level === 'column' ? 'col' : level}`;
+    let count = counters.get(stem) || 0;
+    let sectionId;
+    do {
+        count += 1;
+        sectionId = `${stem}-${count}`;
+    } while (usedIds.has(sectionId));
+    counters.set(stem, count);
+    return sectionId;
+}
+
 function sectionAncestor(element) {
     let current = element.parentElement;
     while (current) {
@@ -215,22 +233,14 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
         }
         const parent = sectionAncestor(element);
         const parentId = parent ? parent.getAttribute('data-cc-id') : null;
-        let sectionId = slugify(element.getAttribute('data-cc-id'));
-        if (!sectionId) {
-            const scope = parentId || 'root';
-            const count = (counters.get(`${scope}:${level}`) || 0) + 1;
-            counters.set(`${scope}:${level}`, count);
-            sectionId = level === 'container' ? (count === 1 ? 'block' : `container-${count}`)
-                : parentId && parentId !== 'block' ? `${parentId}-${level === 'column' ? 'col' : level}-${count}`
-                    : `${level}-${count}`;
-        }
-        if (usedIds.has(sectionId)) {
-            errors.push(`Section id "${sectionId}" is used more than once.`);
-            return;
+        const originalId = slugify(element.getAttribute('data-cc-id'));
+        const sectionId = allocateSectionId(element, level, parentId, counters, usedIds);
+        if (originalId && originalId !== sectionId) {
+            warnings.push(`Section id "${originalId}" is already used. This ${level} is now "${sectionId}".`);
         }
         usedIds.add(sectionId);
         element.setAttribute('data-cc-id', sectionId);
-        const prior = previousSections.get(sectionId);
+        const prior = originalId && originalId === sectionId ? previousSections.get(originalId) : null;
         const targets = targetsOf(element, prior);
         const binds = String(element.getAttribute('data-cc-bind') || '').split(/\s+/).filter(Boolean);
         Object.keys(targets).forEach(key => {
