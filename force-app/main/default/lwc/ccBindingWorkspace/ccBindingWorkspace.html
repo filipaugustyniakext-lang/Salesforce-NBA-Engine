@@ -59,6 +59,7 @@
                         <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">{zoneEditorHint}</p>
                         <c-cc-section-panel
                             embedded
+                            hide-zone-form={bindingInsideColumn}
                             sections={blockSections}
                             info={markerInfo}
                             progress={progress}
@@ -97,7 +98,7 @@
                     </template>
                     <template lwc:if={showColumnContent}>
                         <h3 class="slds-text-heading_small slds-m-top_medium">Content bindings</h3>
-                        <p class="slds-text-body_small slds-text-color_weak">Content can be bound only inside a column. Click an element in the preview and choose its type.</p>
+                        <p class="slds-text-body_small slds-text-color_weak">{columnContentHint}</p>
                         <template lwc:if={showContentMarker}>
                             <c-cc-element-marker mode="content" info={markerInfo} existing-keys={existingKeys} errors={markerErrors} blocked-reason={contentBlockedReason} onapply={handleMarkerApply} onremove={handleMarkerRemove} onclose={handleMarkerClose} onpick={handleMarkerPick}></c-cc-element-marker>
                         </template>

@@ -34,6 +34,8 @@ export default class CcSectionPanel extends LightningElement {
     @api lockedLevel = null;
     /** Hides the step intro, the zone list and Continue. Used inside the content-zone card. */
     @api embedded = false;
+    /** The picked element is being bound as content inside a column, so the zone type form stays hidden. */
+    @api hideZoneForm = false;
     edits = { key: null };
     confirmingRemove = false;
 
@@ -54,7 +56,7 @@ export default class CcSectionPanel extends LightningElement {
     }
 
     get canMark() {
-        return this.hasInfo && (this.embedded || !this.isContentElement);
+        return this.hasInfo && !this.hideZoneForm && (this.embedded || !this.isContentElement);
     }
 
     get showContentWarning() {

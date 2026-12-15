@@ -60,6 +60,23 @@ function zoneDisplayName(section, sections, index, parent) {
     return rowNumber && columnNumber ? `Row ${rowNumber} · Col ${columnNumber}` : 'Column';
 }
 
+/** The column (or row that is also a column) that contains this element, including the element itself. */
+function columnSectionAt(html, node, sections) {
+    const element = nodeElement(html, node);
+    if (!element) return null;
+    let current = element;
+    while (current) {
+        const level = current.getAttribute('data-cc-section');
+        const asColumn = current.getAttribute('data-cc-as-column') === 'true';
+        if (level === 'column' || asColumn) {
+            const id = current.getAttribute('data-cc-id');
+            return sections.find(section => section.sectionId === id) || null;
+        }
+        current = current.parentElement;
+    }
+    return null;
+}
+
 function zoneIssue(section, sections, index, parent, slots, pending) {
     const needsContent = section.level === 'column' || section.asColumn;
     if (needsContent && !slots.some(slot => slot.sectionId === section.sectionId)) return 'Add a content binding in this column.';
@@ -364,17 +381,36 @@ export default class CcBindingWorkspace extends LightningElement {
         return this.markedSection || this.focusSection;
     }
 
+    /** Column being edited, including when the picked element sits inside that column. */
+    get columnForContent() {
+        const focus = this.focusSection;
+        if (focus && (focus.level === 'column' || focus.asColumn)) return focus;
+        const marked = this.markedSection;
+        if (marked && (marked.level === 'column' || marked.asColumn)) return marked;
+        return null;
+    }
+
+    /** The pick is an element inside a column, so it is bound as content rather than as another zone. */
+    get bindingInsideColumn() {
+        return !!this.columnForContent && !!this.markerInfo && this.markerInfo.marks.role !== 'section';
+    }
+
     get showZoneSettings() {
-        return this.showZoneForm && !!this.settingsZone;
+        return this.showZoneForm && !!this.settingsZone && !this.bindingInsideColumn;
     }
 
     get showColumnContent() {
-        const section = this.settingsZone;
-        return this.showZoneSettings && !!section && (section.level === 'column' || section.asColumn);
+        return this.showZoneEditor && !!this.columnForContent;
+    }
+
+    get columnContentHint() {
+        return this.bindingInsideColumn
+            ? 'Choose the content type for this element. Use the path above if you picked the wrong one.'
+            : 'Click the text, image, list, divider or button inside this column, then choose its content type.';
     }
 
     get columnSlots() {
-        const id = this.settingsZone?.sectionId;
+        const id = this.columnForContent?.sectionId;
         if (!id) return [];
         return (this.definition?.contentSlots || []).filter(slot => slot.sectionId === id).map(slot => ({
             key: slot.bindingKey,
@@ -986,12 +1022,7 @@ export default class CcBindingWorkspace extends LightningElement {
         this.pickedNodes = next;
         this.markerErrors = [];
         this._revealPending = next.length > 0;
-        if (this.isGuidedBlock && !this.testMode && next.length) {
-            const focused = (this.bindings.sections || []).find(section => section.sectionId === this.focusSectionId);
-            if (!focused || focused.node !== next[0]) this.focusSectionId = null;
-            if (this.zoneView !== 'editor') this.zoneView = 'editor';
-            this.emitPreviewMode();
-        }
+        this.focusPickedZone(next);
     }
 
     /** Shift-click: extends the selection from the first picked element to `node` (neighbours in one parent). */
@@ -1012,7 +1043,22 @@ export default class CcBindingWorkspace extends LightningElement {
     setPicked(nodes) {
         this.pickedNodes = nodes;
         this.markerErrors = [];
+        this.focusPickedZone(nodes);
         this.dispatchEvent(new CustomEvent('pick', { detail: { nodes } }));
+    }
+
+    /** Keep the editor on the zone under the cursor, or on the column that owns an inner element. */
+    focusPickedZone(nodes) {
+        if (!this.isGuidedBlock || this.testMode || !nodes?.length) return;
+        const sections = this.bindings.sections || [];
+        const node = nodes[0];
+        const pickedSection = sections.find(section => section.node === node);
+        const owner = columnSectionAt(this.html, node, sections);
+        if (pickedSection) this.focusSectionId = pickedSection.sectionId;
+        else if (owner) this.focusSectionId = owner.sectionId;
+        else this.focusSectionId = null;
+        if (this.zoneView !== 'editor') this.zoneView = 'editor';
+        this.emitPreviewMode();
     }
 
     get primaryNode() {
