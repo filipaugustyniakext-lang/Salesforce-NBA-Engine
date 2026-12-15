@@ -37,6 +37,45 @@ import {
 import { isolateNativeEvents } from 'c/ccEventGuard';
 
 const LEVEL_ICONS = { container: 'utility:layout', row: 'utility:rows', column: 'utility:column' };
+
+function zoneParent(sections, index) {
+    const depth = sections[index].depth;
+    for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+        if (sections[cursor].depth < depth) return sections[cursor];
+    }
+    return null;
+}
+
+function zoneDisplayName(section, sections, index, parent) {
+    if (section.level === 'container') {
+        const containers = sections.filter(item => item.level === 'container');
+        return containers.length > 1 ? `Container ${containers.findIndex(item => item.sectionId === section.sectionId) + 1}` : 'Container';
+    }
+    const rows = sections.filter(item => item.level === 'row');
+    const row = section.level === 'row' ? section : parent && parent.level === 'row' ? parent : null;
+    const rowNumber = row ? rows.findIndex(item => item.sectionId === row.sectionId) + 1 : 0;
+    if (section.level === 'row') return rowNumber ? `Row ${rowNumber}` : 'Row';
+    const columns = sections.filter((item, itemIndex) => item.level === 'column' && zoneParent(sections, itemIndex)?.sectionId === row?.sectionId);
+    const columnNumber = columns.findIndex(item => item.sectionId === section.sectionId) + 1;
+    return rowNumber && columnNumber ? `Row ${rowNumber} · Col ${columnNumber}` : 'Column';
+}
+
+function zoneIssue(section, sections, index, parent, slots, pending) {
+    if (section.level === 'container') {
+        const hasRow = sections.some((item, itemIndex) => item.level === 'row' && zoneParent(sections, itemIndex)?.sectionId === section.sectionId);
+        if (!hasRow) return 'Add at least one row inside this container.';
+    } else if (section.level === 'row') {
+        if (!parent || parent.level !== 'container') return 'This row is not inside the container.';
+        if (!section.asColumn && !section.hasColumns) return 'Add a column inside this row. A row with no nested elements is itself the column.';
+    } else if (section.level === 'column') {
+        if (!parent || parent.level !== 'row') return 'This column is not inside a row.';
+    }
+    const needsContent = section.level === 'column' || section.asColumn;
+    if (needsContent && !slots.some(slot => slot.sectionId === section.sectionId)) return 'Add a content binding in this column.';
+    const missing = pending.filter(item => item.sectionId === section.sectionId).map(item => item.bind);
+    if (missing.length) return `Finish the ${missing.join(', ')} setup.`;
+    return '';
+}
 const TYPE_ICONS = {
     richText: 'utility:richtextbulletedlist',
     image: 'utility:image',
@@ -72,7 +111,7 @@ export default class CcBindingWorkspace extends LightningElement {
     selectedKey;
     fileName;
     zoneView = 'summary';
-    editorLevel = 'container';
+    focusSectionId = null;
     pickedNodes = [];
     activeStep = 1;
     zoneEditorRequested = false;
@@ -97,7 +136,7 @@ export default class CcBindingWorkspace extends LightningElement {
         this._revealPending = false;
         const target = this.template.querySelector('.cc-workspace__nav-item_selected');
         if (target) target.scrollIntoView({ block: 'nearest' });
-        const editor = this.template.querySelector('.cc-workspace__editor');
+        const editor = this.template.querySelector('.cc-workspace__editor') || this.template.querySelector('c-cc-section-panel');
         if (editor) editor.scrollIntoView({ block: 'nearest' });
     }
 
@@ -244,8 +283,8 @@ export default class CcBindingWorkspace extends LightningElement {
     get helpText() {
         if (this.isGuidedBlock) {
             return this.kind === 'shell'
-                ? 'Upload one HTML file with CSS inlined in <style> tags. Then define the template container and its nested zones.'
-                : 'Upload one HTML file for this block, then define its container, rows and columns.';
+                ? 'Upload one HTML file with CSS inlined in <style> tags. Then set the content zones from the preview.'
+                : 'Upload one HTML file for this block, then set its container, rows and columns from the preview.';
         }
         return this.kind === 'shell'
             ? 'Upload one HTML file with CSS inlined in <style> tags. Then use Mark elements in the preview to select DOM nodes for data binding.'
@@ -272,54 +311,78 @@ export default class CcBindingWorkspace extends LightningElement {
         return this.zoneView === 'editor' && !this.testMode;
     }
 
+    get showZoneForm() {
+        return this.showZoneEditor && !!this.markerInfo;
+    }
+
     get hasZoneTree() {
         return this.bindings.sections.length > 0;
     }
 
     get zoneTree() {
-        return this.bindings.sections.map(section => {
+        const sections = this.bindings.sections;
+        const slots = this.definition?.contentSlots || [];
+        const pending = pendingTargets(this.definition);
+        return sections.map((section, index) => {
             const key = `section:${section.sectionId}`;
+            const parent = zoneParent(sections, index);
+            const issue = zoneIssue(section, sections, index, parent, slots, pending);
+            const valid = !issue;
             return {
                 key,
                 id: section.sectionId,
-                label: section.label || section.sectionId,
-                meta: section.level,
+                label: zoneDisplayName(section, sections, index, parent),
+                meta: section.asColumn ? 'row and column' : section.level,
                 icon: LEVEL_ICONS[section.level] || 'utility:layout',
-                rowClass: `cc-zone-card__row cc-zone-card__row_depth-${Math.min(section.depth, 2)}${key === this.selectedKey ? ' cc-zone-card__row_selected' : ''}`
+                valid,
+                issue: issue || 'Valid',
+                statusText: valid ? 'Valid' : issue,
+                statusIcon: valid ? 'utility:check' : 'utility:warning',
+                statusClass: `cc-zone-card__status ${valid ? 'cc-zone-card__status_valid' : 'cc-zone-card__status_incomplete'}`,
+                rowClass: `cc-zone-card__row cc-zone-card__row_depth-${Math.min(section.depth, 2)} ${valid ? 'cc-zone-card__row_valid' : 'cc-zone-card__row_incomplete'}${key === this.selectedKey ? ' cc-zone-card__row_selected' : ''}`
             };
         });
     }
 
-    get canNest() {
-        const level = this.selectedSection?.level;
-        return this.zoneView === 'summary' && (level === 'container' || level === 'row');
-    }
-
-    get nestLevel() {
-        return this.selectedSection?.level === 'row' ? 'column' : 'row';
-    }
-
     get zoneEditorTitle() {
-        if (this.selectedSection && this.selectedSection.level === this.editorLevel) return `Edit ${this.editorLevel}`;
-        return this.editorLevel === 'container' ? 'Define template container' : 'Define nested zone';
+        const section = this.settingsZone;
+        if (!section) return 'Zone definition';
+        const sections = this.bindings.sections;
+        const index = sections.findIndex(item => item.sectionId === section.sectionId);
+        return index < 0 ? 'Zone definition' : zoneDisplayName(section, sections, index, zoneParent(sections, index));
     }
 
     get zoneEditorHint() {
-        if (this.editorLevel === 'container') return 'Pick the outermost element in the preview. Settings here apply to the whole template container.';
-        if (this.editorLevel === 'row') return 'Pick an element inside the container. A row holds columns, and column layout is set on the row.';
-        return 'Pick an element inside the row and mark it as a column. Content bindings are available only on columns.';
+        return 'Choose the path, then the zone type. A row has to sit inside the container, and a column has to sit inside a row. Save this zone even if the others are still missing. You can come back to it for settings.';
+    }
+
+    get markedSection() {
+        const id = this.markerInfo?.marks?.role === 'section' ? this.markerInfo.marks.id : '';
+        if (!id || !this.definition) return null;
+        return this.definition.sections.find(section => section.sectionId === id) || null;
+    }
+
+    get focusSection() {
+        if (!this.focusSectionId || !this.definition) return null;
+        return this.definition.sections.find(section => section.sectionId === this.focusSectionId) || null;
+    }
+
+    /** The zone whose settings are open: the element under the cursor when it is a zone, otherwise the zone opened from the tree. */
+    get settingsZone() {
+        return this.markedSection || this.focusSection;
     }
 
     get showZoneSettings() {
-        return this.showZoneEditor && this.selectedSection && this.selectedSection.level === this.editorLevel;
+        return this.showZoneForm && !!this.settingsZone;
     }
 
     get showColumnContent() {
-        return this.showZoneSettings && this.selectedSection.level === 'column';
+        const section = this.settingsZone;
+        return this.showZoneSettings && !!section && (section.level === 'column' || section.asColumn);
     }
 
     get columnSlots() {
-        const id = this.selectedSection?.sectionId;
+        const id = this.settingsZone?.sectionId;
         if (!id) return [];
         return (this.definition?.contentSlots || []).filter(slot => slot.sectionId === id).map(slot => ({
             key: slot.bindingKey,
@@ -760,7 +823,7 @@ export default class CcBindingWorkspace extends LightningElement {
     // Step 2 of a block (settings and placeholders)
 
     get settingsSection() {
-        if (this.isGuidedBlock) return this.showZoneSettings ? this.selectedSection : null;
+        if (this.isGuidedBlock) return this.showZoneSettings ? this.settingsZone : null;
         return this.activeStep === 2 ? this.selectedSection : null;
     }
 
@@ -1018,6 +1081,7 @@ export default class CcBindingWorkspace extends LightningElement {
     }
 
     applyMarkingChange(marking) {
+        this._backToSummary = this.isGuidedBlock && this.zoneView === 'editor' && (marking.role === 'section' || marking.role === 'none');
         const result = applyMarking(this.html, this.primaryNode, marking, { kind: this.kind });
         this.finishStructureChange(result, marking.role === 'none');
     }
@@ -1026,6 +1090,7 @@ export default class CcBindingWorkspace extends LightningElement {
     finishStructureChange(result, removed = false) {
         if (result.errors.length) {
             this.markerErrors = result.errors;
+            this._backToSummary = false;
             return;
         }
         this.html = result.html;
@@ -1035,7 +1100,13 @@ export default class CcBindingWorkspace extends LightningElement {
             key = describeMarked(nodeElement(this.html, result.markedNode))?.key || null;
         }
         this.selectedKey = key;
-        if (!removed && this.zoneView === 'editor' && result.markedNode !== null && result.markedNode !== undefined) {
+        const back = this._backToSummary;
+        this._backToSummary = false;
+        if (back) {
+            this.zoneView = 'summary';
+            this.focusSectionId = null;
+        }
+        if (!back && !removed && this.zoneView === 'editor' && result.markedNode !== null && result.markedNode !== undefined) {
             this.setPicked([result.markedNode]);
         } else {
             this.setPicked([]);
@@ -1059,18 +1130,10 @@ export default class CcBindingWorkspace extends LightningElement {
     }
 
     handleDefineContainer() {
-        this.editorLevel = 'container';
         this.zoneView = 'editor';
+        this.focusSectionId = null;
         this.selectedKey = null;
-        this.setPicked([]);
-        this.emitPreviewMode();
-    }
-
-    handleDefineNested() {
-        if (!this.canNest) return;
-        this.editorLevel = this.nestLevel;
-        this.zoneView = 'editor';
-        this.selectedKey = null;
+        this.markerErrors = [];
         this.setPicked([]);
         this.emitPreviewMode();
     }
@@ -1080,9 +1143,11 @@ export default class CcBindingWorkspace extends LightningElement {
         const id = event.currentTarget.dataset.id;
         const section = this.bindings.sections.find(item => item.sectionId === id);
         if (!section) return;
-        this.editorLevel = section.level;
         this.zoneView = 'editor';
+        this.focusSectionId = id;
         this.selectedKey = `section:${id}`;
+        this.markerErrors = [];
+        this._revealPending = true;
         this.setPicked([section.node]);
         this.dispatchEvent(new CustomEvent('select', { detail: { key: this.selectedKey } }));
         this.emitPreviewMode();
@@ -1115,6 +1180,7 @@ export default class CcBindingWorkspace extends LightningElement {
 
     handleZoneDone() {
         this.zoneView = 'summary';
+        this.focusSectionId = null;
         this.setPicked([]);
         this.emitPreviewMode();
     }

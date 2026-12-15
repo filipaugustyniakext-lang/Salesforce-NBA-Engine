@@ -86,6 +86,10 @@ export default class CcSectionPanel extends LightningElement {
         return !this.embedded;
     }
 
+    get showLabel() {
+        return !this.embedded;
+    }
+
     get showZoneList() {
         return !this.embedded && this.hasSections;
     }
@@ -139,8 +143,7 @@ export default class CcSectionPanel extends LightningElement {
     get heading() {
         const tag = this.info ? `<${this.info.tag}>` : '';
         if (this.embedded) {
-            const name = this.lockedLevel || this.levelValue;
-            return this.isMarkedSection ? `This element is the ${name} ${tag}` : `Mark ${tag} as the ${name}`;
+            return this.isMarkedSection ? `This element is a ${this.levelValue} ${tag}` : `Define ${tag} as a zone`;
         }
         return this.isMarkedSection ? `Edit the ${this.info.marks.level} ${tag}` : `Mark ${tag} as a content zone`;
     }

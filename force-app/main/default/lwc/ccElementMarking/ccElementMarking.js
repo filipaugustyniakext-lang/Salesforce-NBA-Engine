@@ -273,6 +273,58 @@ function slugify(value) {
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+function markedSections(elements, target, level) {
+    return elements.filter(item => item !== target && item.getAttribute('data-cc-section') === level);
+}
+
+function sectionParent(element, level) {
+    let current = element.parentElement;
+    while (current) {
+        if (current.getAttribute('data-cc-section') === level) return current;
+        current = current.parentElement;
+    }
+    return null;
+}
+
+/** A row has to sit inside the container, and a column has to sit inside a row. */
+function sectionPlacementErrors(target, elements, level) {
+    const errors = [];
+    if (level === 'container') {
+        if (markedSections(elements, target, 'container').length) errors.push('This template already has a container.');
+        if (sectionParent(target, 'row') || sectionParent(target, 'column')) {
+            errors.push('The container has to wrap the rows and columns. Pick an element outside them.');
+        }
+    }
+    if (level === 'row') {
+        const containers = markedSections(elements, target, 'container');
+        if (containers.some(item => target.contains(item)) || sectionParent(target, 'column')) {
+            errors.push('A row cannot sit outside the container. Pick an element inside the container.');
+        } else if (containers.length && !containers.some(item => item.contains(target))) {
+            errors.push('A row has to sit inside the container.');
+        }
+    }
+    if (level === 'column') {
+        const rows = markedSections(elements, target, 'row');
+        if (rows.some(item => target.contains(item))) {
+            errors.push('A column cannot sit outside its row. Pick an element inside the row.');
+        } else if (!rows.some(item => item.contains(target))) {
+            errors.push('A column has to sit inside a row.');
+        }
+    }
+    return errors;
+}
+
+/** A row with no nested layout elements is itself the column. */
+function rowActsAsColumn(element) {
+    if (element.querySelector('[data-cc-section="column"]')) return false;
+    return Array.from(element.children).every(child => INLINE_TEXT_TAGS.has(child.tagName.toLowerCase()));
+}
+
+function clearParentRowAsColumn(element) {
+    const row = sectionParent(element, 'row');
+    if (row) row.removeAttribute('data-cc-as-column');
+}
+
 function sectionAncestor(element) {
     let current = element.parentElement;
     while (current) {
@@ -362,6 +414,7 @@ export function applyMarking(html, index, marking, { kind = 'block' } = {}) {
         if (id && others.some(item => item.getAttribute('data-cc-id') === id)) errors.push(`The id "${id}" is already used.`);
         const binds = (marking.binds || []).filter(bind => SECTION_BINDS.includes(bind));
         if (binds.includes('column-direction') && marking.level !== 'row') errors.push('Column order can only be bound on a row.');
+        errors.push(...sectionPlacementErrors(target, elements, marking.level));
     } else if (role === 'content') {
         if (!CONTENT_TYPES.includes(marking.contentType)) errors.push('Choose a content type.');
         const key = String(marking.key || '').trim();
@@ -386,7 +439,6 @@ export function applyMarking(html, index, marking, { kind = 'block' } = {}) {
     if (errors.length) return { html: null, markedNode: null, errors };
 
     const keptBinds = String(target.getAttribute('data-cc-bind') || '').split(/\s+/).filter(Boolean);
-    const keptAsColumn = target.getAttribute('data-cc-as-column') === 'true';
     const previousId = slugify(target.getAttribute('data-cc-id'));
     const previousIdFree = previousId && !others.some(item => slugify(item.getAttribute('data-cc-id')) === previousId);
     clearMarks(target);
@@ -397,7 +449,8 @@ export function applyMarking(html, index, marking, { kind = 'block' } = {}) {
         const wanted = marking.binds === undefined ? keptBinds : marking.binds;
         const binds = wanted.filter(bind => SECTION_BINDS.includes(bind) && (bind !== 'column-direction' || marking.level === 'row'));
         if (binds.length) target.setAttribute('data-cc-bind', binds.join(' '));
-        if (keptAsColumn && marking.level === 'row') target.setAttribute('data-cc-as-column', 'true');
+        if (marking.level === 'row' && rowActsAsColumn(target)) target.setAttribute('data-cc-as-column', 'true');
+        if (marking.level === 'column') clearParentRowAsColumn(target);
         if (marking.label) target.setAttribute('data-cc-label', String(marking.label).trim());
     } else if (role === 'content') {
         if (marking.contentType === 'divider' && tag === 'hr') {

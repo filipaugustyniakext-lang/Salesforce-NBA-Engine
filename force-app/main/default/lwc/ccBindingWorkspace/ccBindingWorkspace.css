@@ -55,8 +55,37 @@
 }
 
 .cc-zone-card__row_selected {
-    background: #e5f1fb;
-    border-color: #0176d3;
+    box-shadow: inset 0 0 0 1px #0176d3;
+}
+
+.cc-zone-card__row_valid {
+    border-color: #2e844a;
+    background: #f3faf3;
+}
+
+.cc-zone-card__row_incomplete {
+    border-color: #fe9339;
+    background: #fbf3e0;
+}
+
+.cc-zone-card__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+}
+
+.cc-zone-card__status_valid {
+    color: #2e844a;
+    --slds-c-icon-color-foreground: #2e844a;
+    --sds-c-icon-color-foreground-default: #2e844a;
+}
+
+.cc-zone-card__status_incomplete {
+    color: #8c4b02;
+    --slds-c-icon-color-foreground: #8c4b02;
+    --sds-c-icon-color-foreground-default: #8c4b02;
 }
 
 .cc-zone-card__row_depth-1 {

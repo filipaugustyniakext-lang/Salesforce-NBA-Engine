@@ -54,21 +54,29 @@
                 </template>
                 <template lwc:elseif={showZoneEditor}>
                     <lightning-button class="slds-m-bottom_small" label="Back to zones" icon-name="utility:back" onclick={handleZoneDone}></lightning-button>
-                    <p class="slds-text-title_bold">{zoneEditorTitle}</p>
-                    <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">{zoneEditorHint}</p>
-                    <c-cc-section-panel
-                        embedded
-                        locked-level={editorLevel}
-                        sections={blockSections}
-                        info={markerInfo}
-                        progress={progress}
-                        no-sections={noSections}
-                        errors={markerErrors}
-                        onapply={handleMarkerApply}
-                        onremove={handleMarkerRemove}
-                        onpick={handleMarkerPick}
-                        onclear={handleMarkerClose}>
-                    </c-cc-section-panel>
+                    <template lwc:if={showZoneForm}>
+                        <p class="slds-text-title_bold">{zoneEditorTitle}</p>
+                        <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small">{zoneEditorHint}</p>
+                        <c-cc-section-panel
+                            embedded
+                            sections={blockSections}
+                            info={markerInfo}
+                            progress={progress}
+                            no-sections={noSections}
+                            errors={markerErrors}
+                            onapply={handleMarkerApply}
+                            onremove={handleMarkerRemove}
+                            onpick={handleMarkerPick}
+                            onclear={handleMarkerClose}>
+                        </c-cc-section-panel>
+                    </template>
+                    <template lwc:else>
+                        <div class="cc-workspace__empty">
+                            <p class="slds-text-heading_small">Select an element on the preview</p>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-top_x-small">Click the element you want to use for the zone definition. A zone is one container, its rows, and a column in each row. A row with no nested elements is itself the column.</p>
+                        </div>
+                    </template>
+                    <template lwc:if={showZoneForm}>
                     <template lwc:if={showZoneSettings}>
                         <c-cc-section-settings-panel
                             class="slds-m-top_medium"
@@ -102,9 +110,10 @@
                             </div>
                         </template>
                     </template>
+                    </template>
                 </template>
                 <template lwc:elseif={hasZoneTree}>
-                    <p class="slds-text-body_small slds-text-color_weak">Select a zone to highlight it in the preview. Edit and delete sit on each row.</p>
+                    <p class="slds-text-body_small slds-text-color_weak">Select a zone to highlight it. Edit opens that zone. A green row is complete. A yellow row still needs setup. Hover the warning for what is missing.</p>
                     <div class="cc-zone-card__tree" role="tree">
                         <template for:each={zoneTree} for:item="zone">
                             <div key={zone.key} class={zone.rowClass} role="treeitem">
@@ -115,6 +124,12 @@
                                         <span class="slds-text-body_small slds-text-color_weak slds-truncate">{zone.meta}</span>
                                     </span>
                                 </button>
+                                <span class={zone.statusClass} title={zone.issue}>
+                                    <lightning-icon icon-name={zone.statusIcon} size="x-small" alternative-text={zone.statusText}></lightning-icon>
+                                    <template lwc:if={zone.valid}>
+                                        <span>Valid</span>
+                                    </template>
+                                </span>
                                 <div class="cc-zone-card__actions">
                                     <lightning-button-icon icon-name="utility:edit" variant="bare" alternative-text="Edit zone" data-id={zone.id} onclick={handleEditZone}></lightning-button-icon>
                                     <lightning-button-icon icon-name="utility:delete" variant="bare" alternative-text="Delete zone" data-id={zone.id} onclick={handleDeleteZone}></lightning-button-icon>
@@ -122,16 +137,14 @@
                             </div>
                         </template>
                     </div>
-                    <template lwc:if={canNest}>
-                        <lightning-button class="slds-m-top_small" label="Define Nested Zone" variant="brand" onclick={handleDefineNested}></lightning-button>
-                    </template>
+                    <lightning-button class="slds-m-top_small" label="Set Content Zones" variant="brand" onclick={handleDefineContainer}></lightning-button>
                 </template>
                 <template lwc:else>
                     <div class="cc-workspace__empty">
                         <img class="cc-workspace__desert" src="/img/chatter/Desert.svg" alt="" />
                         <lightning-empty-state title="There are no Content Zones defined yet for this template">
-                            <p slot="description">Start with the template container. Nested zones are added from that container.</p>
-                            <lightning-button slot="cta" variant="brand" label="Define Template Container" onclick={handleDefineContainer}></lightning-button>
+                            <p slot="description">Set the container, its rows and their columns from the preview. You can save one zone and come back for the rest.</p>
+                            <lightning-button slot="cta" variant="brand" label="Set Content Zones" onclick={handleDefineContainer}></lightning-button>
                         </lightning-empty-state>
                     </div>
                 </template>
