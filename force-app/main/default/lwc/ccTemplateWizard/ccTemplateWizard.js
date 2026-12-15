@@ -320,13 +320,18 @@ export default class CcTemplateWizard extends LightningElement {
     }
 
     handlePreviewMode(event) {
-        this.previewInteractive = !!event.detail?.interactive;
-        if (!this.previewInteractive) {
-            this.markOn = false;
-            this.pickedNodes = [];
-        } else {
+        const interactive = !!event.detail?.interactive;
+        if (interactive) {
+            if (this.previewInteractive && this.markOn) return;
+            this.previewInteractive = true;
             this.markOn = true;
+            return;
         }
+        const picksEmpty = !this.pickedNodes || this.pickedNodes.length === 0;
+        if (!this.previewInteractive && !this.markOn && picksEmpty) return;
+        this.previewInteractive = false;
+        this.markOn = false;
+        if (!picksEmpty) this.pickedNodes = [];
     }
 
     get highlightZones() {

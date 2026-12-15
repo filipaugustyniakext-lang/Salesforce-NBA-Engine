@@ -118,7 +118,14 @@ export default class CcBindingWorkspace extends LightningElement {
     set source(next) {
         const html = next?.html || '';
         const definition = next?.definition || null;
-        if (html === this.html && JSON.stringify(definition) === JSON.stringify(this.definition)) return;
+        // The parent passes a new object on every render. Re-parsing when the contents are unchanged
+        // dispatches previewmode, the wizard renders again, and Next never returns.
+        const signature = `${html}\u0000${JSON.stringify(definition)}`;
+        if (signature === this._sourceSignature) {
+            this._normalizePasses = 0;
+            return;
+        }
+        this._sourceSignature = signature;
         this.exitTest();
         this.html = html;
         this.definition = definition;
@@ -130,11 +137,24 @@ export default class CcBindingWorkspace extends LightningElement {
             this.errors = result.errors;
             this.warnings = result.warnings;
             if (!this.isGuidedBlock) this.openFirstStep();
+            const normalized = result.html !== html || JSON.stringify(result.definition) !== JSON.stringify(definition);
+            if (normalized) this.queueNormalizedEmit();
         } else {
             this.errors = [];
             this.warnings = [];
         }
         this.emitPreviewMode();
+    }
+
+    /** Send rewritten HTML (unique zone ids) back once the current render has finished. */
+    queueNormalizedEmit() {
+        this._normalizePasses = (this._normalizePasses || 0) + 1;
+        if (this._normalizePasses > 3 || this._normalizeQueued) return;
+        this._normalizeQueued = true;
+        Promise.resolve().then(() => {
+            this._normalizeQueued = false;
+            this.emit();
+        });
     }
 
     get setupVariant() {
@@ -1026,6 +1046,8 @@ export default class CcBindingWorkspace extends LightningElement {
 
     emitPreviewMode() {
         const interactive = this.isGuidedBlock ? this.zoneView === 'editor' && !this.testMode : true;
+        if (interactive === this._interactive) return;
+        this._interactive = interactive;
         this.dispatchEvent(new CustomEvent('previewmode', { detail: { interactive } }));
     }
 
