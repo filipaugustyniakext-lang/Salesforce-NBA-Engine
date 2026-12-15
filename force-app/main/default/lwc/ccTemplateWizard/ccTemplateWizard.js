@@ -633,13 +633,19 @@ export default class CcTemplateWizard extends LightningElement {
         return this.isBlocksStep ? 'blocks' : 'all';
     }
 
-    /** The guided steps decide what can be picked; 'inspect' (step 3) only selects what is already marked. */
+    /** A single-block template can pick any element. Multi-block shells still follow the setup step. */
     get pickScope() {
+        if (!this.isMulti) return 'any';
         if (!this.isShellStep && !this.isBlocksStep) return 'any';
         return this.shellPickScope === 'inspect' ? 'any' : this.shellPickScope;
     }
 
     handleStepChange(event) {
+        if (!this.isMulti) {
+            this.shellPickScope = 'any';
+            this.markOn = true;
+            return;
+        }
         const scope = event.detail.pickScope || 'any';
         this.shellPickScope = scope;
         this.markOn = scope !== 'inspect';

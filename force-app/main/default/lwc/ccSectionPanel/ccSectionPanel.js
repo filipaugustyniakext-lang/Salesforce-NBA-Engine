@@ -54,7 +54,11 @@ export default class CcSectionPanel extends LightningElement {
     }
 
     get canMark() {
-        return this.hasInfo && !this.isContentElement;
+        return this.hasInfo && (this.embedded || !this.isContentElement);
+    }
+
+    get showContentWarning() {
+        return this.isContentElement && !this.embedded;
     }
 
     get currentKey() {

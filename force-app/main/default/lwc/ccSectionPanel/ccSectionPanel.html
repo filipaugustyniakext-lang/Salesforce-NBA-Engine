@@ -21,7 +21,7 @@
             <div class="cc-sections__hint slds-text-body_small">{stageHint}</div>
         </template>
 
-        <template lwc:if={isContentElement}>
+        <template lwc:if={showContentWarning}>
             <div class="slds-notify slds-notify_alert slds-alert_warning cc-sections__alert" role="status">
                 <span>This element is content ({info.marks.contentType}). Pick a layout element around it, or change the content marking in step 3.</span>
             </div>

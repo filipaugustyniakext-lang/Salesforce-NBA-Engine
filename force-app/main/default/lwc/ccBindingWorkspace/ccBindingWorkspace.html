@@ -113,7 +113,7 @@
                     </template>
                 </template>
                 <template lwc:elseif={hasZoneTree}>
-                    <p class="slds-text-body_small slds-text-color_weak">Select a zone to highlight it, or click an element on the preview to define another. Edit opens that zone. A green row is complete. A yellow row still needs setup. Hover the warning for what is missing.</p>
+                    <p class="slds-text-body_small slds-text-color_weak">Click any element on the preview to define that zone on its own. The tree follows each element’s path. Edit opens a saved zone. A green row is complete. A yellow row still needs setup.</p>
                     <div class="cc-zone-card__tree" role="tree">
                         <template for:each={zoneTree} for:item="zone">
                             <div key={zone.key} class={zone.rowClass} role="treeitem">

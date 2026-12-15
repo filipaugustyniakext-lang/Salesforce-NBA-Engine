@@ -60,20 +60,7 @@ function zoneDisplayName(section, sections, index, parent) {
     return rowNumber && columnNumber ? `Row ${rowNumber} · Col ${columnNumber}` : 'Column';
 }
 
-function zoneHasDescendant(sections, index, level) {
-    const depth = sections[index].depth;
-    for (let cursor = index + 1; cursor < sections.length && sections[cursor].depth > depth; cursor += 1) {
-        if (sections[cursor].level === level) return true;
-    }
-    return false;
-}
-
 function zoneIssue(section, sections, index, parent, slots, pending) {
-    if (section.level === 'container') {
-        if (!zoneHasDescendant(sections, index, 'row')) return 'Add at least one row inside this container.';
-    } else if (section.level === 'row') {
-        if (!section.asColumn && !section.hasColumns) return 'Add a column inside this row. A row with no nested elements is itself the column.';
-    }
     const needsContent = section.level === 'column' || section.asColumn;
     if (needsContent && !slots.some(slot => slot.sectionId === section.sectionId)) return 'Add a content binding in this column.';
     const missing = pending.filter(item => item.sectionId === section.sectionId).map(item => item.bind);
@@ -358,7 +345,7 @@ export default class CcBindingWorkspace extends LightningElement {
     }
 
     get zoneEditorHint() {
-        return 'Choose the path, the zone type and the label. Zones can sit inside each other. Save this one even if the others are still missing, and come back later for settings.';
+        return 'Choose the path, the zone type and the label for this element. Each zone is saved on its own. The summary tree follows the element path.';
     }
 
     get markedSection() {
@@ -603,10 +590,11 @@ export default class CcBindingWorkspace extends LightningElement {
         return this.progress.noFixedAreas;
     }
 
-    /** Step 2 of a block only selects what is already marked ('inspect'); the other steps pick elements. */
+    /** Step 2 of a legacy block only selects what is already marked. A guided template can pick any element. */
     get pickScope() {
+        if (this.isGuidedBlock) return 'any';
         if (this.isMultiShell) return this.activeStep === 3 ? 'editable' : 'areas';
-        return this.isGuidedBlock && this.activeStep === 2 ? 'inspect' : 'any';
+        return this.activeStep === 2 ? 'inspect' : 'any';
     }
 
     stepUnlocked(step) {
@@ -998,9 +986,10 @@ export default class CcBindingWorkspace extends LightningElement {
         this.pickedNodes = next;
         this.markerErrors = [];
         this._revealPending = next.length > 0;
-        if (this.isGuidedBlock && !this.testMode && next.length && this.zoneView !== 'editor') {
-            this.zoneView = 'editor';
-            this.focusSectionId = null;
+        if (this.isGuidedBlock && !this.testMode && next.length) {
+            const focused = (this.bindings.sections || []).find(section => section.sectionId === this.focusSectionId);
+            if (!focused || focused.node !== next[0]) this.focusSectionId = null;
+            if (this.zoneView !== 'editor') this.zoneView = 'editor';
             this.emitPreviewMode();
         }
     }
