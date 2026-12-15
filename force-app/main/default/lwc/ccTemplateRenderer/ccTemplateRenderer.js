@@ -1,4 +1,4 @@
-import { isHexColor, TARGET_TOKENS, backgroundImageFromPreset } from 'c/ccTemplateSchema';
+import { isHexColor, TARGET_TOKENS, backgroundImageFromPreset, buttonUsesDictionary } from 'c/ccTemplateSchema';
 import { parseHtml, serializeHtml } from 'c/ccTemplateParser';
 
 const EMPTY_BLOCKS_HTML = '<div class="cc-blocks-empty" style="border:1px dashed #939393;padding:48px 24px;text-align:center;color:#444444;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;">No content blocks yet. Add content blocks from the editor palette.</div>';
@@ -328,6 +328,46 @@ function imageVariant(item, device, theme) {
     return light;
 }
 
+/** Writes a link or button. Anchors get href and target. Button elements get data-cc-href, because a <button> has no href. */
+function renderAction(element, item, slot) {
+    if (item.visible === false) {
+        element.remove();
+        return;
+    }
+    const label = element.querySelector('[data-cc-slot="label"]') || element;
+    label.textContent = item.label || '';
+    element.removeAttribute('data-cc-dictionary');
+    element.removeAttribute('data-cc-dictionary-value');
+    element.removeAttribute('data-cc-href');
+    element.removeAttribute('data-cc-target');
+    element.removeAttribute('data-cc-window');
+    if (buttonUsesDictionary(item, slot)) {
+        element.removeAttribute('href');
+        element.removeAttribute('target');
+        if (slot?.linkOptions?.dictionaryKey) element.setAttribute('data-cc-dictionary', slot.linkOptions.dictionaryKey);
+        if (item.dictionaryValue) element.setAttribute('data-cc-dictionary-value', item.dictionaryValue);
+        return;
+    }
+    const url = safeUrl(item.url);
+    const sameScreen = item.behavior === 'sameTab' || item.behavior === 'sameScreen';
+    const target = sameScreen ? '_self' : '_blank';
+    const tag = element.tagName.toLowerCase();
+    if (tag === 'a') {
+        if (url) element.setAttribute('href', url);
+        else element.removeAttribute('href');
+        element.setAttribute('target', target);
+    } else {
+        element.removeAttribute('href');
+        element.removeAttribute('target');
+        if (url) element.setAttribute('data-cc-href', url);
+        element.setAttribute('data-cc-target', target);
+    }
+    if (item.behavior === 'newWindow') element.setAttribute('data-cc-window', 'new');
+    if (item.alias) element.setAttribute('data-alias', item.alias);
+    else element.removeAttribute('data-alias');
+    if (item.targetType) element.setAttribute('data-cc-target-type', item.targetType);
+}
+
 /** Writes one content item into its bound element. */
 export function renderContent(element, item, device = 'desktop', theme = 'light', slot = null) {
     if (!element || !item) return;
@@ -381,21 +421,10 @@ export function renderContent(element, item, device = 'desktop', theme = 'light'
             }
             break;
         }
-        case 'button': {
-            if (item.visible === false) {
-                element.remove();
-                break;
-            }
-            const url = safeUrl(item.url);
-            if (url) element.setAttribute('href', url);
-            else element.removeAttribute('href');
-            element.setAttribute('target', item.behavior === 'sameTab' ? '_self' : '_blank');
-            if (item.alias) element.setAttribute('data-alias', item.alias);
-            if (item.targetType) element.setAttribute('data-cc-target-type', item.targetType);
-            const label = element.querySelector('[data-cc-slot="label"]') || element;
-            label.textContent = item.label || '';
+        case 'link':
+        case 'button':
+            renderAction(element, item, slot);
             break;
-        }
         default:
             break;
     }

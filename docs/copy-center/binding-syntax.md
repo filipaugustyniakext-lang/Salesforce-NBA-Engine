@@ -34,7 +34,7 @@ Content elements live inside a column (or a row with no columns).
 
 | Attribute | Values |
 | --- | --- |
-| `data-cc-content` | `richText`, `image`, `bulletList`, `divider`, `button` |
+| `data-cc-content` | `richText`, `image`, `bulletList`, `divider`, `link`, `button` |
 | `data-cc-key` | binding key, unique inside the block, e.g. `legalNote` |
 | `data-cc-label` | optional label shown in the editor |
 | `data-cc-complexity` | `basic`, `standard`, `full` (rich text and bullet list) |
@@ -45,7 +45,8 @@ How each type renders:
 - **image**: an `<img>` element. `src`, `alt`, `width` and `height` are set. The mobile image falls back to the desktop image, and dark falls back to light.
 - **bulletList**: a container element holding one child with `data-cc-loop="item"`. Inside the item, `data-cc-slot="icon"` (an `<img>`) and `data-cc-slot="text"` mark the bullet parts. The item is cloned for each list item, and the icon is removed when `useIcons` is false.
 - **divider**: an element whose top and bottom padding are set. A child with `data-cc-slot="line"` is removed when `showLine` is false.
-- **button**: an `<a>` element. Label, `href`, `target` and `data-alias` are set, and the element is removed when `visible` is false. App URLs are written as given (deep link).
+- **link**: an `<a>` element. Label, `href`, `target` and `data-alias` are set, and the element is removed when `visible` is false. App URLs are written as given (deep link). `behavior` is `sameScreen` (or the older `sameTab`), `newTab`, or `newWindow`.
+- **button**: an `<a>` or `<button>` element. The template chooses which targets are allowed (`linkOptions` on the content slot): a redirect URL (on by default), a Marketing Dictionary list, or both. When both are on, the marketer sets `targetMode` to `url` or `dictionary`. A URL on an `<a>` is written to `href` and `target`. A URL on a `<button>` is written to `data-cc-href` and `data-cc-target`, because a button has no `href`. `newWindow` also sets `data-cc-window="new"`. A dictionary choice writes `data-cc-dictionary` (the list key, often `intents`) and `data-cc-dictionary-value` (the selected record id). The element is removed when `visible` is false.
 
 ## 3. Template definition JSON
 
@@ -85,6 +86,8 @@ Stored in `Definition_JSON__c`. It is produced by `ccTemplateParser.parseTemplat
   ]
 }
 ```
+
+A button slot also stores `linkOptions`: `{ "redirectUrl": true, "dictionary": false, "dictionaryKey": "" }`. `dictionaryKey` is one of `intents`, `topics`, `productFamilies`, `familyOfNeeds`, `campaignTypes`, `campaignGroups`, `topicGroups`, `salesProcessTypes`, `customerTypes`, `audienceTypes`, `productTypes`, `locales`, `offers`, `channels`, `contentTags`. The message item then carries `targetMode` (`url` or `dictionary`), the URL fields, and `dictionaryValue` when the marketer picks a dictionary row.
 
 ## 4. Legacy markers (read-only support)
 

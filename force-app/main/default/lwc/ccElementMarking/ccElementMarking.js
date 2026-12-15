@@ -179,7 +179,10 @@ export function suggestMarking(element, options = {}) {
         return { role: 'content', contentType: 'image', key: camel(element.getAttribute('alt') || element.getAttribute('id'), 'image'), reason: 'An <img> element is an image.' };
     }
     if (tag === 'a') {
-        return { role: 'content', contentType: 'button', key: camel(ownText(element), 'button'), reason: 'A link is usually a button.' };
+        return { role: 'content', contentType: 'link', key: camel(ownText(element), 'link'), reason: 'An anchor is a link. Choose Button if it should also work as a <button>, or open a dictionary value.' };
+    }
+    if (tag === 'button') {
+        return { role: 'content', contentType: 'button', key: camel(ownText(element), 'button'), reason: 'A button can open a URL or a value from a data dictionary.' };
     }
     if (tag === 'hr') {
         return { role: 'content', contentType: 'divider', key: 'divider', reason: 'A horizontal rule is a divider.' };
@@ -389,7 +392,8 @@ export function applyMarking(html, index, marking, { kind = 'block' } = {}) {
         else if (!isBindingKey(key)) errors.push('The key must start with a letter and use letters, digits, "_" or "-".');
         else if (others.some(item => item.getAttribute('data-cc-key') === key)) errors.push(`The key "${key}" is already used.`);
         if (marking.contentType === 'image' && tag !== 'img') errors.push(`An image must be an <img> element, but this is a <${tag}>. Select the image element.`);
-        if (marking.contentType === 'button' && tag !== 'a') errors.push(`A button must be an <a> element, but this is a <${tag}>. Select the link element.`);
+        if (marking.contentType === 'link' && tag !== 'a') errors.push(`A link must be an <a> element, but this is a <${tag}>. Select the link element.`);
+        if (marking.contentType === 'button' && tag !== 'a' && tag !== 'button') errors.push(`A button must be an <a> or <button> element, but this is a <${tag}>.`);
     } else if (role === 'region') {
         if (kind !== 'shell') errors.push('Regions can only be set in the template shell.');
         if (!REGION_KINDS.includes(marking.regionKind)) errors.push('Choose read-only, editable or blocks region.');

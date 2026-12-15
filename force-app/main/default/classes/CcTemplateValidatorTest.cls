@@ -106,6 +106,24 @@ private class CcTemplateValidatorTest {
     }
 
     @IsTest
+    static void buttonCanUseADictionaryInsteadOfAUrl() {
+        String definition = '{"schemaVersion":"1.0","kind":"block","regions":[],"sections":[],'
+            + '"contentSlots":[{"bindingKey":"cta","type":"button","linkOptions":{"redirectUrl":true,"dictionary":true,"dictionaryKey":"intents"}}]}';
+        String missing = '{"blockConfig":{"rows":[{"columns":[{"content":[{"type":"button","bindingKey":"cta","visible":true,"label":"Go","targetMode":"dictionary"}]}]}]}}';
+        System.assert(String.join(CcTemplateValidator.validateMessageBlock(missing, definition, 'Dict').errors, ' ').contains('Choose a dictionary value'));
+        String chosen = '{"blockConfig":{"rows":[{"columns":[{"content":[{"type":"button","bindingKey":"cta","visible":true,"label":"Go","targetMode":"dictionary","dictionaryValue":"a0B000000000001"}]}]}]}}';
+        System.assertEquals(true, CcTemplateValidator.validateMessageBlock(chosen, definition, 'Dict').valid);
+
+        String bothOff = '{"schemaVersion":"1.0","kind":"block","regions":[],"sections":[],'
+            + '"contentSlots":[{"bindingKey":"cta","type":"button","linkOptions":{"redirectUrl":false,"dictionary":false}}]}';
+        System.assert(String.join(CcTemplateValidator.validateDefinition(bothOff, 'block', 'single').errors, ' ').contains('Enable a redirect URL'));
+
+        String link = '{"blockConfig":{"rows":[{"columns":[{"content":[{"type":"link","bindingKey":"more","visible":true,"label":"More","url":"https://x","targetType":"WebURL"}]}]}]}}';
+        String linkDefinition = '{"schemaVersion":"1.0","kind":"block","regions":[],"sections":[],"contentSlots":[{"bindingKey":"more","type":"link"}]}';
+        System.assertEquals(true, CcTemplateValidator.validateMessageBlock(link, linkDefinition, 'Link').valid);
+    }
+
+    @IsTest
     static void validatesTemplateRecords() {
         Channel_Template__c template = new Channel_Template__c(Template_Mode__c = 'Single Block');
         CcTemplateValidator.Result result = CcTemplateValidator.validateTemplate(template, null, true);

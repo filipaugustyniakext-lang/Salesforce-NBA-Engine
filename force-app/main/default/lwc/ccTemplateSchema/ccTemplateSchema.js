@@ -1,13 +1,35 @@
 export const SCHEMA_VERSION = '1.0';
 
-export const CONTENT_TYPES = ['richText', 'image', 'bulletList', 'divider', 'button'];
+export const CONTENT_TYPES = ['richText', 'image', 'bulletList', 'divider', 'link', 'button'];
 export const CONTENT_TYPE_LABELS = {
     richText: 'Rich Text',
     image: 'Image',
     bulletList: 'Bullet List',
     divider: 'Divider',
+    link: 'Link',
     button: 'Button'
 };
+/**
+ * Dictionaries a button can bind to. Keys match CcContentDictionaryController.
+ * Intents come from the App tab; the rest are Marketing Dictionary value lists.
+ */
+export const CONTENT_DICTIONARIES = [
+    { value: 'intents', label: 'Intents' },
+    { value: 'topics', label: 'Topics' },
+    { value: 'productFamilies', label: 'Product families' },
+    { value: 'familyOfNeeds', label: 'Families of needs' },
+    { value: 'campaignTypes', label: 'Campaign types' },
+    { value: 'campaignGroups', label: 'Campaign groups' },
+    { value: 'topicGroups', label: 'Topic groups' },
+    { value: 'salesProcessTypes', label: 'Sales process types' },
+    { value: 'customerTypes', label: 'Customer types' },
+    { value: 'audienceTypes', label: 'Audience types' },
+    { value: 'productTypes', label: 'Product types' },
+    { value: 'locales', label: 'Locales' },
+    { value: 'offers', label: 'Offers' },
+    { value: 'channels', label: 'Channels' },
+    { value: 'contentTags', label: 'Content tags' }
+];
 export const SECTION_LEVELS = ['container', 'row', 'column'];
 export const SECTION_BINDS = ['padding', 'margin', 'background', 'hide', 'column-direction'];
 export const REGION_KINDS = ['fixed-read', 'fixed-edit', 'blocks'];
@@ -25,7 +47,8 @@ export const COMPLEXITY_OPTIONS = [
     { label: 'Full (all rich text formats)', value: 'full' }
 ];
 export const BUTTON_TARGET_TYPES = ['WebURL', 'AppURL'];
-export const BUTTON_BEHAVIORS = ['newTab', 'sameTab'];
+/** sameTab is the older name for sameScreen and stays valid on saved messages. */
+export const BUTTON_BEHAVIORS = ['sameScreen', 'sameTab', 'newTab', 'newWindow'];
 export const IMAGE_SOURCES = ['url', 'upload', 'cms'];
 export const COLUMN_DIRECTIONS = ['ltr', 'rtl', 'stack', 'stack-reverse'];
 export const BACKGROUND_MODES = ['none', 'color', 'gradient', 'image'];
@@ -316,6 +339,26 @@ function emptyImageVariant(inheritKey) {
     return variant;
 }
 
+/** Which ways a button may be targeted. Redirect URL is on unless the template turns it off. */
+export function defaultLinkOptions(source) {
+    const input = source && typeof source === 'object' ? source : {};
+    const dictionary = input.dictionary === true;
+    return {
+        redirectUrl: input.redirectUrl !== false,
+        dictionary,
+        dictionaryKey: dictionary ? String(input.dictionaryKey || '') : ''
+    };
+}
+
+/** True when this button message is filled from a dictionary value rather than a URL. */
+export function buttonUsesDictionary(item, slot) {
+    if (item?.type !== 'button') return false;
+    const options = defaultLinkOptions(slot?.linkOptions);
+    if (!options.dictionary) return false;
+    if (!options.redirectUrl) return true;
+    return item.targetMode === 'dictionary';
+}
+
 export function defaultContent(type, slot = {}) {
     const base = {
         contentId: uuid(),
@@ -357,16 +400,22 @@ export function defaultContent(type, slot = {}) {
                 lineColor: isHexColor(defaults.lineColor) ? defaults.lineColor : '#dddbda',
                 lineWidth: toInt(defaults.lineWidth, 1) || 1
             };
-        case 'button':
+        case 'link':
+        case 'button': {
+            const options = type === 'button' ? defaultLinkOptions(slot.linkOptions) : null;
+            const dictionaryOnly = !!(options && options.dictionary && !options.redirectUrl);
             return {
                 ...base,
                 visible: defaults.visible !== false,
                 label: defaults.label || '',
+                targetMode: dictionaryOnly ? 'dictionary' : 'url',
                 targetType: 'WebURL',
                 url: '',
                 behavior: 'newTab',
-                alias: ''
+                alias: '',
+                dictionaryValue: ''
             };
+        }
         default:
             return null;
     }
@@ -571,6 +620,17 @@ export function validateDefinition(definition) {
                 pushIssue(errors, slot.bindingKey, 'Add at least one bullet icon or allow lists without icons.');
             }
         }
+        if (slot.type === 'button') {
+            const options = defaultLinkOptions(slot.linkOptions);
+            if (!options.redirectUrl && !options.dictionary) {
+                pushIssue(errors, slot.bindingKey, 'Enable a redirect URL or a data dictionary for this button.');
+            }
+            if (options.dictionary && !options.dictionaryKey) {
+                pushIssue(errors, slot.bindingKey, 'Choose a data dictionary for this button.');
+            } else if (options.dictionary && !CONTENT_DICTIONARIES.some(item => item.value === options.dictionaryKey)) {
+                pushIssue(errors, slot.bindingKey, `Unknown data dictionary "${options.dictionaryKey}".`);
+            }
+        }
     });
     const regions = definition.regions || [];
     const blockRegions = regions.filter(region => region.kind === 'blocks');
@@ -592,12 +652,20 @@ function validateContentItem(item, slot, path, errors) {
         return;
     }
     if (slot && slot.type !== item.type) pushIssue(errors, path, `Expected ${slot.type} but found ${item.type}.`);
-    if (item.type === 'button' && item.visible) {
-        if (!String(item.label || '').trim()) pushIssue(errors, path, 'Button label is required.');
-        if (!String(item.url || '').trim()) pushIssue(errors, path, 'Button target URL is required.');
-        if (!BUTTON_TARGET_TYPES.includes(item.targetType)) pushIssue(errors, path, 'Button target type must be WebURL or AppURL.');
-        if (item.targetType === 'WebURL' && item.url && !/^https?:\/\//i.test(item.url) && !/^%%/.test(item.url)) {
-            pushIssue(errors, path, 'Web URLs must start with http:// or https://.');
+    if ((item.type === 'button' || item.type === 'link') && item.visible) {
+        const noun = item.type === 'link' ? 'Link' : 'Button';
+        if (!String(item.label || '').trim()) pushIssue(errors, path, `${noun} label is required.`);
+        if (buttonUsesDictionary(item, slot)) {
+            if (!String(item.dictionaryValue || '').trim()) pushIssue(errors, path, 'Choose a dictionary value.');
+        } else {
+            if (!String(item.url || '').trim()) pushIssue(errors, path, `${noun} target URL is required.`);
+            if (!BUTTON_TARGET_TYPES.includes(item.targetType)) pushIssue(errors, path, `${noun} target type must be WebURL or AppURL.`);
+            if (item.targetType === 'WebURL' && item.url && !/^https?:\/\//i.test(item.url) && !/^%%/.test(item.url)) {
+                pushIssue(errors, path, 'Web URLs must start with http:// or https://.');
+            }
+            if (item.behavior && !BUTTON_BEHAVIORS.includes(item.behavior)) {
+                pushIssue(errors, path, `${noun} target behavior must be same screen, new tab or new window.`);
+            }
         }
     }
     if (item.type === 'image') {

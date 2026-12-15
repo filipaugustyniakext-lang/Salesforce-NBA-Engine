@@ -7,6 +7,7 @@ import {
     TARGET_TOKENS,
     TARGET_BINDS,
     defaultSectionSettings,
+    defaultLinkOptions,
     normalizePseudoElements,
     validateDefinition
 } from 'c/ccTemplateSchema';
@@ -288,7 +289,8 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
         keys.add(key);
         const tag = element.tagName.toLowerCase();
         if (type === 'image' && tag !== 'img') errors.push(`Image binding "${key}" must be an <img> element.`);
-        if (type === 'button' && tag !== 'a') errors.push(`Button binding "${key}" must be an <a> element.`);
+        if (type === 'link' && tag !== 'a') errors.push(`Link binding "${key}" must be an <a> element.`);
+        if (type === 'button' && tag !== 'a' && tag !== 'button') errors.push(`Button binding "${key}" must be an <a> or <button> element.`);
         if (type === 'bulletList') {
             const item = element.querySelector('[data-cc-loop="item"]');
             if (!item) errors.push(`Bullet list "${key}" needs one child with data-cc-loop="item".`);
@@ -298,7 +300,7 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
         const owner = section || element.closest('[data-cc-section]');
         if (!owner && kind === 'block') warnings.push(`Content "${key}" is not inside a section; it is treated as a single column.`);
         const prior = previousSlots.get(key);
-        contentSlots.push({
+        const slot = {
             bindingKey: key,
             type,
             sectionId: owner ? owner.getAttribute('data-cc-id') : 'implicit-column',
@@ -309,7 +311,9 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
             iconPresets: prior?.iconPresets || [],
             allowNoIcon: prior?.allowNoIcon !== false,
             defaults: prior?.defaults || defaultsFromElement(element, type)
-        });
+        };
+        if (type === 'button') slot.linkOptions = defaultLinkOptions(prior?.linkOptions);
+        contentSlots.push(slot);
     });
 
     const regions = Array.from(doc.querySelectorAll('[data-cc-region]')).map((element, index) => {
@@ -366,7 +370,7 @@ function defaultsFromElement(element, type) {
             height: parseInt(element.getAttribute('height'), 10) || null
         };
     }
-    if (type === 'button') return { label: element.textContent.trim(), visible: true };
+    if (type === 'button' || type === 'link') return { label: element.textContent.trim(), visible: true };
     if (type === 'divider') {
         return { showLine: !!element.querySelector('[data-cc-slot="line"]'), paddingTop: 12, paddingBottom: 12 };
     }
@@ -383,7 +387,7 @@ export function definitionStats(definition) {
 }
 
 const SECTION_LABELS = { container: 'Container', row: 'Row', column: 'Column' };
-const CONTENT_LABELS = { richText: 'Rich text', image: 'Image', bulletList: 'Bullet list', divider: 'Divider', button: 'Button' };
+const CONTENT_LABELS = { richText: 'Rich text', image: 'Image', bulletList: 'Bullet list', divider: 'Divider', link: 'Link', button: 'Button' };
 const REGION_LABELS = { 'fixed-read': 'Read-only region', 'fixed-edit': 'Editable region', blocks: 'Blocks zone' };
 
 /**

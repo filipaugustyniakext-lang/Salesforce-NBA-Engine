@@ -6,7 +6,13 @@
  */
 public with sharing class CcTemplateValidator {
     public static final String SCHEMA_VERSION = '1.0';
-    public static final Set<String> CONTENT_TYPES = new Set<String>{ 'richText', 'image', 'bulletList', 'divider', 'button' };
+    public static final Set<String> CONTENT_TYPES = new Set<String>{ 'richText', 'image', 'bulletList', 'divider', 'link', 'button' };
+    /** Keep in step with CONTENT_DICTIONARIES in c/ccTemplateSchema. */
+    public static final Set<String> DICTIONARY_KEYS = new Set<String>{
+        'intents', 'topics', 'productFamilies', 'familyOfNeeds', 'campaignTypes', 'campaignGroups',
+        'topicGroups', 'salesProcessTypes', 'customerTypes', 'audienceTypes', 'productTypes',
+        'locales', 'offers', 'channels', 'contentTags'
+    };
     public static final Set<String> SECTION_LEVELS = new Set<String>{ 'container', 'row', 'column' };
     public static final Set<String> SECTION_BINDS = new Set<String>{ 'padding', 'margin', 'background', 'hide', 'column-direction' };
     public static final Set<String> REGION_KINDS = new Set<String>{ 'fixed-read', 'fixed-edit', 'blocks' };
@@ -164,6 +170,20 @@ public with sharing class CcTemplateValidator {
                     result.error(key, 'Add at least one bullet icon or allow lists without icons.');
                 }
             }
+            if (type == 'button') {
+                Map<String, Object> options = asMap(slot.get('linkOptions'));
+                Boolean allowUrl = options.isEmpty() || options.get('redirectUrl') != false;
+                Boolean allowDict = options.get('dictionary') == true;
+                String dictionaryKey = (String) options.get('dictionaryKey');
+                if (!allowUrl && !allowDict) {
+                    result.error(key, 'Enable a redirect URL or a data dictionary for this button.');
+                }
+                if (allowDict && String.isBlank(dictionaryKey)) {
+                    result.error(key, 'Choose a data dictionary for this button.');
+                } else if (allowDict && !DICTIONARY_KEYS.contains(dictionaryKey)) {
+                    result.error(key, 'Unknown data dictionary "' + dictionaryKey + '".');
+                }
+            }
         }
 
         Integer blockRegions = 0;
@@ -252,6 +272,7 @@ public with sharing class CcTemplateValidator {
             return result;
         }
         Set<String> allowed = String.isBlank(definitionJson) ? new Set<String>() : contentTypesOf(definitionJson);
+        Map<String, Map<String, Object>> slotsByKey = contentSlotsByKey(definitionJson);
         Integer rowIndex = 0;
         for (Object rawRow : asList(config.get('rows'))) {
             rowIndex++;
@@ -272,21 +293,51 @@ public with sharing class CcTemplateValidator {
                         result.error(path, type + ' is not supported by this block.');
                         continue;
                     }
-                    validateItem(item, type, path, result);
+                    validateItem(item, type, path, result, slotsByKey.get((String) item.get('bindingKey')));
                 }
             }
         }
         return result;
     }
 
-    private static void validateItem(Map<String, Object> item, String type, String path, Result result) {
-        if (type == 'button' && item.get('visible') != false) {
-            String url = (String) item.get('url');
-            if (String.isBlank((String) item.get('label'))) result.error(path, 'Button label is required.');
-            if (String.isBlank(url)) result.error(path, 'Button target URL is required.');
-            if (item.get('targetType') == 'WebURL' && String.isNotBlank(url)
-                && !url.toLowerCase().startsWith('http://') && !url.toLowerCase().startsWith('https://') && !url.startsWith('%%')) {
-                result.error(path, 'Web URLs must start with http:// or https://.');
+    private static Map<String, Map<String, Object>> contentSlotsByKey(String definitionJson) {
+        Map<String, Map<String, Object>> slots = new Map<String, Map<String, Object>>();
+        if (String.isBlank(definitionJson)) return slots;
+        try {
+            Object parsed = JSON.deserializeUntyped(definitionJson);
+            if (!(parsed instanceof Map<String, Object>)) return slots;
+            for (Object raw : asList(((Map<String, Object>) parsed).get('contentSlots'))) {
+                Map<String, Object> slot = asMap(raw);
+                String key = (String) slot.get('bindingKey');
+                if (String.isNotBlank(key)) slots.put(key, slot);
+            }
+        } catch (Exception e) {
+            return slots;
+        }
+        return slots;
+    }
+
+    private static Boolean usesDictionary(Map<String, Object> item, Map<String, Object> slot) {
+        if (item == null || (String) item.get('type') != 'button' || slot == null) return false;
+        Map<String, Object> options = asMap(slot.get('linkOptions'));
+        if (options.get('dictionary') != true) return false;
+        if (options.get('redirectUrl') == false) return true;
+        return item.get('targetMode') == 'dictionary';
+    }
+
+    private static void validateItem(Map<String, Object> item, String type, String path, Result result, Map<String, Object> slot) {
+        if ((type == 'button' || type == 'link') && item.get('visible') != false) {
+            String noun = type == 'link' ? 'Link' : 'Button';
+            if (String.isBlank((String) item.get('label'))) result.error(path, noun + ' label is required.');
+            if (usesDictionary(item, slot)) {
+                if (String.isBlank((String) item.get('dictionaryValue'))) result.error(path, 'Choose a dictionary value.');
+            } else {
+                String url = (String) item.get('url');
+                if (String.isBlank(url)) result.error(path, noun + ' target URL is required.');
+                if (item.get('targetType') == 'WebURL' && String.isNotBlank(url)
+                    && !url.toLowerCase().startsWith('http://') && !url.toLowerCase().startsWith('https://') && !url.startsWith('%%')) {
+                    result.error(path, 'Web URLs must start with http:// or https://.');
+                }
             }
         }
         if (type == 'image') {

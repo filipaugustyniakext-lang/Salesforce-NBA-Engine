@@ -19,7 +19,8 @@ const CONTENT_OPTIONS = [
     { label: 'Image (<img>)', value: 'image' },
     { label: 'Bullet list', value: 'bulletList' },
     { label: 'Divider', value: 'divider' },
-    { label: 'Button (<a>)', value: 'button' }
+    { label: 'Link (<a>)', value: 'link' },
+    { label: 'Button (<a> or <button>)', value: 'button' }
 ];
 const BLANK = { role: 'none', level: 'container', id: '', binds: [], contentType: 'richText', key: '', label: '', complexity: 'standard' };
 
@@ -198,7 +199,8 @@ export default class CcElementMarker extends LightningElement {
         const tag = this._info?.tag;
         if (!this.isContent) return '';
         if (this.draft.contentType === 'image' && tag !== 'img') return `An image must be an <img> element, but this is a <${tag}>. Select the image element (see the path above).`;
-        if (this.draft.contentType === 'button' && tag !== 'a') return `A button must be an <a> element, but this is a <${tag}>. Select the link element (see the path above).`;
+        if (this.draft.contentType === 'link' && tag !== 'a') return `A link must be an <a> element, but this is a <${tag}>. Select the link element (see the path above).`;
+        if (this.draft.contentType === 'button' && tag !== 'a' && tag !== 'button') return `A button must be an <a> or <button> element, but this is a <${tag}>.`;
         return '';
     }
 

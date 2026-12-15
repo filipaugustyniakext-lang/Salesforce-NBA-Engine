@@ -89,6 +89,7 @@ const TYPE_ICONS = {
     image: 'utility:image',
     bulletList: 'utility:bulleted_list',
     divider: 'utility:dash',
+    link: 'utility:link',
     button: 'utility:button_choice'
 };
 const MAX_FILE_BYTES = 262144;
@@ -406,7 +407,7 @@ export default class CcBindingWorkspace extends LightningElement {
     get columnContentHint() {
         return this.bindingInsideColumn
             ? 'Choose the content type for this element. Use the path above if you picked the wrong one.'
-            : 'Click the text, image, list, divider or button inside this column, then choose its content type.';
+            : 'Click the text, image, list, divider, link or button inside this column, then choose its content type.';
     }
 
     get columnSlots() {
@@ -1000,7 +1001,7 @@ export default class CcBindingWorkspace extends LightningElement {
     }
 
     get contentHintBlock() {
-        return 'Click a text, image, list, divider or button element in the preview and choose its content type. The path above the form helps you pick the right element.';
+        return 'Click a text, image, list, divider, link or button element in the preview and choose its content type. The path above the form helps you pick the right element.';
     }
 
     get contentHint() {
