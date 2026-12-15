@@ -73,21 +73,31 @@ function backgroundImageVariant(image, device, theme) {
     return light;
 }
 
+function resolvedColor(background, presets, theme) {
+    const preset = background.colorPresetId ? presetById(presets?.colors, background.colorPresetId) : null;
+    if (theme === 'dark' && isHexColor(preset?.dark?.hex)) return preset.dark.hex;
+    return preset?.hex || background.color;
+}
+
+function resolvedGradient(background, presets, theme) {
+    const preset = background.gradientPresetId ? presetById(presets?.gradients, background.gradientPresetId) : null;
+    if (theme === 'dark' && preset?.dark?.css) {
+        return { css: preset.dark.css, fallback: preset.dark.fallbackColor || preset.fallbackColor };
+    }
+    return { css: preset?.css || background.gradient?.css, fallback: preset?.fallbackColor || background.gradient?.fallbackColor };
+}
+
 function applyBackground(element, background, device, presets, theme) {
     if (!background || background.mode === 'none') return;
     if (background.mode === 'color') {
-        const color = background.colorPresetId
-            ? presetById(presets?.colors, background.colorPresetId)?.hex
-            : background.color;
+        const color = resolvedColor(background, presets, theme);
         if (!isHexColor(color)) return;
         element.setAttribute('bgcolor', color);
         setStyle(element, 'background-color', color);
         return;
     }
     if (background.mode === 'gradient') {
-        const preset = background.gradientPresetId ? presetById(presets?.gradients, background.gradientPresetId) : null;
-        const css = preset?.css || background.gradient?.css;
-        const fallback = preset?.fallbackColor || background.gradient?.fallbackColor;
+        const { css, fallback } = resolvedGradient(background, presets, theme);
         if (!css) return;
         if (isHexColor(fallback)) {
             element.setAttribute('bgcolor', fallback);
@@ -155,16 +165,14 @@ function placeholderValues(settings, section, device, theme) {
     if (!background || background.mode === 'none') return values;
     const presets = section?.presets;
     if (background.mode === 'color') {
-        const color = background.colorPresetId ? presetById(presets?.colors, background.colorPresetId)?.hex : background.color;
+        const color = resolvedColor(background, presets, theme);
         if (isHexColor(color)) {
             values.bgColor = color;
             values.bgGradient = '';
             values.bgImage = '';
         }
     } else if (background.mode === 'gradient') {
-        const preset = background.gradientPresetId ? presetById(presets?.gradients, background.gradientPresetId) : null;
-        const css = preset?.css || background.gradient?.css;
-        const base = preset?.fallbackColor || background.gradient?.fallbackColor;
+        const { css, fallback: base } = resolvedGradient(background, presets, theme);
         if (css) {
             values.bgGradient = declarations([
                 isHexColor(base) ? `background-color: ${base}` : '',

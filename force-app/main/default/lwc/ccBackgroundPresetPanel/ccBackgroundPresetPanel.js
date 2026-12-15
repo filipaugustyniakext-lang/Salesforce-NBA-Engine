@@ -84,6 +84,16 @@ export default class CcBackgroundPresetPanel extends LightningElement {
     cssText = '';
     desktop = emptyImage(false);
     mobile = emptyImage(true);
+    differentForDark = false;
+    darkHex = '#181818';
+    darkAngle = 90;
+    darkStops = [
+        { key: 'd0', color: '#181818', position: 0 },
+        { key: 'd1', color: '#0176d3', position: 100 }
+    ];
+    darkCssText = '';
+    darkDesktop = emptyImage(false);
+    darkMobile = emptyImage(true);
     formError = '';
     _section = null;
 
@@ -159,6 +169,40 @@ export default class CcBackgroundPresetPanel extends LightningElement {
         return !this.mobileUsesDesktop;
     }
 
+    get darkColorPickerValue() {
+        return expandHex(this.darkHex) || '#181818';
+    }
+
+    get darkBuiltGradient() {
+        const stops = this.darkStops
+            .filter(stop => isHexColor(stop.color))
+            .map(stop => `${expandHex(stop.color)} ${Math.max(0, Math.min(100, Number(stop.position) || 0))}%`)
+            .join(', ');
+        return stops ? `linear-gradient(${Number(this.darkAngle) || 0}deg, ${stops})` : '';
+    }
+
+    get darkGradientCss() {
+        const pasted = String(this.darkCssText || '').trim();
+        return /gradient\(/i.test(pasted) ? pasted : this.darkBuiltGradient;
+    }
+
+    get darkGradientPreviewStyle() {
+        return this.darkGradientCss ? `background-image:${this.darkGradientCss}` : '';
+    }
+
+    get darkStopRows() {
+        const removable = this.darkStops.length > 2;
+        return this.darkStops.map((stop, index) => ({ ...stop, index, removable }));
+    }
+
+    get darkMobileUsesDesktop() {
+        return this.darkMobile.useDesktopImage !== false;
+    }
+
+    get showDarkMobileImage() {
+        return !this.darkMobileUsesDesktop;
+    }
+
     get groups() {
         const background = this._section?.defaults?.background || {};
         const presets = this.presets;
@@ -179,7 +223,7 @@ export default class CcBackgroundPresetPanel extends LightningElement {
                 items: presets.colors.map(preset => item('color', preset, {
                     hasSwatch: true,
                     swatchStyle: `background:${preset.hex}`,
-                    detail: preset.hex
+                    detail: preset.dark?.hex ? `${preset.hex} · dark ${preset.dark.hex}` : preset.hex
                 }))
             },
             {
@@ -189,7 +233,7 @@ export default class CcBackgroundPresetPanel extends LightningElement {
                 items: presets.gradients.map(preset => item('gradient', preset, {
                     hasSwatch: true,
                     swatchStyle: `background-image:${preset.css}`,
-                    detail: preset.css
+                    detail: preset.dark?.css ? `${preset.css} · dark mode` : preset.css
                 }))
             },
             {
@@ -199,7 +243,7 @@ export default class CcBackgroundPresetPanel extends LightningElement {
                 items: presets.images.map(preset => item('image', preset, {
                     imageUrl: preset.desktop?.url || '',
                     hasImage: !!preset.desktop?.url,
-                    detail: preset.desktop?.url || 'No image'
+                    detail: preset.dark ? `${preset.desktop?.url || 'No image'} · dark mode` : (preset.desktop?.url || 'No image')
                 }))
             }
         ].filter(group => group.items.length);
@@ -224,6 +268,16 @@ export default class CcBackgroundPresetPanel extends LightningElement {
         this.cssText = '';
         this.desktop = emptyImage(false);
         this.mobile = emptyImage(true);
+        this.differentForDark = false;
+        this.darkHex = '#181818';
+        this.darkAngle = 90;
+        this.darkStops = [
+            { key: 'd0', color: '#181818', position: 0 },
+            { key: 'd1', color: '#0176d3', position: 100 }
+        ];
+        this.darkCssText = '';
+        this.darkDesktop = emptyImage(false);
+        this.darkMobile = emptyImage(true);
         this.defining = true;
     }
 
@@ -245,66 +299,105 @@ export default class CcBackgroundPresetPanel extends LightningElement {
         this.label = this.fieldValue(event);
     }
 
+    isDark(event) {
+        return event.currentTarget?.dataset?.theme === 'dark' || event.target?.dataset?.theme === 'dark';
+    }
+
+    handleDarkToggle(event) {
+        const on = event.detail?.checked !== undefined ? !!event.detail.checked : !!event.target.checked;
+        this.differentForDark = on;
+        if (!on) return;
+        this.darkHex = expandHex(this.hex) || this.darkHex;
+        this.darkAngle = this.angle;
+        this.darkStops = this.stops.map(stop => ({ ...stop, key: `d-${stop.key}` }));
+        this.darkCssText = this.cssText;
+        this.darkDesktop = { ...this.desktop };
+        this.darkMobile = { ...this.mobile };
+    }
+
     handleHex(event) {
-        this.hex = this.fieldValue(event);
+        if (this.isDark(event)) this.darkHex = this.fieldValue(event);
+        else this.hex = this.fieldValue(event);
     }
 
     handleColorPicker(event) {
-        this.hex = this.fieldValue(event) || this.hex;
+        const value = this.fieldValue(event);
+        if (this.isDark(event)) this.darkHex = value || this.darkHex;
+        else this.hex = value || this.hex;
     }
 
     handleAngle(event) {
-        this.angle = Number(this.fieldValue(event)) || 0;
+        const value = Number(this.fieldValue(event)) || 0;
+        if (this.isDark(event)) this.darkAngle = value;
+        else this.angle = value;
     }
 
     handleCss(event) {
-        this.cssText = this.fieldValue(event);
+        if (this.isDark(event)) this.darkCssText = this.fieldValue(event);
+        else this.cssText = this.fieldValue(event);
+    }
+
+    stopsFor(event) {
+        return this.isDark(event) ? this.darkStops : this.stops;
+    }
+
+    setStops(event, stops) {
+        if (this.isDark(event)) this.darkStops = stops;
+        else this.stops = stops;
     }
 
     handleStopColor(event) {
         const index = Number(event.target.dataset.index);
         const color = this.fieldValue(event);
-        this.stops = this.stops.map((stop, position) => position === index ? { ...stop, color } : stop);
+        this.setStops(event, this.stopsFor(event).map((stop, position) => position === index ? { ...stop, color } : stop));
     }
 
     handleStopPosition(event) {
         const index = Number(event.target.dataset.index);
         const positionValue = Number(this.fieldValue(event)) || 0;
-        this.stops = this.stops.map((stop, position) => position === index ? { ...stop, position: positionValue } : stop);
+        this.setStops(event, this.stopsFor(event).map((stop, position) => position === index ? { ...stop, position: positionValue } : stop));
     }
 
-    handleAddStop() {
-        this.stops = [...this.stops, { key: uuid().slice(0, 8), color: '#ffffff', position: 100 }];
+    handleAddStop(event) {
+        const stops = this.stopsFor(event);
+        this.setStops(event, [...stops, { key: uuid().slice(0, 8), color: '#ffffff', position: 100 }]);
     }
 
     handleRemoveStop(event) {
         const index = Number(event.currentTarget.dataset.index);
-        if (this.stops.length <= 2) return;
-        this.stops = this.stops.filter((_, position) => position !== index);
+        const stops = this.stopsFor(event);
+        if (stops.length <= 2) return;
+        this.setStops(event, stops.filter((_, position) => position !== index));
+    }
+
+    imageKey(event, side) {
+        const dark = this.isDark(event);
+        if (side === 'mobile') return dark ? 'darkMobile' : 'mobile';
+        return dark ? 'darkDesktop' : 'desktop';
     }
 
     handleDesktopImage(event) {
         const value = event.detail.value || {};
-        this.desktop = { ...this.desktop, source: value.source, url: value.url, contentId: value.contentId };
+        const key = this.imageKey(event, 'desktop');
+        this[key] = { ...this[key], source: value.source, url: value.url, contentId: value.contentId };
     }
 
     handleMobileImage(event) {
         const value = event.detail.value || {};
-        this.mobile = { ...this.mobile, source: value.source, url: value.url, contentId: value.contentId };
+        const key = this.imageKey(event, 'mobile');
+        this[key] = { ...this[key], source: value.source, url: value.url, contentId: value.contentId };
     }
 
     handleImageField(event) {
-        const side = event.target.dataset.side;
         const field = event.target.dataset.field;
         const value = event.detail?.value !== undefined ? event.detail.value : event.target.value;
-        const current = side === 'mobile' ? this.mobile : this.desktop;
-        const next = { ...current, [field]: value };
-        if (side === 'mobile') this.mobile = next;
-        else this.desktop = next;
+        const key = this.imageKey(event, event.target.dataset.side);
+        this[key] = { ...this[key], [field]: value };
     }
 
     handleMobileSame(event) {
-        this.mobile = { ...this.mobile, useDesktopImage: !!event.target.checked };
+        const key = this.imageKey(event, 'mobile');
+        this[key] = { ...this[key], useDesktopImage: !!event.target.checked };
     }
 
     handleSave() {
@@ -320,7 +413,16 @@ export default class CcBackgroundPresetPanel extends LightningElement {
                 this.formError = 'Enter a hex color such as #0176d3.';
                 return;
             }
-            this.commit(presets => presets.colors.push({ id, label, hex }), null, true);
+            const color = { id, label, hex };
+            if (this.differentForDark) {
+                const darkHex = expandHex(this.darkHex);
+                if (!darkHex) {
+                    this.formError = 'Enter a dark-mode hex color such as #181818.';
+                    return;
+                }
+                color.dark = { hex: darkHex };
+            }
+            this.commit(presets => presets.colors.push(color), null, true);
             return;
         }
         if (this.presetType === 'gradient') {
@@ -329,8 +431,16 @@ export default class CcBackgroundPresetPanel extends LightningElement {
                 this.formError = 'Build a gradient or paste CSS that contains gradient(...).';
                 return;
             }
-            const fallbackColor = firstHex(css) || '#ffffff';
-            this.commit(presets => presets.gradients.push({ id, label, css, fallbackColor }), null, true);
+            const gradient = { id, label, css, fallbackColor: firstHex(css) || '#ffffff' };
+            if (this.differentForDark) {
+                const darkCss = this.darkGradientCss;
+                if (!/gradient\(/i.test(darkCss)) {
+                    this.formError = 'Build a dark-mode gradient or paste CSS that contains gradient(...).';
+                    return;
+                }
+                gradient.dark = { css: darkCss, fallbackColor: firstHex(darkCss) || '#181818' };
+            }
+            this.commit(presets => presets.gradients.push(gradient), null, true);
             return;
         }
         if (!this.desktop.url) {
@@ -341,9 +451,19 @@ export default class CcBackgroundPresetPanel extends LightningElement {
             this.formError = 'Choose a mobile image, or use the desktop image.';
             return;
         }
-        const desktop = { ...this.desktop };
-        const mobile = { ...this.mobile };
-        this.commit(presets => presets.images.push({ id, label, desktop, mobile }), null, true);
+        const image = { id, label, desktop: { ...this.desktop }, mobile: { ...this.mobile } };
+        if (this.differentForDark) {
+            if (!this.darkDesktop.url) {
+                this.formError = 'Choose a dark-mode desktop image before saving.';
+                return;
+            }
+            if (!this.darkMobile.useDesktopImage && !this.darkMobile.url) {
+                this.formError = 'Choose a dark-mode mobile image, or use the dark desktop image.';
+                return;
+            }
+            image.dark = { desktop: { ...this.darkDesktop }, mobile: { ...this.darkMobile } };
+        }
+        this.commit(presets => presets.images.push(image), null, true);
     }
 
     handleAllow(event) {

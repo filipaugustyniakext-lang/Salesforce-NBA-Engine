@@ -139,19 +139,18 @@ export function boxPosition(box) {
     return `${x} ${y}`;
 }
 
-/** Image settings the renderer can apply, from a saved image preset. Mobile can reuse the desktop file and keep its own size, position and repeat. */
-export function backgroundImageFromPreset(preset) {
+function imagePairFrom(source) {
     const desktop = {
-        source: preset?.desktop?.source || 'url',
-        url: preset?.desktop?.url || null,
-        contentId: preset?.desktop?.contentId || null,
-        size: preset?.desktop?.size || 'cover',
-        repeat: preset?.desktop?.repeat || 'no-repeat',
-        positionX: preset?.desktop?.positionX || 'center',
-        positionY: preset?.desktop?.positionY || 'center',
-        position: boxPosition(preset?.desktop)
+        source: source?.desktop?.source || 'url',
+        url: source?.desktop?.url || null,
+        contentId: source?.desktop?.contentId || null,
+        size: source?.desktop?.size || 'cover',
+        repeat: source?.desktop?.repeat || 'no-repeat',
+        positionX: source?.desktop?.positionX || 'center',
+        positionY: source?.desktop?.positionY || 'center',
+        position: boxPosition(source?.desktop)
     };
-    const mobileOwn = preset?.mobile || {};
+    const mobileOwn = source?.mobile || {};
     const useDesktop = mobileOwn.useDesktopImage !== false;
     const mobile = {
         inheritFromDesktop: false,
@@ -165,14 +164,24 @@ export function backgroundImageFromPreset(preset) {
         positionY: mobileOwn.positionY || 'center',
         position: boxPosition(mobileOwn)
     };
+    return { desktop, mobile };
+}
+
+/** Image settings the renderer can apply, from a saved image preset. Mobile can reuse the desktop file and keep its own size, position and repeat. A `dark` block is used when the preset is different in dark mode. */
+export function backgroundImageFromPreset(preset) {
+    const light = imagePairFrom(preset);
+    const darkOn = !!(preset?.dark?.desktop || preset?.dark?.mobile);
+    const darkPair = darkOn ? imagePairFrom(preset.dark) : null;
     return {
-        desktop,
-        mobile,
-        dark: {
-            inheritFromLight: true,
-            desktop: { ...desktop },
-            mobile: { ...desktop, inheritFromDesktop: true }
-        },
+        desktop: light.desktop,
+        mobile: light.mobile,
+        dark: darkPair
+            ? { inheritFromLight: false, desktop: darkPair.desktop, mobile: darkPair.mobile }
+            : {
+                inheritFromLight: true,
+                desktop: { ...light.desktop },
+                mobile: { ...light.desktop, inheritFromDesktop: true }
+            },
         fallbackColor: '#ffffff'
     };
 }

@@ -12,6 +12,14 @@
     border: 1px solid #dddbda;
 }
 
+.cc-preset__dark {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid #1b1b1b;
+    border-radius: 0.25rem;
+    background: #f3f3f3;
+}
+
 .cc-preset__group {
     margin-top: 1rem;
     padding-top: 0.75rem;
