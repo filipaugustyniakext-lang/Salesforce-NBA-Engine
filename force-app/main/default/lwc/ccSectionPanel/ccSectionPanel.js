@@ -3,13 +3,13 @@ import { isolateNativeEvents } from 'c/ccEventGuard';
 
 const LEVEL_HELP = {
     container: 'The outermost wrapper of the block. Usually the main table or div.',
-    row: 'A horizontal band inside the container. A row without columns counts as one column.',
-    column: 'A cell of a row. Content (text, images, buttons) sits inside columns.'
+    row: 'A horizontal band inside the container. Column layout (direction and stacking) is set on the row.',
+    column: 'A cell of a row. Content binding is available only on columns.'
 };
 const STAGE_HINTS = {
     container: 'Click the outermost layout element in the preview (usually the main table) and mark it as the container.',
     rows: 'Now click each row inside the container. A block without rows is fine: press Continue when you are done.',
-    columns: 'Click the columns of each row. A row without inner columns can be treated as a column: select the row and tick the box.',
+    columns: 'Click each column inside a row and mark it as a column.',
     done: 'The containers are identified. You can still select any element to rename it, change its level or remove it.'
 };
 const LEVEL_ORDER = ['container', 'row', 'column'];
@@ -17,8 +17,7 @@ const LEVEL_ORDER = ['container', 'row', 'column'];
 /**
  * Step 1 of a content block or single-block template: identify the containers, from the outside in: the parent
  * container, its rows, and the columns of each row (or treat a row as its only column).
- * Settings and placeholders are step 2. Emits apply { marking }, remove, pick { node }, ascolumn { value },
- * nosections { value }, clear, next.
+ * Settings and placeholders are step 2. Emits apply { marking }, remove, pick { node }, clear, next.
  */
 export default class CcSectionPanel extends LightningElement {
     connectedCallback() {
@@ -102,30 +101,16 @@ export default class CcSectionPanel extends LightningElement {
         ];
     }
 
-    get isMarkedRow() {
-        return this.isMarkedSection && this.info.marks.level === 'row';
-    }
-
-    get asColumnChecked() {
-        return !!this.info?.asColumn;
-    }
-
-    get idValue() {
-        return this.draft.id !== undefined ? this.draft.id : (this.isMarkedSection ? this.info.marks.id || '' : '');
-    }
-
     get labelValue() {
         return this.draft.label !== undefined ? this.draft.label : (this.isMarkedSection ? this.info.marks.label || '' : '');
     }
 
     get levelOptions() {
-        const parent = this.info?.parentLevel;
-        const hints = {
-            container: parent ? ' (not nested in another section)' : ' (fits here)',
-            row: parent === 'container' ? ' (fits here)' : '',
-            column: parent === 'row' ? ' (fits here)' : ''
-        };
-        return LEVEL_ORDER.map(value => ({ label: `${value.charAt(0).toUpperCase()}${value.slice(1)}${hints[value]}`, value }));
+        return [
+            { label: 'Container', value: 'container' },
+            { label: 'Row', value: 'row' },
+            { label: 'Column', value: 'column' }
+        ];
     }
 
     get levelHelp() {
@@ -135,11 +120,11 @@ export default class CcSectionPanel extends LightningElement {
 
     get heading() {
         const tag = this.info ? `<${this.info.tag}>` : '';
-        return this.isMarkedSection ? `Edit the ${this.info.marks.level} ${tag}` : `Mark ${tag} as a section`;
+        return this.isMarkedSection ? `Edit the ${this.info.marks.level} ${tag}` : `Mark ${tag} as a content zone`;
     }
 
     get applyLabel() {
-        return this.isMarkedSection ? 'Update section' : 'Mark as section';
+        return this.isMarkedSection ? 'Update zone' : 'Mark as content zone';
     }
 
     get sectionRows() {
@@ -155,10 +140,6 @@ export default class CcSectionPanel extends LightningElement {
 
     get hasSections() {
         return (this.sections || []).length > 0;
-    }
-
-    get showNoSections() {
-        return !this.hasSections;
     }
 
     get errorItems() {
@@ -181,10 +162,6 @@ export default class CcSectionPanel extends LightningElement {
         this.setDraft({ level: event.detail.value });
     }
 
-    handleAsColumn(event) {
-        this.dispatchEvent(new CustomEvent('ascolumn', { detail: { value: !!event.target.checked } }));
-    }
-
     handleField(event) {
         this.setDraft({ [event.target.dataset.field]: event.detail.value });
     }
@@ -195,7 +172,6 @@ export default class CcSectionPanel extends LightningElement {
                 marking: {
                     role: 'section',
                     level: this.levelValue,
-                    id: this.idValue,
                     label: this.labelValue
                 }
             }
@@ -221,10 +197,6 @@ export default class CcSectionPanel extends LightningElement {
 
     handlePickSection(event) {
         this.dispatchEvent(new CustomEvent('pick', { detail: { node: Number(event.currentTarget.dataset.node) } }));
-    }
-
-    handleNoSections(event) {
-        this.dispatchEvent(new CustomEvent('nosections', { detail: { value: !!event.target.checked } }));
     }
 
     handleClear() {

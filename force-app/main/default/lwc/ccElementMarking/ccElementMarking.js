@@ -955,7 +955,9 @@ export function blockProgress(definition) {
     const step1Done = noSections || (sections.length > 0 && unresolvedRows.length === 0);
     const pending = noSections ? [] : pendingTargets(definition);
     const step2Done = step1Done && pending.length === 0;
+    const columns = sections.filter(section => section.level === 'column' || section.asColumn);
     const step3Done = slotCount > 0;
+    const contentUnlocked = step2Done && columns.length > 0;
     let stage = 'done';
     if (!noSections) {
         if (!hasContainer) stage = 'container';
@@ -966,7 +968,7 @@ export function blockProgress(definition) {
         steps: [
             { step: 1, done: step1Done, unlocked: true },
             { step: 2, done: step2Done, unlocked: step1Done },
-            { step: 3, done: step3Done && step2Done, unlocked: step2Done }
+            { step: 3, done: step3Done && contentUnlocked, unlocked: contentUnlocked }
         ],
         sectionCount: sections.length,
         rowCount: rows.length,
@@ -976,6 +978,6 @@ export function blockProgress(definition) {
         slotCount,
         noSections,
         stage,
-        firstOpenStep: !step1Done ? 1 : !step2Done ? 2 : !step3Done ? 3 : 1
+        firstOpenStep: !step1Done ? 1 : !step2Done ? 2 : contentUnlocked && !step3Done ? 3 : 1
     };
 }

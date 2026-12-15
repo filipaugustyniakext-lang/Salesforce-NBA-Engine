@@ -8,7 +8,7 @@ const BIND_OPTIONS = [
     { label: 'Margin', value: 'margin' },
     { label: 'Background (color, gradient, image)', value: 'background' },
     { label: 'Hide on desktop / mobile', value: 'hide' },
-    { label: 'Column order (rows only)', value: 'column-direction' }
+    { label: 'Column layout', value: 'column-direction' }
 ];
 const GROUP_TARGETS = { padding: ['padding'], margin: ['margin'], background: ['bgColor', 'bgGradient', 'bgImage'] };
 const OUTPUT = {
@@ -20,7 +20,7 @@ const OUTPUT = {
 };
 const GROUP_NOTES = {
     hide: 'Adds the classes cc-hide-dsk and cc-hide-mob to this element. The Master Template shell CSS must define them.',
-    'column-direction': 'Sets the reading direction and the cc-stack-mob class on this row. The Master Template shell CSS must define cc-stack-mob.'
+    'column-direction': 'Column behavior is set on the parent row: reading direction and the cc-stack-mob class. The shell CSS must define cc-stack-mob.'
 };
 
 /**
@@ -41,6 +41,7 @@ export default class CcSectionSettingsPanel extends LightningElement {
     @api pendingCount = 0;
     @api canContinue = false;
     @api disabled = false;
+    @api noSections = false;
     typed = {};
 
     get hasSection() {
@@ -50,6 +51,22 @@ export default class CcSectionSettingsPanel extends LightningElement {
     get heading() {
         const name = this.section?.label || this.section?.sectionId || '';
         return `2. Settings of the ${LEVEL_LABELS[this.section?.level] || 'section'} ${name}`.trim();
+    }
+
+    get isColumnZone() {
+        return this.section?.level === 'column' || !!this.section?.asColumn;
+    }
+
+    get settingsDisabled() {
+        return this.disabled || this.noSections;
+    }
+
+    get settingsBodyClass() {
+        return this.noSections ? 'cc-settings__body cc-settings__body_muted' : 'cc-settings__body';
+    }
+
+    get showContinue() {
+        return this.isColumnZone && (this.noSections || this.canContinue);
     }
 
     get bindOptions() {
@@ -69,11 +86,13 @@ export default class CcSectionSettingsPanel extends LightningElement {
     }
 
     get pendingText() {
+        if (this.noSections) return 'Layout settings are off for this block.';
         const count = Number(this.pendingCount) || 0;
         return count ? `${count} placeholder${count === 1 ? '' : 's'} still to place in this block.` : 'Every setting has a placeholder.';
     }
 
     get pendingClass() {
+        if (this.noSections) return 'slds-text-body_small slds-m-top_small slds-text-color_weak';
         return `slds-text-body_small slds-m-top_small ${Number(this.pendingCount) > 0 ? 'slds-text-color_error' : 'slds-text-color_success'}`;
     }
 
@@ -172,6 +191,10 @@ export default class CcSectionSettingsPanel extends LightningElement {
 
     handleSectionChange(event) {
         this.dispatchEvent(new CustomEvent('sectionchange', { detail: { section: event.detail.section } }));
+    }
+
+    handleNoSections(event) {
+        this.dispatchEvent(new CustomEvent('nosections', { detail: { value: !!event.target.checked } }));
     }
 
     handleNext() {

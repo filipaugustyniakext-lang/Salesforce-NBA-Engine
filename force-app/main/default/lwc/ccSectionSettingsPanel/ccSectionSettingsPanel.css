@@ -1,3 +1,8 @@
+.cc-settings__body_muted {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
 .cc-settings__hint {
     margin-top: 0.75rem;
     padding: 0.5rem 0.75rem;

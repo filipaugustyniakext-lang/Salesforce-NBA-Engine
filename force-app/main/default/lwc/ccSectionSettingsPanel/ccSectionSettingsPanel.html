@@ -5,7 +5,15 @@
             <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
                 Choose what marketers can change here and show where each value goes in the HTML. Padding, margin and background are written into the style of this element through a placeholder.
             </p>
-            <lightning-checkbox-group class="slds-m-top_small" label="Settings marketers can change" options={bindOptions} value={binds} disabled={disabled} onchange={handleBinds}></lightning-checkbox-group>
+            <lightning-input
+                class="slds-m-top_small"
+                type="checkbox"
+                label="This block needs no layout settings"
+                checked={noSections}
+                onchange={handleNoSections}>
+            </lightning-input>
+            <div class={settingsBodyClass}>
+            <lightning-checkbox-group class="slds-m-top_small" label="Settings marketers can change" options={bindOptions} value={binds} disabled={settingsDisabled} onchange={handleBinds}></lightning-checkbox-group>
 
             <template for:each={groups} for:item="group">
                 <div key={group.key} class="cc-settings__group">
@@ -30,14 +38,14 @@
                                 <p class="slds-text-body_small">{card.capture}</p>
                             </template>
                             <template lwc:if={card.canType}>
-                                <lightning-input label={card.fallbackLabel} value={card.fallback} data-target={card.key} disabled={disabled} onchange={handleTyped}></lightning-input>
+                                <lightning-input label={card.fallbackLabel} value={card.fallback} data-target={card.key} disabled={settingsDisabled} onchange={handleTyped}></lightning-input>
                             </template>
                             <div class="cc-settings__actions">
                                 <template lwc:if={card.placed}>
-                                    <lightning-button label="Remove placeholder" variant="destructive-text" data-target={card.key} disabled={disabled} onclick={handleUnplace}></lightning-button>
+                                    <lightning-button label="Remove placeholder" variant="destructive-text" data-target={card.key} disabled={settingsDisabled} onclick={handleUnplace}></lightning-button>
                                 </template>
                                 <template lwc:else>
-                                    <lightning-button label="Place placeholder" variant="brand" data-target={card.key} disabled={disabled} onclick={handlePlace}></lightning-button>
+                                    <lightning-button label="Place placeholder" variant="brand" data-target={card.key} disabled={settingsDisabled} onclick={handlePlace}></lightning-button>
                                 </template>
                             </div>
                         </div>
@@ -56,8 +64,12 @@
             <template lwc:if={hasDefaults}>
                 <div class="cc-settings__group">
                     <div class="slds-text-title_bold">Defaults and presets</div>
-                    <c-cc-section-settings-editor mode="definition" section={section} disabled={disabled} onchange={handleSectionChange}></c-cc-section-settings-editor>
+                    <c-cc-section-settings-editor mode="definition" section={section} disabled={settingsDisabled} onchange={handleSectionChange}></c-cc-section-settings-editor>
                 </div>
+            </template>
+            </div>
+            <template lwc:if={noSections}>
+                <p class="slds-text-body_small slds-text-color_weak slds-m-top_small">Layout settings are skipped for this block. Open a column zone to bind content, or define another zone.</p>
             </template>
         </template>
         <template lwc:else>
@@ -68,7 +80,7 @@
         </template>
 
         <p class={pendingClass}>{pendingText}</p>
-        <template lwc:if={canContinue}>
+        <template lwc:if={showContinue}>
             <div class="cc-settings__actions">
                 <lightning-button label="Continue to content" icon-name="utility:chevronright" icon-position="right" variant="brand" onclick={handleNext}></lightning-button>
             </div>

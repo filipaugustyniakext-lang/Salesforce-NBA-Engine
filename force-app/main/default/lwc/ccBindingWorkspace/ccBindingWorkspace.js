@@ -366,7 +366,16 @@ export default class CcBindingWorkspace extends LightningElement {
     }
 
     get progress() {
-        return this.isMultiShell ? shellProgress(this.definition) : blockProgress(this.definition);
+        const base = this.isMultiShell ? shellProgress(this.definition) : blockProgress(this.definition);
+        if (this.isMultiShell || !this.isGuidedBlock) return base;
+        const selected = this.selectedSection;
+        const columnFocus = !selected || selected.level === 'column' || selected.asColumn;
+        if (columnFocus) return base;
+        return {
+            ...base,
+            contentLocked: true,
+            steps: base.steps.map(step => step.step === 3 ? { ...step, unlocked: false } : step)
+        };
     }
 
     get bindings() {

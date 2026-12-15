@@ -5,6 +5,10 @@
     background: #eef4ff;
 }
 
+.cc-sections__type {
+    display: block;
+}
+
 .cc-sections__form {
     display: grid;
     gap: 0.5rem;

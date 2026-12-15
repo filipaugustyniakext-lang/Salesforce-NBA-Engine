@@ -28,12 +28,15 @@
         <template lwc:if={canMark}>
             <div class="cc-sections__form">
                 <p class="slds-text-title_bold">{heading}</p>
-                <lightning-combobox label="Section level" options={levelOptions} value={levelValue} onchange={handleLevel}></lightning-combobox>
+                <lightning-radio-group
+                    class="cc-sections__type"
+                    label="Zone type"
+                    type="button"
+                    options={levelOptions}
+                    value={levelValue}
+                    onchange={handleLevel}>
+                </lightning-radio-group>
                 <p class="slds-text-body_small slds-text-color_weak">{levelHelp}</p>
-                <template lwc:if={isMarkedRow}>
-                    <lightning-input type="checkbox" label="Treat this row as a column (it has no inner column containers)" checked={asColumnChecked} onchange={handleAsColumn}></lightning-input>
-                </template>
-                <lightning-input label="Id (optional)" value={idValue} data-field="id" placeholder="Generated when empty" field-level-help="A stable name for this section. Set it if you reorder sections later." onchange={handleField}></lightning-input>
                 <lightning-input label="Label (optional)" value={labelValue} data-field="label" onchange={handleField}></lightning-input>
                 <div class="cc-sections__actions">
                     <template lwc:if={isMarkedSection}>
@@ -73,10 +76,6 @@
                     </button>
                 </template>
             </div>
-        </template>
-
-        <template lwc:if={showNoSections}>
-            <lightning-input class="slds-m-top_small" type="checkbox" label="This block needs no layout settings" checked={noSections} onchange={handleNoSections}></lightning-input>
         </template>
 
         <template lwc:if={canContinue}>

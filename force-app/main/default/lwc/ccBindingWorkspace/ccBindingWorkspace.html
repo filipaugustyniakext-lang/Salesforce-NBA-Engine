@@ -147,8 +147,6 @@
                                 onremove={handleMarkerRemove}
                                 onpick={handleMarkerPick}
                                 onclear={handleMarkerClose}
-                                onascolumn={handleAsColumn}
-                                onnosections={handleNoSections}
                                 onnext={handleNextStep}>
                             </c-cc-section-panel>
                         </template>
@@ -159,12 +157,14 @@
                                 errors={markerErrors}
                                 pending-count={pendingCount}
                                 can-continue={step2Done}
+                                no-sections={noSections}
                                 disabled={disabled}
                                 onbindschange={handleBindsChange}
                                 onplace={handlePlace}
                                 onunplace={handleUnplace}
                                 onfallbackchange={handleFallbackChange}
                                 onsectionchange={handleSectionChange}
+                                onnosections={handleNoSections}
                                 onnext={handleNextStep}>
                             </c-cc-section-settings-panel>
                         </template>

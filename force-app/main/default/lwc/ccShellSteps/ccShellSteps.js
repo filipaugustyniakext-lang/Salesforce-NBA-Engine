@@ -44,7 +44,9 @@ export default class CcShellSteps extends LightningElement {
                     step: 3,
                     title: 'Content',
                     summary: progress.slotCount ? plural(progress.slotCount, 'binding') : 'Mark text, images, lists and buttons',
-                    locked: 'Finish step 2 first'
+                    locked: progress.contentLocked
+                        ? 'Open a column zone'
+                        : progress.columnCount ? 'Finish step 2 first' : 'Available on a column zone'
                 }
             ];
         }
