@@ -128,7 +128,53 @@ export function sidesFromCss(text) {
 }
 
 export function defaultImageSource() {
-    return { source: 'url', url: null, contentId: null, size: 'cover', repeat: 'no-repeat', position: 'center' };
+    return { source: 'url', url: null, contentId: null, size: 'cover', repeat: 'no-repeat', position: 'center', positionX: 'center', positionY: 'center' };
+}
+
+/** `background-position` from the separate x and y values stored on an image preset. */
+export function boxPosition(box) {
+    if (box?.position && box.positionX === undefined && box.positionY === undefined) return box.position;
+    const x = String(box?.positionX || 'center').trim() || 'center';
+    const y = String(box?.positionY || 'center').trim() || 'center';
+    return `${x} ${y}`;
+}
+
+/** Image settings the renderer can apply, from a saved image preset. Mobile can reuse the desktop file and keep its own size, position and repeat. */
+export function backgroundImageFromPreset(preset) {
+    const desktop = {
+        source: preset?.desktop?.source || 'url',
+        url: preset?.desktop?.url || null,
+        contentId: preset?.desktop?.contentId || null,
+        size: preset?.desktop?.size || 'cover',
+        repeat: preset?.desktop?.repeat || 'no-repeat',
+        positionX: preset?.desktop?.positionX || 'center',
+        positionY: preset?.desktop?.positionY || 'center',
+        position: boxPosition(preset?.desktop)
+    };
+    const mobileOwn = preset?.mobile || {};
+    const useDesktop = mobileOwn.useDesktopImage !== false;
+    const mobile = {
+        inheritFromDesktop: false,
+        useDesktopImage: useDesktop,
+        source: useDesktop ? desktop.source : (mobileOwn.source || 'url'),
+        url: useDesktop ? desktop.url : (mobileOwn.url || null),
+        contentId: useDesktop ? desktop.contentId : (mobileOwn.contentId || null),
+        size: mobileOwn.size || 'cover',
+        repeat: mobileOwn.repeat || 'no-repeat',
+        positionX: mobileOwn.positionX || 'center',
+        positionY: mobileOwn.positionY || 'center',
+        position: boxPosition(mobileOwn)
+    };
+    return {
+        desktop,
+        mobile,
+        dark: {
+            inheritFromLight: true,
+            desktop: { ...desktop },
+            mobile: { ...desktop, inheritFromDesktop: true }
+        },
+        fallbackColor: '#ffffff'
+    };
 }
 
 export function defaultBackground() {
@@ -175,6 +221,7 @@ export function normalizeBackground(source) {
         color: isHexColor(input.color) ? input.color : null,
         colorPresetId: input.colorPresetId || null,
         gradientPresetId: input.gradientPresetId || null,
+        imagePresetId: input.imagePresetId || null,
         gradient: {
             css: input.gradient?.css ? String(input.gradient.css) : null,
             fallbackColor: isHexColor(input.gradient?.fallbackColor) ? input.gradient.fallbackColor : null

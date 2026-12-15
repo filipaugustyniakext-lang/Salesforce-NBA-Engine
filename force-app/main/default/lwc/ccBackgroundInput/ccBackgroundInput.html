@@ -75,6 +75,16 @@
 
         <template lwc:if={isImage}>
             <div class="slds-m-top_x-small">
+                <template lwc:if={hasImagePresets}>
+                    <lightning-combobox
+                        label="Image preset"
+                        options={imagePresetOptions}
+                        value={value.imagePresetId}
+                        disabled={disabled}
+                        onchange={handleImagePreset}>
+                    </lightning-combobox>
+                </template>
+                <template lwc:if={showCustomImage}>
                 <c-cc-image-source-input
                     label="Desktop image"
                     data-device="desktop"
@@ -154,6 +164,7 @@
                     disabled={disabled}
                     onchange={handleImageFallback}>
                 </lightning-input>
+                </template>
             </div>
         </template>
     </fieldset>

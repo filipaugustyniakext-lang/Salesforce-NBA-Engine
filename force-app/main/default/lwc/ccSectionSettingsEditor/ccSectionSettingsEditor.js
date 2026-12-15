@@ -35,7 +35,16 @@ export default class CcSectionSettingsEditor extends LightningElement {
         this._section = {
             ...(next || {}),
             binds: next?.binds || [],
-            presets: { colors: next?.presets?.colors || [], gradients: next?.presets?.gradients || [] }
+            presets: {
+                colors: next?.presets?.colors || [],
+                gradients: next?.presets?.gradients || [],
+                images: next?.presets?.images || [],
+                allowCustom: {
+                    color: !!next?.presets?.allowCustom?.color,
+                    gradient: !!next?.presets?.allowCustom?.gradient,
+                    image: !!next?.presets?.allowCustom?.image
+                }
+            }
         };
     }
 

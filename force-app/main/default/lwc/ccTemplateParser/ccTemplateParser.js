@@ -255,7 +255,7 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
             regionKind: regionAncestor(element),
             binds: binds.filter(bind => SECTION_BINDS.includes(bind)),
             defaults: reconcileDefaults(prior?.defaults, level, binds.filter(bind => SECTION_BINDS.includes(bind))),
-            presets: prior?.presets || { colors: [], gradients: [] }
+            presets: prior?.presets || { colors: [], gradients: [], images: [], allowCustom: { color: false, gradient: false, image: false } }
         };
         if (Object.keys(targets).length) section.targets = targets;
         if (level === 'row' && element.getAttribute('data-cc-as-column') === 'true') section.asColumn = true;

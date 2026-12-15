@@ -1,4 +1,4 @@
-import { isHexColor, TARGET_TOKENS } from 'c/ccTemplateSchema';
+import { isHexColor, TARGET_TOKENS, backgroundImageFromPreset } from 'c/ccTemplateSchema';
 import { parseHtml, serializeHtml } from 'c/ccTemplateParser';
 
 const EMPTY_BLOCKS_HTML = '<div class="cc-blocks-empty" style="border:1px dashed #939393;padding:48px 24px;text-align:center;color:#444444;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;">No content blocks yet. Add content blocks from the editor palette.</div>';
@@ -97,7 +97,8 @@ function applyBackground(element, background, device, presets, theme) {
         return;
     }
     if (background.mode === 'image') {
-        const image = background.image || {};
+        const preset = background.imagePresetId ? presetById(presets?.images, background.imagePresetId) : null;
+        const image = preset ? backgroundImageFromPreset(preset) : (background.image || {});
         const variant = backgroundImageVariant(image, device, theme);
         const url = safeUrl(variant.url);
         if (!url) return;
@@ -176,7 +177,8 @@ function placeholderValues(settings, section, device, theme) {
             values.bgImage = '';
         }
     } else if (background.mode === 'image') {
-        const image = background.image || {};
+        const preset = background.imagePresetId ? presetById(presets?.images, background.imagePresetId) : null;
+        const image = preset ? backgroundImageFromPreset(preset) : (background.image || {});
         const variant = backgroundImageVariant(image, device, theme);
         const url = safeUrl(variant.url);
         if (url) {

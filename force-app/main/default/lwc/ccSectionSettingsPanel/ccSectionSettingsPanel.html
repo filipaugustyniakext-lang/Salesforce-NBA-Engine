@@ -91,54 +91,7 @@
                         </div>
                     </lightning-tab>
                     <lightning-tab label="Background" value="background">
-                        <lightning-input
-                            class="slds-m-top_small"
-                            type="toggle"
-                            label={backgroundToggleLabel}
-                            checked={backgroundEnabled}
-                            disabled={settingsDisabled}
-                            data-bind="background"
-                            message-toggle-active=""
-                            message-toggle-inactive=""
-                            onchange={handleBindToggle}>
-                        </lightning-input>
-                        <div class={backgroundBodyClass}>
-                            <template lwc:if={backgroundGroup}>
-                                <template lwc:if={backgroundGroup.needsPlacement}>
-                                    <p class="slds-text-body_small slds-text-color_error">Place at least one placeholder so the value reaches the HTML.</p>
-                                </template>
-                                <template for:each={backgroundGroup.cards} for:item="card">
-                                    <div key={card.key} class="cc-settings__card">
-                                        <div class="cc-settings__card-head">
-                                            <span class="slds-text-title_bold">{card.title}</span>
-                                            <template lwc:if={card.placed}>
-                                                <span class="cc-settings__badge cc-settings__badge_placed"><lightning-icon icon-name="utility:success" size="xx-small"></lightning-icon>Placed</span>
-                                            </template>
-                                        </div>
-                                        <p class="slds-text-body_small slds-text-color_weak">{card.output}</p>
-                                        <p class="slds-text-body_small">Placeholder: <code>{card.token}</code></p>
-                                        <template lwc:if={card.notPlaced}>
-                                            <p class="slds-text-body_small">{card.capture}</p>
-                                        </template>
-                                        <template lwc:if={card.canType}>
-                                            <lightning-input label={card.fallbackLabel} value={card.fallback} data-target={card.key} disabled={settingsDisabled} onchange={handleTyped}></lightning-input>
-                                        </template>
-                                        <div class="cc-settings__actions">
-                                            <template lwc:if={card.placed}>
-                                                <lightning-button label="Remove placeholder" variant="destructive-text" data-target={card.key} disabled={settingsDisabled} onclick={handleUnplace}></lightning-button>
-                                            </template>
-                                            <template lwc:else>
-                                                <lightning-button label="Place placeholder" variant="brand" data-target={card.key} disabled={settingsDisabled} onclick={handlePlace}></lightning-button>
-                                            </template>
-                                        </div>
-                                    </div>
-                                </template>
-                                <c-cc-section-settings-editor class="slds-m-top_small" mode="definition" focus="background" section={section} disabled={settingsDisabled} onchange={handleSectionChange}></c-cc-section-settings-editor>
-                            </template>
-                            <template lwc:else>
-                                <p class="slds-text-body_small slds-text-color_weak">Turn this setting on to choose the background default and where it is written in the HTML.</p>
-                            </template>
-                        </div>
+                        <c-cc-background-preset-panel section={section} disabled={settingsDisabled} onchange={handlePresetChange}></c-cc-background-preset-panel>
                     </lightning-tab>
                     <lightning-tab label="Visibility" value="visibility">
                         <lightning-input

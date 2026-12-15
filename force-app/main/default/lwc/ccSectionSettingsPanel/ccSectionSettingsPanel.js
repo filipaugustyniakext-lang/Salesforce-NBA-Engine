@@ -361,6 +361,13 @@ export default class CcSectionSettingsPanel extends LightningElement {
         });
     }
 
+    handlePresetChange(event) {
+        const section = event.detail?.section;
+        if (!section) return;
+        this.dispatchEvent(new CustomEvent('sectionchange', { detail: { section } }));
+        this.dispatchEvent(new CustomEvent('bindschange', { detail: { binds: section.binds || [] } }));
+    }
+
     handleBindToggle(event) {
         const bind = event.target.dataset.bind;
         const next = new Set(this.binds);
