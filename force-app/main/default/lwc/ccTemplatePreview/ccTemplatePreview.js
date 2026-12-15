@@ -28,7 +28,10 @@ export default class CcTemplatePreview extends LightningElement {
     /** Mark mode is offered when the HTML being shown carries data-cc-node ids (see c/ccElementMarking). */
     @api markable = false;
     @api markMode = false;
+    /** When inspect mode is off, still outline the selected zone. */
+    @api readOnlyHighlight = false;
     _pickedNodes = [];
+    _allowedDevices = ['desktop', 'mobile'];
     device = 'mobile';
     theme = 'light';
     inspectOn = true;
@@ -40,6 +43,28 @@ export default class CcTemplatePreview extends LightningElement {
     _frame;
     _hoverElement = null;
     _resizeHandler = () => this.scheduleOverlay();
+
+    @api
+    get allowedDevices() {
+        return this._allowedDevices;
+    }
+    set allowedDevices(value) {
+        const list = Array.isArray(value) ? value.filter(item => item === 'desktop' || item === 'mobile') : [];
+        this._allowedDevices = list.length ? list : ['desktop', 'mobile'];
+        if (!this._allowedDevices.includes(this.device)) this.setDevice(this._allowedDevices[0]);
+    }
+
+    get showDesktop() {
+        return this._allowedDevices.includes('desktop');
+    }
+
+    get showMobile() {
+        return this._allowedDevices.includes('mobile');
+    }
+
+    get showDeviceSwitch() {
+        return this.showDesktop && this.showMobile;
+    }
 
     @api
     get renderFn() {
@@ -364,6 +389,20 @@ export default class CcTemplatePreview extends LightningElement {
         return box;
     }
 
+    drawSelected(host, layer) {
+        let firstSelected = null;
+        host.querySelectorAll(MARKED_SELECTOR).forEach(element => {
+            const info = describeMarked(element);
+            if (!info || info.key !== this._selectedKey) return;
+            const box = this.box(host, element, { color: KIND_COLORS[info.kind] || KIND_COLORS.section, solid: true, tint: true, label: info.label });
+            if (!box) return;
+            layer.appendChild(box);
+            if (!firstSelected) firstSelected = element;
+        });
+        if (firstSelected && this._scrollPending) firstSelected.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        this._scrollPending = false;
+    }
+
     drawMarks() {
         const host = this.template.querySelector('[data-preview-host]');
         if (!host) return;
@@ -372,7 +411,10 @@ export default class CcTemplatePreview extends LightningElement {
         this._hoverElement = null;
         const hover = host.querySelector('[data-inspect-layer="hover"]');
         if (hover) hover.textContent = '';
-        if (!this.inspectActive) return;
+        if (!this.inspectActive) {
+            if (this.readOnlyHighlight && this._selectedKey) this.drawSelected(host, layer);
+            return;
+        }
         let firstSelected = null;
         host.querySelectorAll(MARKED_SELECTOR).forEach(element => {
             if (!this.inScope(element)) return;

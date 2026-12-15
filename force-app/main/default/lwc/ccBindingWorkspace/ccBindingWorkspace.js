@@ -71,6 +71,8 @@ export default class CcBindingWorkspace extends LightningElement {
     testConfig = null;
     selectedKey;
     fileName;
+    zoneView = 'summary';
+    editorLevel = 'container';
     pickedNodes = [];
     activeStep = 1;
     zoneEditorRequested = false;
@@ -120,17 +122,19 @@ export default class CcBindingWorkspace extends LightningElement {
         this.exitTest();
         this.html = html;
         this.definition = definition;
+        if (definition?.setup?.fileName) this.fileName = definition.setup.fileName;
         if (html) {
             const result = parseTemplate(html, { kind: this.kind, templateMode: this._templateMode, previous: definition });
             this.definition = result.definition;
             this.html = result.html;
             this.errors = result.errors;
             this.warnings = result.warnings;
-            this.openFirstStep();
+            if (!this.isGuidedBlock) this.openFirstStep();
         } else {
             this.errors = [];
             this.warnings = [];
         }
+        this.emitPreviewMode();
     }
 
     get setupVariant() {
@@ -156,6 +160,7 @@ export default class CcBindingWorkspace extends LightningElement {
         this.testConfig = buildBlockConfig(this.definition);
         this.testMode = true;
         this.emitTest();
+        this.emitPreviewMode();
     }
 
     handleSetupMode() {
@@ -167,6 +172,7 @@ export default class CcBindingWorkspace extends LightningElement {
         this.testMode = false;
         this.testConfig = null;
         this.emitTest();
+        this.emitPreviewMode();
     }
 
     handlePlaygroundChange(event) {
@@ -216,9 +222,91 @@ export default class CcBindingWorkspace extends LightningElement {
     }
 
     get helpText() {
+        if (this.isGuidedBlock) {
+            return this.kind === 'shell'
+                ? 'Upload one HTML file with CSS inlined in <style> tags. Then define the template container and its nested zones.'
+                : 'Upload one HTML file for this block, then define its container, rows and columns.';
+        }
         return this.kind === 'shell'
             ? 'Upload one HTML file with CSS inlined in <style> tags. Then use Mark elements in the preview to select DOM nodes for data binding.'
             : 'Upload one HTML file for this block, then mark elements in the preview to bind content. Shell CSS (classes, media queries) must already cover this markup.';
+    }
+
+    get showFileChip() {
+        return !!this.fileName || this.hasHtml;
+    }
+
+    get fileLabel() {
+        return this.fileName || 'Template HTML';
+    }
+
+    get showGuidedZones() {
+        return this.hasHtml && this.isGuidedBlock;
+    }
+
+    get showLegacyWorkspace() {
+        return this.hasHtml && !this.isGuidedBlock;
+    }
+
+    get showZoneEditor() {
+        return this.zoneView === 'editor' && !this.testMode;
+    }
+
+    get hasZoneTree() {
+        return this.bindings.sections.length > 0;
+    }
+
+    get zoneTree() {
+        return this.bindings.sections.map(section => {
+            const key = `section:${section.sectionId}`;
+            return {
+                key,
+                id: section.sectionId,
+                label: section.label || section.sectionId,
+                meta: section.level,
+                icon: LEVEL_ICONS[section.level] || 'utility:layout',
+                rowClass: `cc-zone-card__row cc-zone-card__row_depth-${Math.min(section.depth, 2)}${key === this.selectedKey ? ' cc-zone-card__row_selected' : ''}`
+            };
+        });
+    }
+
+    get canNest() {
+        const level = this.selectedSection?.level;
+        return this.zoneView === 'summary' && (level === 'container' || level === 'row');
+    }
+
+    get nestLevel() {
+        return this.selectedSection?.level === 'row' ? 'column' : 'row';
+    }
+
+    get zoneEditorTitle() {
+        if (this.selectedSection && this.selectedSection.level === this.editorLevel) return `Edit ${this.editorLevel}`;
+        return this.editorLevel === 'container' ? 'Define template container' : 'Define nested zone';
+    }
+
+    get zoneEditorHint() {
+        if (this.editorLevel === 'container') return 'Pick the outermost element in the preview. Settings here apply to the whole template container.';
+        if (this.editorLevel === 'row') return 'Pick an element inside the container. A row holds columns, and column layout is set on the row.';
+        return 'Pick an element inside the row and mark it as a column. Content bindings are available only on columns.';
+    }
+
+    get showZoneSettings() {
+        return this.showZoneEditor && this.selectedSection && this.selectedSection.level === this.editorLevel;
+    }
+
+    get showColumnContent() {
+        return this.showZoneSettings && this.selectedSection.level === 'column';
+    }
+
+    get columnSlots() {
+        const id = this.selectedSection?.sectionId;
+        if (!id) return [];
+        return (this.definition?.contentSlots || []).filter(slot => slot.sectionId === id).map(slot => ({
+            key: slot.bindingKey,
+            selectKey: `slot:${slot.bindingKey}`,
+            label: slot.label || slot.bindingKey,
+            className: `cc-zone-card__slot${this.selectedKey === `slot:${slot.bindingKey}` ? ' cc-zone-card__slot_selected' : ''}`
+        }));
     }
 
     get hasErrors() {
@@ -316,10 +404,14 @@ export default class CcBindingWorkspace extends LightningElement {
         }
         this.fileName = file.name;
         this.zoneEditorRequested = false;
+        this.zoneView = 'summary';
         const text = await file.text();
         this.html = text;
+        const previous = this.definition || {};
+        this.definition = { ...previous, setup: { ...(previous.setup || {}), fileName: file.name } };
         this.reparse();
-        this.openFirstStep();
+        if (this.isGuidedBlock) this.emitPreviewMode();
+        else this.openFirstStep();
     }
 
     reparse() {
@@ -648,7 +740,8 @@ export default class CcBindingWorkspace extends LightningElement {
     // Step 2 of a block (settings and placeholders)
 
     get settingsSection() {
-        return this.isGuidedBlock && this.activeStep === 2 ? this.selectedSection : null;
+        if (this.isGuidedBlock) return this.showZoneSettings ? this.selectedSection : null;
+        return this.activeStep === 2 ? this.selectedSection : null;
     }
 
     get settingsNode() {
@@ -787,7 +880,7 @@ export default class CcBindingWorkspace extends LightningElement {
         if (!info) return '';
         if (this.isGuidedBlock) {
             return info.marks.role === 'section'
-                ? 'This element is a container. Pick an element inside it for the content, or remove the container marking in step 1.'
+                ? 'This element is a zone. Pick an element inside the column for the content.'
                 : '';
         }
         if (info.inEditableRegion) return '';
@@ -922,8 +1015,86 @@ export default class CcBindingWorkspace extends LightningElement {
             key = describeMarked(nodeElement(this.html, result.markedNode))?.key || null;
         }
         this.selectedKey = key;
-        this.setPicked([]);
+        if (!removed && this.zoneView === 'editor' && result.markedNode !== null && result.markedNode !== undefined) {
+            this.setPicked([result.markedNode]);
+        } else {
+            this.setPicked([]);
+        }
         if (key) this.dispatchEvent(new CustomEvent('select', { detail: { key } }));
+        if (this.isGuidedBlock) this.emitPreviewMode();
+    }
+
+    emitPreviewMode() {
+        const interactive = this.isGuidedBlock ? this.zoneView === 'editor' && !this.testMode : true;
+        this.dispatchEvent(new CustomEvent('previewmode', { detail: { interactive } }));
+    }
+
+    handleZoneSelect(event) {
+        const key = event.currentTarget.dataset.key;
+        if (!key) return;
+        this.selectedKey = key;
+        this.dispatchEvent(new CustomEvent('select', { detail: { key } }));
+    }
+
+    handleDefineContainer() {
+        this.editorLevel = 'container';
+        this.zoneView = 'editor';
+        this.selectedKey = null;
+        this.setPicked([]);
+        this.emitPreviewMode();
+    }
+
+    handleDefineNested() {
+        if (!this.canNest) return;
+        this.editorLevel = this.nestLevel;
+        this.zoneView = 'editor';
+        this.selectedKey = null;
+        this.setPicked([]);
+        this.emitPreviewMode();
+    }
+
+    handleEditZone(event) {
+        event.stopPropagation();
+        const id = event.currentTarget.dataset.id;
+        const section = this.bindings.sections.find(item => item.sectionId === id);
+        if (!section) return;
+        this.editorLevel = section.level;
+        this.zoneView = 'editor';
+        this.selectedKey = `section:${id}`;
+        this.setPicked([section.node]);
+        this.dispatchEvent(new CustomEvent('select', { detail: { key: this.selectedKey } }));
+        this.emitPreviewMode();
+    }
+
+    handleDeleteZone(event) {
+        event.stopPropagation();
+        const id = event.currentTarget.dataset.id;
+        let html = this.html;
+        let guard = 0;
+        while (guard < 40) {
+            guard += 1;
+            const sections = listBindings(html).sections;
+            const index = sections.findIndex(item => item.sectionId === id);
+            if (index < 0) break;
+            let target = index;
+            const depth = sections[index].depth;
+            for (let cursor = index + 1; cursor < sections.length && sections[cursor].depth > depth; cursor += 1) target = cursor;
+            const result = applyMarking(html, sections[target].node, { role: 'none' }, { kind: this.kind });
+            if (result.errors?.length) {
+                this.markerErrors = result.errors;
+                return;
+            }
+            html = result.html;
+        }
+        if (this.selectedKey === `section:${id}`) this.selectedKey = null;
+        this.zoneView = 'summary';
+        this.finishStructureChange({ html, errors: [], markedNode: null }, true);
+    }
+
+    handleZoneDone() {
+        this.zoneView = 'summary';
+        this.setPicked([]);
+        this.emitPreviewMode();
     }
 
     handleSectionChange(event) {

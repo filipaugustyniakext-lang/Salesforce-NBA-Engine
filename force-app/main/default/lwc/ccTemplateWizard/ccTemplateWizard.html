@@ -51,6 +51,8 @@
                                     <lightning-input label="Template name" required value={basics.slug} data-field="slug" field-level-help="Used in the record name TEMP_{locale}_{name}_{classification}." onchange={handleBasic}></lightning-input>
                                     <lightning-combobox label="Send classification" required options={classificationOptions} value={basics.classification} data-field="classification" onchange={handleBasic}></lightning-combobox>
                                     <lightning-radio-group label="Template type" options={modeOptions} value={basics.templateMode} data-field="templateMode" disabled={modeLocked} onchange={handleBasic}></lightning-radio-group>
+                                    <lightning-checkbox-group label="Devices" options={deviceOptions} value={deviceValue} required onchange={handleDevices}></lightning-checkbox-group>
+                                    <p class="slds-text-body_small slds-text-color_weak">The preview can switch between desktop and mobile only when both are selected.</p>
                                     <lightning-textarea label="Description" value={basics.description} data-field="description" max-length="255" onchange={handleBasic}></lightning-textarea>
                                     <div class="cc-wizard__assets">
                                         <lightning-input label="MCE template asset id" value={basics.mceAssetId} data-field="mceAssetId" onchange={handleBasic}></lightning-input>
@@ -62,7 +64,7 @@
                             </template>
 
                             <template lwc:if={isShellStep}>
-                                <c-cc-binding-workspace kind="shell" template-mode={basics.templateMode} source={shellSource} active-key={inspectKey} picked-elements={pickedNodes} onselect={handleInspectSelect} onpick={handleWorkspacePick} onstepchange={handleStepChange} ontestchange={handleTestChange} onbindingchange={handleShellChange}></c-cc-binding-workspace>
+                                <c-cc-binding-workspace kind="shell" template-mode={basics.templateMode} source={shellSource} active-key={inspectKey} picked-elements={pickedNodes} onselect={handleInspectSelect} onpick={handleWorkspacePick} onstepchange={handleStepChange} ontestchange={handleTestChange} onbindingchange={handleShellChange} onpreviewmode={handlePreviewMode}></c-cc-binding-workspace>
                             </template>
 
                             <template lwc:if={isBlocksStep}>
@@ -118,7 +120,7 @@
                                             <lightning-input label="Block name" required value={blockDraft.name} data-field="name" onchange={handleBlockField}></lightning-input>
                                             <lightning-input label="Description" value={blockDraft.description} data-field="description" onchange={handleBlockField}></lightning-input>
                                         </div>
-                                        <c-cc-binding-workspace kind="block" template-mode="single" source={blockSource} active-key={inspectKey} picked-elements={pickedNodes} onselect={handleInspectSelect} onpick={handleWorkspacePick} onstepchange={handleStepChange} ontestchange={handleTestChange} onbindingchange={handleBlockSource}></c-cc-binding-workspace>
+                                        <c-cc-binding-workspace kind="block" template-mode="single" source={blockSource} active-key={inspectKey} picked-elements={pickedNodes} onselect={handleInspectSelect} onpick={handleWorkspacePick} onstepchange={handleStepChange} ontestchange={handleTestChange} onbindingchange={handleBlockSource} onpreviewmode={handlePreviewMode}></c-cc-binding-workspace>
                                         <div class="cc-wizard__actions slds-m-top_small">
                                             <lightning-button label="Cancel" onclick={handleCancelBlock}></lightning-button>
                                             <lightning-button label="Save block" variant="brand" disabled={saving} onclick={handleSaveBlock}></lightning-button>
@@ -133,6 +135,7 @@
                                     <dt>Name</dt><dd>{basics.slug}</dd>
                                     <dt>Classification</dt><dd>{basics.classification}</dd>
                                     <dt>Type</dt><dd>{modeLabel}</dd>
+                                    <dt>Devices</dt><dd>{deviceLabel}</dd>
                                     <dt>Shell</dt><dd>{shellStats}</dd>
                                 </dl>
                                 <template lwc:if={isValid}>
@@ -159,7 +162,7 @@
                                 <template lwc:if={showPreviewChoice}>
                                     <lightning-combobox class="cc-wizard__preview-choice" label="Preview" options={previewOptions} value={previewChoice} onchange={handlePreviewChoice}></lightning-combobox>
                                 </template>
-                                <c-cc-template-preview heading={previewHeading} render-fn={previewRender} inspectable={inspectable} inspect-scope={inspectScope} pick-scope={pickScope} selected-key={inspectKey} markable={inspectable} mark-mode={markOn} picked-nodes={pickedNodes} onselect={handleInspectSelect} onpick={handlePreviewPick} onmodechange={handleModeChange}></c-cc-template-preview>
+                                <c-cc-template-preview heading={previewHeading} render-fn={previewRender} allowed-devices={deviceValue} read-only-highlight={highlightZones} inspectable={inspectable} inspect-scope={inspectScope} pick-scope={pickScope} selected-key={inspectKey} markable={inspectable} mark-mode={markOn} picked-nodes={pickedNodes} onselect={handleInspectSelect} onpick={handlePreviewPick} onmodechange={handleModeChange}></c-cc-template-preview>
                             </aside>
                         </template>
                     </div>

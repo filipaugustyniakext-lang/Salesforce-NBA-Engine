@@ -30,6 +30,10 @@ export default class CcSectionPanel extends LightningElement {
     @api progress = null;
     @api errors = [];
     @api canContinue = false;
+    /** When set, the zone type is fixed (container, row or column). */
+    @api lockedLevel = null;
+    /** Hides the step intro, the zone list and Continue. Used inside the content-zone card. */
+    @api embedded = false;
     edits = { key: null };
     confirmingRemove = false;
 
@@ -46,7 +50,7 @@ export default class CcSectionPanel extends LightningElement {
     }
 
     get showIdleHint() {
-        return !this.info;
+        return !this.info && !this.embedded;
     }
 
     get canMark() {
@@ -74,7 +78,20 @@ export default class CcSectionPanel extends LightningElement {
     }
 
     get levelValue() {
+        if (this.lockedLevel) return this.lockedLevel;
         return this.draft.level || (this.isMarkedSection ? this.info.marks.level : this.suggestedLevel);
+    }
+
+    get showIntro() {
+        return !this.embedded;
+    }
+
+    get showZoneList() {
+        return !this.embedded && this.hasSections;
+    }
+
+    get showContinue() {
+        return !this.embedded && this.canContinue;
     }
 
     get stage() {
@@ -106,11 +123,12 @@ export default class CcSectionPanel extends LightningElement {
     }
 
     get levelOptions() {
-        return [
+        const options = [
             { label: 'Container', value: 'container' },
             { label: 'Row', value: 'row' },
             { label: 'Column', value: 'column' }
         ];
+        return this.lockedLevel ? options.filter(option => option.value === this.lockedLevel) : options;
     }
 
     get levelHelp() {
@@ -120,10 +138,15 @@ export default class CcSectionPanel extends LightningElement {
 
     get heading() {
         const tag = this.info ? `<${this.info.tag}>` : '';
+        if (this.embedded) {
+            const name = this.lockedLevel || this.levelValue;
+            return this.isMarkedSection ? `This element is the ${name} ${tag}` : `Mark ${tag} as the ${name}`;
+        }
         return this.isMarkedSection ? `Edit the ${this.info.marks.level} ${tag}` : `Mark ${tag} as a content zone`;
     }
 
     get applyLabel() {
+        if (this.embedded) return this.isMarkedSection ? 'Save changes' : 'Save zone';
         return this.isMarkedSection ? 'Update zone' : 'Mark as content zone';
     }
 

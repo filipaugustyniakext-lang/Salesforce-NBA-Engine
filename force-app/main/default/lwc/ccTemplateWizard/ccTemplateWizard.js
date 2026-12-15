@@ -10,7 +10,7 @@ import deleteTemplate from '@salesforce/apex/CcTemplateDefinitionController.dele
 import validateTemplate from '@salesforce/apex/CcTemplateDefinitionController.validateTemplate';
 import activateTemplate from '@salesforce/apex/CcTemplateDefinitionController.activateTemplate';
 import getLocales from '@salesforce/apex/MarketingDictionaryManagerController.getLocales';
-import { parseJson, buildBlockConfig, newMessageBlock, CONTENT_TYPE_LABELS } from 'c/ccTemplateSchema';
+import { parseJson, buildBlockConfig, newMessageBlock, CONTENT_TYPE_LABELS, clone } from 'c/ccTemplateSchema';
 import { renderMessage } from 'c/ccTemplateRenderer';
 import { parseTemplate } from 'c/ccTemplateParser';
 import { annotateNodes, isUnmarked } from 'c/ccElementMarking';
@@ -53,7 +53,8 @@ export default class CcTemplateWizard extends LightningElement {
     saving = false;
     status = 'Draft';
     localeOptions = [];
-    basics = { slug: '', localeId: null, classification: 'Commercial', templateMode: 'multi', description: '' };
+    basics = { slug: '', localeId: null, classification: 'Commercial', templateMode: 'multi', description: '', devices: ['desktop', 'mobile'] };
+    previewInteractive = false;
     shell = { html: '', definition: null, errors: [], warnings: [] };
     blocks = [];
     blockDraft = null;
@@ -110,7 +111,8 @@ export default class CcTemplateWizard extends LightningElement {
             mceAssetId: detail.mceAssetId,
             mceAssetPath: detail.mceAssetPath,
             mcnAssetId: detail.mcnAssetId,
-            mcnAssetPath: detail.mcnAssetPath
+            mcnAssetPath: detail.mcnAssetPath,
+            devices: ['desktop', 'mobile']
         };
         let shellHtml = detail.shellHtml || '';
         if (!detail.isV1 && shellHtml) {
@@ -123,6 +125,10 @@ export default class CcTemplateWizard extends LightningElement {
             warnings: []
         };
         this.blocks = (detail.blocks || []).map(block => ({ ...block, definition: parseJson(block.definitionJson, null) }));
+        const savedDevices = this.shell.definition?.setup?.devices;
+        if (Array.isArray(savedDevices) && savedDevices.length) {
+            this.basics = { ...this.basics, devices: savedDevices.filter(item => item === 'desktop' || item === 'mobile') };
+        }
     }
 
     // ─── Steps ───────────────────────────────────────────────────────────────
@@ -280,6 +286,53 @@ export default class CcTemplateWizard extends LightningElement {
         this.basics = { ...this.basics, [field]: event.detail.value };
     }
 
+    get deviceOptions() {
+        return [
+            { label: 'Desktop', value: 'desktop' },
+            { label: 'Mobile', value: 'mobile' }
+        ];
+    }
+
+    get deviceValue() {
+        const list = Array.isArray(this.basics.devices) ? this.basics.devices.filter(item => item === 'desktop' || item === 'mobile') : [];
+        return list.length ? list : ['desktop', 'mobile'];
+    }
+
+    get deviceLabel() {
+        const labels = { desktop: 'Desktop', mobile: 'Mobile' };
+        return this.deviceValue.map(item => labels[item]).join(', ');
+    }
+
+    handleDevices(event) {
+        const next = event.detail.value || [];
+        if (!next.length) return;
+        this.basics = { ...this.basics, devices: next };
+        this.persistDevices();
+    }
+
+    persistDevices() {
+        if (!this.shell?.definition) return;
+        const current = this.shell.definition.setup?.devices || [];
+        if (JSON.stringify(current) === JSON.stringify(this.deviceValue)) return;
+        const definition = clone(this.shell.definition);
+        definition.setup = { ...(definition.setup || {}), devices: this.deviceValue };
+        this.shell = { ...this.shell, definition };
+    }
+
+    handlePreviewMode(event) {
+        this.previewInteractive = !!event.detail?.interactive;
+        if (!this.previewInteractive) {
+            this.markOn = false;
+            this.pickedNodes = [];
+        } else {
+            this.markOn = true;
+        }
+    }
+
+    get highlightZones() {
+        return !this.previewInteractive && (this.isShellStep || (this.isBlocksStep && !!this.blockDraft));
+    }
+
     get modeLocked() {
         return this.isActive || this.blocks.length > 0;
     }
@@ -291,7 +344,12 @@ export default class CcTemplateWizard extends LightningElement {
     handleShellChange(event) {
         if (!isWorkspaceResult(event.detail)) return;
         this.noteUpload(event.detail);
-        this.shell = { ...event.detail };
+        const detail = { ...event.detail };
+        const setup = detail.definition?.setup || {};
+        if (detail.definition && JSON.stringify(setup.devices || []) !== JSON.stringify(this.deviceValue)) {
+            detail.definition = { ...detail.definition, setup: { ...setup, devices: this.deviceValue } };
+        }
+        this.shell = detail;
     }
 
     /**
@@ -552,7 +610,7 @@ export default class CcTemplateWizard extends LightningElement {
 
     /** Hover/click inspection works while editing bindings: the shell step, or a block opened for editing. */
     get inspectable() {
-        return this.hasShell && !this.testActive && (this.isShellStep || (this.isBlocksStep && !!this.blockDraft?.html && !!this.blockDraft?.definition));
+        return this.hasShell && !this.testActive && this.previewInteractive && (this.isShellStep || (this.isBlocksStep && !!this.blockDraft?.html && !!this.blockDraft?.definition));
     }
 
     /** "Test bindings" is on in the workspace: the preview shows the values being tried out, without marking aids. */

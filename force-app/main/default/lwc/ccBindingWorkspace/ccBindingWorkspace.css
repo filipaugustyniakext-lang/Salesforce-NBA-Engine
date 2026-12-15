@@ -1,5 +1,111 @@
-.cc-workspace__upload {
+.cc-workspace__upload-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
     margin-top: 0.75rem;
+}
+
+.cc-workspace__upload {
+    margin-top: 0;
+    flex: 1 1 16rem;
+}
+
+.cc-workspace__file {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 16rem;
+    margin-bottom: 1.25rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.25rem;
+    background: #f3f3f3;
+}
+
+.cc-zone-card {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    background: #fff;
+}
+
+.cc-zone-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.cc-zone-card__tree {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.cc-zone-card__row {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: 1px solid transparent;
+    border-radius: 0.25rem;
+}
+
+.cc-zone-card__row_selected {
+    background: #e5f1fb;
+    border-color: #0176d3;
+}
+
+.cc-zone-card__row_depth-1 {
+    margin-left: 1.25rem;
+}
+
+.cc-zone-card__row_depth-2 {
+    margin-left: 2.5rem;
+}
+
+.cc-zone-card__select {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+    padding: 0.375rem 0.5rem;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cc-zone-card__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.cc-zone-card__actions {
+    display: flex;
+    flex: 0 0 auto;
+}
+
+.cc-zone-card__slot {
+    display: block;
+    width: 100%;
+    margin-top: 0.25rem;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.25rem;
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cc-zone-card__slot_selected {
+    border-color: #0176d3;
+    background: #e5f1fb;
 }
 
 .cc-workspace__empty {
