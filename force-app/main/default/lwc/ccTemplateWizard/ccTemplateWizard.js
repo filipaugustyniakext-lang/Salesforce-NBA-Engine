@@ -128,11 +128,19 @@ export default class CcTemplateWizard extends LightningElement {
     // ─── Steps ───────────────────────────────────────────────────────────────
 
     get steps() {
-        return STEPS.filter(item => item.value !== 'blocks' || this.isMulti).map((item, index) => ({
-            ...item,
-            number: index + 1,
-            className: `cc-wizard__step${item.value === this.step ? ' cc-wizard__step_active' : ''}`
+        return STEPS.filter(item => item.value !== 'blocks' || this.isMulti);
+    }
+
+    /** Same lightning-progress-indicator contract as Campaign Wizard. */
+    get wizardSteps() {
+        return this.steps.map(step => ({
+            ...step,
+            progressValue: String(step.value)
         }));
+    }
+
+    get wizardCurrentStepValue() {
+        return String(this.step);
     }
 
     get isMulti() {
@@ -223,7 +231,27 @@ export default class CcTemplateWizard extends LightningElement {
     }
 
     handleStepClick(event) {
-        const target = event.currentTarget.dataset.step;
+        this._goToStep(event.currentTarget.dataset.step);
+    }
+
+    handleWizardStepFocus(event) {
+        // Same as Campaign Wizard: path clicks navigate to the focused step.
+        const index = parseInt(event.detail?.index, 10);
+        const steps = this.steps;
+        if (Number.isNaN(index) || index < 0 || index >= steps.length) {
+            return;
+        }
+        this._goToStep(steps[index].value);
+    }
+
+    handleWizardStepBlur() {
+        // Parity with Campaign Wizard progress-step blur hook (no-op).
+    }
+
+    _goToStep(target) {
+        if (!target || target === this.step) {
+            return;
+        }
         if (target !== 'basic' && !this.templateId && target !== 'shell') {
             this.toast('Save the shell first', 'Upload and save the template shell before configuring blocks.', 'info');
             return;

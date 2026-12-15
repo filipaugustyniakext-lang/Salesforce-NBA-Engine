@@ -26,16 +26,22 @@
                         <span class="slds-badge">Legacy markers will be upgraded on save</span>
                     </template>
                 </div>
-                <ol class="cc-wizard__steps" aria-label="Template wizard steps">
-                    <template for:each={steps} for:item="item">
-                        <li key={item.value}>
-                            <button class={item.className} data-step={item.value} onclick={handleStepClick}>
-                                <span class="cc-wizard__step-number">{item.number}</span>
-                                <span>{item.label}</span>
-                            </button>
-                        </li>
+                <!-- Same path control as Campaign Wizard -->
+                <lightning-progress-indicator
+                    type="path"
+                    class="wizard-progress-indicator"
+                    current-step={wizardCurrentStepValue}
+                    aria-label="Template wizard progress">
+                    <template for:each={wizardSteps} for:item="step">
+                        <lightning-progress-step
+                            key={step.value}
+                            label={step.label}
+                            value={step.progressValue}
+                            onstepfocus={handleWizardStepFocus}
+                            onstepblur={handleWizardStepBlur}>
+                        </lightning-progress-step>
                     </template>
-                </ol>
+                </lightning-progress-indicator>
             </header>
 
             <div class="custom-modal-body">
