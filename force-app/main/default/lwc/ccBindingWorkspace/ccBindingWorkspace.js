@@ -1185,8 +1185,8 @@ export default class CcBindingWorkspace extends LightningElement {
         this.selectedKey = `section:${id}`;
         this.markerErrors = [];
         this._revealPending = true;
+        // The wizard clears the preview pick when it receives select. The editor needs that pick, so only the pick event is sent.
         this.setPicked([section.node]);
-        this.dispatchEvent(new CustomEvent('select', { detail: { key: this.selectedKey } }));
         this.emitPreviewMode();
     }
 
