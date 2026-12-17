@@ -1,4 +1,4 @@
-import { isHexColor, TARGET_TOKENS } from 'c/ccTemplateSchema';
+import { isHexColor, TARGET_TOKENS, backgroundImageFromPreset, buttonUsesDictionary } from 'c/ccTemplateSchema';
 import { parseHtml, serializeHtml } from 'c/ccTemplateParser';
 
 const EMPTY_BLOCKS_HTML = '<div class="cc-blocks-empty" style="border:1px dashed #939393;padding:48px 24px;text-align:center;color:#444444;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;">No content blocks yet. Add content blocks from the editor palette.</div>';
@@ -73,21 +73,82 @@ function backgroundImageVariant(image, device, theme) {
     return light;
 }
 
+function resolvedColor(background, presets, theme) {
+    const preset = background.colorPresetId ? presetById(presets?.colors, background.colorPresetId) : null;
+    if (theme === 'dark' && isHexColor(preset?.dark?.hex)) return preset.dark.hex;
+    return preset?.hex || background.color;
+}
+
+function resolvedGradient(background, presets, theme) {
+    const preset = background.gradientPresetId ? presetById(presets?.gradients, background.gradientPresetId) : null;
+    if (theme === 'dark' && preset?.dark?.css) {
+        return { css: preset.dark.css, fallback: preset.dark.fallbackColor || preset.fallbackColor };
+    }
+    return { css: preset?.css || background.gradient?.css, fallback: preset?.fallbackColor || background.gradient?.fallbackColor };
+}
+
+function pseudoDeclarations(css) {
+    let text = String(css || '');
+    const wrapped = text.match(/\{([\s\S]*)\}/);
+    if (wrapped) text = wrapped[1];
+    text = text
+        .replace(/<\/?[^>]*>/g, '')
+        .replace(/[{}]/g, '')
+        .replace(/@import[\s\S]*?;/gi, '')
+        .replace(/expression\s*\(/gi, '')
+        .replace(/javascript\s*:/gi, '')
+        .replace(/vbscript\s*:/gi, '')
+        .replace(/behavior\s*:/gi, '')
+        .replace(/-moz-binding\s*:/gi, '');
+    text = text.split(';').map(part => part.trim()).filter(Boolean).join('; ');
+    if (!text) return '';
+    if (!/\bcontent\s*:/i.test(text)) text = `content: ''; ${text}`;
+    return /;\s*$/.test(text) ? text : `${text};`;
+}
+
+function cssAttr(value) {
+    return String(value || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+/** Writes ::before / ::after onto the same element the background is applied to. */
+function applyPseudoElements(element, section) {
+    if (!element || !section) return;
+    const id = section.sectionId || element.getAttribute('data-cc-id');
+    const doc = element.ownerDocument;
+    if (!id || !doc?.body) return;
+    const pseudo = section.pseudoElements || {};
+    const rules = ['before', 'after'].map(name => {
+        const entry = pseudo[name];
+        if (!entry?.enabled) return '';
+        const body = pseudoDeclarations(entry.css);
+        return body ? `[data-cc-id="${cssAttr(id)}"]::${name}{${body}}` : '';
+    }).filter(Boolean);
+    let style = doc.body.querySelector(`style[data-cc-pseudo="${cssAttr(id)}"]`);
+    if (!rules.length) {
+        if (style) style.remove();
+        return;
+    }
+    if (!style) {
+        style = doc.createElement('style');
+        style.setAttribute('data-cc-pseudo', id);
+        doc.body.appendChild(style);
+    }
+    style.textContent = rules.join('\n');
+    const position = readStyle(element).get('position');
+    if (!position || position === 'static') setStyle(element, 'position', 'relative');
+}
+
 function applyBackground(element, background, device, presets, theme) {
     if (!background || background.mode === 'none') return;
     if (background.mode === 'color') {
-        const color = background.colorPresetId
-            ? presetById(presets?.colors, background.colorPresetId)?.hex
-            : background.color;
+        const color = resolvedColor(background, presets, theme);
         if (!isHexColor(color)) return;
         element.setAttribute('bgcolor', color);
         setStyle(element, 'background-color', color);
         return;
     }
     if (background.mode === 'gradient') {
-        const preset = background.gradientPresetId ? presetById(presets?.gradients, background.gradientPresetId) : null;
-        const css = preset?.css || background.gradient?.css;
-        const fallback = preset?.fallbackColor || background.gradient?.fallbackColor;
+        const { css, fallback } = resolvedGradient(background, presets, theme);
         if (!css) return;
         if (isHexColor(fallback)) {
             element.setAttribute('bgcolor', fallback);
@@ -97,7 +158,8 @@ function applyBackground(element, background, device, presets, theme) {
         return;
     }
     if (background.mode === 'image') {
-        const image = background.image || {};
+        const preset = background.imagePresetId ? presetById(presets?.images, background.imagePresetId) : null;
+        const image = preset ? backgroundImageFromPreset(preset) : (background.image || {});
         const variant = backgroundImageVariant(image, device, theme);
         const url = safeUrl(variant.url);
         if (!url) return;
@@ -154,16 +216,14 @@ function placeholderValues(settings, section, device, theme) {
     if (!background || background.mode === 'none') return values;
     const presets = section?.presets;
     if (background.mode === 'color') {
-        const color = background.colorPresetId ? presetById(presets?.colors, background.colorPresetId)?.hex : background.color;
+        const color = resolvedColor(background, presets, theme);
         if (isHexColor(color)) {
             values.bgColor = color;
             values.bgGradient = '';
             values.bgImage = '';
         }
     } else if (background.mode === 'gradient') {
-        const preset = background.gradientPresetId ? presetById(presets?.gradients, background.gradientPresetId) : null;
-        const css = preset?.css || background.gradient?.css;
-        const base = preset?.fallbackColor || background.gradient?.fallbackColor;
+        const { css, fallback: base } = resolvedGradient(background, presets, theme);
         if (css) {
             values.bgGradient = declarations([
                 isHexColor(base) ? `background-color: ${base}` : '',
@@ -176,7 +236,8 @@ function placeholderValues(settings, section, device, theme) {
             values.bgImage = '';
         }
     } else if (background.mode === 'image') {
-        const image = background.image || {};
+        const preset = background.imagePresetId ? presetById(presets?.images, background.imagePresetId) : null;
+        const image = preset ? backgroundImageFromPreset(preset) : (background.image || {});
         const variant = backgroundImageVariant(image, device, theme);
         const url = safeUrl(variant.url);
         if (url) {
@@ -248,6 +309,7 @@ export function applySectionSettings(element, settings, section, device, theme =
         element.setAttribute('dir', direction === 'rtl' || direction === 'stack-reverse' ? 'rtl' : 'ltr');
         element.classList.toggle('cc-stack-mob', String(settings.columnDirection.mobile || '').startsWith('stack'));
     }
+    applyPseudoElements(element, section);
 }
 
 function isHidden(settings, device) {
@@ -264,6 +326,46 @@ function imageVariant(item, device, theme) {
     if (theme === 'dark' && dark.inheritFromLight === false && (dark.url || dark.contentId)) return dark;
     if (!light.url && !light.contentId) return desktop.light || {};
     return light;
+}
+
+/** Writes a link or button. Anchors get href and target. Button elements get data-cc-href, because a <button> has no href. */
+function renderAction(element, item, slot) {
+    if (item.visible === false) {
+        element.remove();
+        return;
+    }
+    const label = element.querySelector('[data-cc-slot="label"]') || element;
+    label.textContent = item.label || '';
+    element.removeAttribute('data-cc-dictionary');
+    element.removeAttribute('data-cc-dictionary-value');
+    element.removeAttribute('data-cc-href');
+    element.removeAttribute('data-cc-target');
+    element.removeAttribute('data-cc-window');
+    if (buttonUsesDictionary(item, slot)) {
+        element.removeAttribute('href');
+        element.removeAttribute('target');
+        if (slot?.linkOptions?.dictionaryKey) element.setAttribute('data-cc-dictionary', slot.linkOptions.dictionaryKey);
+        if (item.dictionaryValue) element.setAttribute('data-cc-dictionary-value', item.dictionaryValue);
+        return;
+    }
+    const url = safeUrl(item.url);
+    const sameScreen = item.behavior === 'sameTab' || item.behavior === 'sameScreen';
+    const target = sameScreen ? '_self' : '_blank';
+    const tag = element.tagName.toLowerCase();
+    if (tag === 'a') {
+        if (url) element.setAttribute('href', url);
+        else element.removeAttribute('href');
+        element.setAttribute('target', target);
+    } else {
+        element.removeAttribute('href');
+        element.removeAttribute('target');
+        if (url) element.setAttribute('data-cc-href', url);
+        element.setAttribute('data-cc-target', target);
+    }
+    if (item.behavior === 'newWindow') element.setAttribute('data-cc-window', 'new');
+    if (item.alias) element.setAttribute('data-alias', item.alias);
+    else element.removeAttribute('data-alias');
+    if (item.targetType) element.setAttribute('data-cc-target-type', item.targetType);
 }
 
 /** Writes one content item into its bound element. */
@@ -319,21 +421,10 @@ export function renderContent(element, item, device = 'desktop', theme = 'light'
             }
             break;
         }
-        case 'button': {
-            if (item.visible === false) {
-                element.remove();
-                break;
-            }
-            const url = safeUrl(item.url);
-            if (url) element.setAttribute('href', url);
-            else element.removeAttribute('href');
-            element.setAttribute('target', item.behavior === 'sameTab' ? '_self' : '_blank');
-            if (item.alias) element.setAttribute('data-alias', item.alias);
-            if (item.targetType) element.setAttribute('data-cc-target-type', item.targetType);
-            const label = element.querySelector('[data-cc-slot="label"]') || element;
-            label.textContent = item.label || '';
+        case 'link':
+        case 'button':
+            renderAction(element, item, slot);
             break;
-        }
         default:
             break;
     }

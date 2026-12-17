@@ -27,10 +27,27 @@
             </div>
         </template>
 
-        <template lwc:if={isButton}>
+        <template lwc:if={isAction}>
             <div class="cc-content-binding__grid slds-m-top_x-small">
                 <lightning-input label="Default label" value={binding.defaults.label} data-field="label" disabled={disabled} onchange={handleDefault}></lightning-input>
                 <lightning-input type="checkbox" label="Shown by default" checked={buttonVisible} data-field="visible" data-kind="checkbox" disabled={disabled} onchange={handleDefault}></lightning-input>
+            </div>
+        </template>
+
+        <template lwc:if={isButton}>
+            <div class="slds-m-top_small">
+                <span class="slds-text-title_bold">Button target</span>
+                <p class="slds-text-body_small slds-text-color_weak">Redirect URL is on by default. Turn on a data dictionary as well, and the marketer chooses which one to use in Copy Center. Intents is the usual dictionary.</p>
+                <div class="cc-content-binding__grid slds-m-top_x-small">
+                    <lightning-input type="checkbox" label="Redirect URL" checked={redirectUrlEnabled} data-field="redirectUrl" disabled={disabled} onchange={handleLinkOption}></lightning-input>
+                    <lightning-input type="checkbox" label="Data dictionary" checked={dictionaryEnabled} data-field="dictionary" disabled={disabled} onchange={handleLinkOption}></lightning-input>
+                </div>
+                <template lwc:if={dictionaryEnabled}>
+                    <lightning-combobox class="slds-m-top_x-small" label="Data dictionary" options={dictionaryOptions} value={dictionaryKey} placeholder="Choose a dictionary" disabled={disabled} onchange={handleDictionaryKey}></lightning-combobox>
+                </template>
+                <template lwc:if={linkOptionError}>
+                    <div class="slds-text-color_error slds-text-body_small slds-m-top_x-small">{linkOptionError}</div>
+                </template>
             </div>
         </template>
 

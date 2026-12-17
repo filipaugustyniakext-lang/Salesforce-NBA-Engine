@@ -21,6 +21,8 @@ export default class CcSectionSettingsEditor extends LightningElement {
 
     @api mode = 'content';
     @api disabled = false;
+    /** all | background | hide | direction. Limits which bound settings this editor draws. */
+    @api focus = 'all';
     directionOptions = DIRECTION_OPTIONS;
     _section = { binds: [], defaults: {}, presets: { colors: [], gradients: [] } };
     _value;
@@ -33,7 +35,16 @@ export default class CcSectionSettingsEditor extends LightningElement {
         this._section = {
             ...(next || {}),
             binds: next?.binds || [],
-            presets: { colors: next?.presets?.colors || [], gradients: next?.presets?.gradients || [] }
+            presets: {
+                colors: next?.presets?.colors || [],
+                gradients: next?.presets?.gradients || [],
+                images: next?.presets?.images || [],
+                allowCustom: {
+                    color: !!next?.presets?.allowCustom?.color,
+                    gradient: !!next?.presets?.allowCustom?.gradient,
+                    image: !!next?.presets?.allowCustom?.image
+                }
+            }
         };
     }
 
@@ -82,16 +93,20 @@ export default class CcSectionSettingsEditor extends LightningElement {
         return this.disabled || (!this.isDefinition && this.isFixed);
     }
 
+    get showHeading() {
+        return this.focus === 'all';
+    }
+
     get hasPadding() {
-        return this.binds.has('padding');
+        return this.focus === 'all' && this.binds.has('padding');
     }
 
     get hasMargin() {
-        return this.binds.has('margin');
+        return this.focus === 'all' && this.binds.has('margin');
     }
 
     get hasBackground() {
-        return this.binds.has('background');
+        return (this.focus === 'all' || this.focus === 'background') && this.binds.has('background');
     }
 
     /** Background kinds this section's placeholders support; null when the section predates placeholders (everything is offered). */
@@ -115,11 +130,11 @@ export default class CcSectionSettingsEditor extends LightningElement {
     }
 
     get hasHide() {
-        return this.binds.has('hide');
+        return (this.focus === 'all' || this.focus === 'hide') && this.binds.has('hide');
     }
 
     get hasDirection() {
-        return this.binds.has('column-direction') && this._section.level === 'row';
+        return (this.focus === 'all' || this.focus === 'direction') && this.binds.has('column-direction') && this._section.level === 'row';
     }
 
     get hasAnyBinding() {

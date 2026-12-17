@@ -1,3 +1,8 @@
+.cc-settings__body_muted {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
 .cc-settings__hint {
     margin-top: 0.75rem;
     padding: 0.5rem 0.75rem;
@@ -49,4 +54,104 @@ code {
     padding: 0 0.25rem;
     background: #f3f3f3;
     border-radius: 0.125rem;
+}
+
+.cc-space {
+    margin-top: 0.75rem;
+}
+
+.cc-space__allows {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.75rem;
+}
+
+.cc-space__margin {
+    background: #e3f1ff;
+    border: 1px solid #b6d4f0;
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.cc-space__padding {
+    flex: 1;
+    min-width: 0;
+    background: #f3f3f3;
+    border: 1px solid #d8dde6;
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.5rem 0.625rem;
+}
+
+.cc-space__labelrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #3e3e3c;
+}
+
+.cc-space__lock {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 1px solid #c9c9c9;
+    border-radius: 0.25rem;
+    background: #fff;
+    cursor: pointer;
+}
+
+.cc-space__middle {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+}
+
+.cc-space__side {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    flex: 0 0 auto;
+}
+
+.cc-space__side_top,
+.cc-space__side_bottom {
+    margin: 0.25rem 0;
+}
+
+.cc-space__zone {
+    flex: 1;
+    min-width: 0;
+    min-height: 3.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    border: 1px dashed #9ab6d7;
+    border-radius: 0.25rem;
+    background: #fff;
+    color: #181818;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.cc-space__input {
+    width: 2.75rem;
+    min-height: 1.75rem;
+    padding: 0 0.25rem;
+    text-align: center;
+    font-size: 0.75rem;
+}
+
+.cc-space__unit {
+    font-size: 0.6875rem;
+    color: #706e6b;
 }

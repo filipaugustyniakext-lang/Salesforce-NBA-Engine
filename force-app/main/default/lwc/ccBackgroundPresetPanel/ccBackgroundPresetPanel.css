@@ -1,0 +1,83 @@
+.cc-preset__swatch {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.25rem;
+    border: 1px solid #c9c9c9;
+    flex: 0 0 auto;
+}
+
+.cc-preset__preview {
+    height: 2.5rem;
+    border-radius: 0.25rem;
+    border: 1px solid #dddbda;
+}
+
+.cc-preset__dark {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid #1b1b1b;
+    border-radius: 0.25rem;
+    background: #f3f3f3;
+}
+
+.cc-preset__group {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #e5e5e5;
+}
+
+.cc-preset__item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding: 0.5rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.25rem;
+    background: #fff;
+}
+
+.cc-preset__item_default {
+    border-color: #0176d3;
+}
+
+.cc-preset__copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.cc-preset__actions {
+    display: flex;
+    gap: 0.25rem;
+    flex: 0 0 auto;
+}
+
+.cc-preset__columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.75rem;
+}
+
+.cc-preset__column {
+    padding: 0.75rem;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.25rem;
+    background: #fafafa;
+}
+
+.cc-preset__stop {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 0.5rem;
+    align-items: end;
+    margin-top: 0.5rem;
+}
+
+.cc-preset__thumb {
+    width: 2.5rem;
+    height: 2.5rem;
+    object-fit: cover;
+    border-radius: 0.25rem;
+    border: 1px solid #dddbda;
+    background: #f3f3f3;
+}

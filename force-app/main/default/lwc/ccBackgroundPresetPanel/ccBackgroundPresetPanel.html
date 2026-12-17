@@ -1,0 +1,212 @@
+<template>
+    <div class="cc-preset">
+        <template lwc:if={showEmptyAction}>
+            <lightning-button class="slds-m-top_small" label="Define Background Preset" variant="brand" disabled={disabled} onclick={handleDefine}></lightning-button>
+        </template>
+
+        <template lwc:if={defining}>
+            <template lwc:if={editing}>
+                <p class="slds-text-title_bold slds-m-top_small">Edit preset</p>
+            </template>
+            <lightning-radio-group
+                class="slds-m-top_small"
+                label="Preset type"
+                type="button"
+                options={typeOptions}
+                value={presetType}
+                disabled={typeDisabled}
+                onchange={handleType}>
+            </lightning-radio-group>
+
+            <template lwc:if={isColor}>
+                <div class="slds-m-top_small">
+                    <lightning-input type="color" label="Color" value={colorPickerValue} disabled={disabled} onchange={handleColorPicker}></lightning-input>
+                    <lightning-input class="slds-m-top_x-small" label="Hex" value={hex} placeholder="#0176d3" disabled={disabled} onchange={handleHex}></lightning-input>
+                </div>
+            </template>
+
+            <template lwc:if={isGradient}>
+                <div class="slds-m-top_small">
+                    <lightning-input type="number" label="Angle (degrees)" value={angle} disabled={disabled} onchange={handleAngle}></lightning-input>
+                    <template for:each={stopRows} for:item="stop">
+                        <div key={stop.key} class="cc-preset__stop">
+                            <lightning-input type="color" label="Color" variant="label-hidden" value={stop.color} data-index={stop.index} disabled={disabled} onchange={handleStopColor}></lightning-input>
+                            <lightning-input type="number" min="0" max="100" label="Position %" value={stop.position} data-index={stop.index} disabled={disabled} onchange={handleStopPosition}></lightning-input>
+                            <template lwc:if={stop.removable}>
+                                <lightning-button-icon icon-name="utility:delete" variant="bare" alternative-text="Remove stop" data-index={stop.index} disabled={disabled} onclick={handleRemoveStop}></lightning-button-icon>
+                            </template>
+                        </div>
+                    </template>
+                    <lightning-button class="slds-m-top_x-small" label="Add color stop" variant="base" disabled={disabled} onclick={handleAddStop}></lightning-button>
+                    <div class="cc-preset__preview slds-m-top_x-small" style={gradientPreviewStyle}></div>
+                    <lightning-textarea class="slds-m-top_small" label="Or paste gradient CSS" value={cssText} placeholder="linear-gradient(90deg, #ffffff 0%, #0176d3 100%)" disabled={disabled} onchange={handleCss}></lightning-textarea>
+                </div>
+            </template>
+
+            <template lwc:if={isImage}>
+                <div class="cc-preset__columns slds-m-top_small">
+                    <div class="cc-preset__column">
+                        <div class="slds-text-title_bold slds-m-bottom_x-small">Desktop</div>
+                        <c-cc-image-source-input label="Desktop image" value={desktop} disabled={disabled} onchange={handleDesktopImage}></c-cc-image-source-input>
+                        <lightning-combobox class="slds-m-top_x-small" label="background-size" options={sizeOptions} value={desktop.size} data-side="desktop" data-field="size" disabled={disabled} onchange={handleImageField}></lightning-combobox>
+                        <lightning-input class="slds-m-top_x-small" label="background-position-x" value={desktop.positionX} data-side="desktop" data-field="positionX" placeholder="center" disabled={disabled} onchange={handleImageField}></lightning-input>
+                        <lightning-input class="slds-m-top_x-small" label="background-position-y" value={desktop.positionY} data-side="desktop" data-field="positionY" placeholder="center" disabled={disabled} onchange={handleImageField}></lightning-input>
+                        <lightning-combobox class="slds-m-top_x-small" label="background-repeat" options={repeatOptions} value={desktop.repeat} data-side="desktop" data-field="repeat" disabled={disabled} onchange={handleImageField}></lightning-combobox>
+                    </div>
+                    <div class="cc-preset__column">
+                        <div class="slds-text-title_bold slds-m-bottom_x-small">Mobile</div>
+                        <lightning-input type="checkbox" label="Use the desktop image" checked={mobileUsesDesktop} disabled={disabled} onchange={handleMobileSame}></lightning-input>
+                        <template lwc:if={showMobileImage}>
+                            <c-cc-image-source-input class="slds-m-top_x-small" label="Mobile image" value={mobile} disabled={disabled} onchange={handleMobileImage}></c-cc-image-source-input>
+                        </template>
+                        <lightning-combobox class="slds-m-top_x-small" label="background-size" options={sizeOptions} value={mobile.size} data-side="mobile" data-field="size" disabled={disabled} onchange={handleImageField}></lightning-combobox>
+                        <lightning-input class="slds-m-top_x-small" label="background-position-x" value={mobile.positionX} data-side="mobile" data-field="positionX" placeholder="center" disabled={disabled} onchange={handleImageField}></lightning-input>
+                        <lightning-input class="slds-m-top_x-small" label="background-position-y" value={mobile.positionY} data-side="mobile" data-field="positionY" placeholder="center" disabled={disabled} onchange={handleImageField}></lightning-input>
+                        <lightning-combobox class="slds-m-top_x-small" label="background-repeat" options={repeatOptions} value={mobile.repeat} data-side="mobile" data-field="repeat" disabled={disabled} onchange={handleImageField}></lightning-combobox>
+                    </div>
+                </div>
+            </template>
+
+            <lightning-input
+                class="slds-m-top_medium"
+                type="toggle"
+                label="Different for dark mode"
+                checked={differentForDark}
+                disabled={disabled}
+                message-toggle-active=""
+                message-toggle-inactive=""
+                onchange={handleDarkToggle}>
+            </lightning-input>
+
+            <template lwc:if={differentForDark}>
+                <div class="cc-preset__dark">
+                    <div class="slds-text-title_bold">Dark mode</div>
+                    <template lwc:if={isColor}>
+                        <lightning-input class="slds-m-top_x-small" type="color" label="Color" value={darkColorPickerValue} data-theme="dark" disabled={disabled} onchange={handleColorPicker}></lightning-input>
+                        <lightning-input class="slds-m-top_x-small" label="Hex" value={darkHex} data-theme="dark" placeholder="#181818" disabled={disabled} onchange={handleHex}></lightning-input>
+                    </template>
+                    <template lwc:if={isGradient}>
+                        <lightning-input class="slds-m-top_x-small" type="number" label="Angle (degrees)" value={darkAngle} data-theme="dark" disabled={disabled} onchange={handleAngle}></lightning-input>
+                        <template for:each={darkStopRows} for:item="stop">
+                            <div key={stop.key} class="cc-preset__stop">
+                                <lightning-input type="color" label="Color" variant="label-hidden" value={stop.color} data-theme="dark" data-index={stop.index} disabled={disabled} onchange={handleStopColor}></lightning-input>
+                                <lightning-input type="number" min="0" max="100" label="Position %" value={stop.position} data-theme="dark" data-index={stop.index} disabled={disabled} onchange={handleStopPosition}></lightning-input>
+                                <template lwc:if={stop.removable}>
+                                    <lightning-button-icon icon-name="utility:delete" variant="bare" alternative-text="Remove stop" data-theme="dark" data-index={stop.index} disabled={disabled} onclick={handleRemoveStop}></lightning-button-icon>
+                                </template>
+                            </div>
+                        </template>
+                        <lightning-button class="slds-m-top_x-small" label="Add color stop" variant="base" data-theme="dark" disabled={disabled} onclick={handleAddStop}></lightning-button>
+                        <div class="cc-preset__preview slds-m-top_x-small" style={darkGradientPreviewStyle}></div>
+                        <lightning-textarea class="slds-m-top_small" label="Or paste gradient CSS" value={darkCssText} data-theme="dark" placeholder="linear-gradient(90deg, #181818 0%, #0176d3 100%)" disabled={disabled} onchange={handleCss}></lightning-textarea>
+                    </template>
+                    <template lwc:if={isImage}>
+                        <div class="cc-preset__columns slds-m-top_small">
+                            <div class="cc-preset__column">
+                                <div class="slds-text-title_bold slds-m-bottom_x-small">Desktop</div>
+                                <c-cc-image-source-input label="Desktop image" value={darkDesktop} data-theme="dark" disabled={disabled} onchange={handleDesktopImage}></c-cc-image-source-input>
+                                <lightning-combobox class="slds-m-top_x-small" label="background-size" options={sizeOptions} value={darkDesktop.size} data-theme="dark" data-side="desktop" data-field="size" disabled={disabled} onchange={handleImageField}></lightning-combobox>
+                                <lightning-input class="slds-m-top_x-small" label="background-position-x" value={darkDesktop.positionX} data-theme="dark" data-side="desktop" data-field="positionX" placeholder="center" disabled={disabled} onchange={handleImageField}></lightning-input>
+                                <lightning-input class="slds-m-top_x-small" label="background-position-y" value={darkDesktop.positionY} data-theme="dark" data-side="desktop" data-field="positionY" placeholder="center" disabled={disabled} onchange={handleImageField}></lightning-input>
+                                <lightning-combobox class="slds-m-top_x-small" label="background-repeat" options={repeatOptions} value={darkDesktop.repeat} data-theme="dark" data-side="desktop" data-field="repeat" disabled={disabled} onchange={handleImageField}></lightning-combobox>
+                            </div>
+                            <div class="cc-preset__column">
+                                <div class="slds-text-title_bold slds-m-bottom_x-small">Mobile</div>
+                                <lightning-input type="checkbox" label="Use the desktop image" checked={darkMobileUsesDesktop} data-theme="dark" disabled={disabled} onchange={handleMobileSame}></lightning-input>
+                                <template lwc:if={showDarkMobileImage}>
+                                    <c-cc-image-source-input class="slds-m-top_x-small" label="Mobile image" value={darkMobile} data-theme="dark" disabled={disabled} onchange={handleMobileImage}></c-cc-image-source-input>
+                                </template>
+                                <lightning-combobox class="slds-m-top_x-small" label="background-size" options={sizeOptions} value={darkMobile.size} data-theme="dark" data-side="mobile" data-field="size" disabled={disabled} onchange={handleImageField}></lightning-combobox>
+                                <lightning-input class="slds-m-top_x-small" label="background-position-x" value={darkMobile.positionX} data-theme="dark" data-side="mobile" data-field="positionX" placeholder="center" disabled={disabled} onchange={handleImageField}></lightning-input>
+                                <lightning-input class="slds-m-top_x-small" label="background-position-y" value={darkMobile.positionY} data-theme="dark" data-side="mobile" data-field="positionY" placeholder="center" disabled={disabled} onchange={handleImageField}></lightning-input>
+                                <lightning-combobox class="slds-m-top_x-small" label="background-repeat" options={repeatOptions} value={darkMobile.repeat} data-theme="dark" data-side="mobile" data-field="repeat" disabled={disabled} onchange={handleImageField}></lightning-combobox>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <lightning-input class="slds-m-top_small" label="Preset label" value={label} required disabled={disabled} onchange={handleLabel}></lightning-input>
+            <template lwc:if={formError}>
+                <p class="slds-text-body_small slds-text-color_error slds-m-top_xx-small">{formError}</p>
+            </template>
+            <div class="slds-m-top_small">
+                <lightning-button label={saveLabel} variant="brand" disabled={disabled} onclick={handleSave}></lightning-button>
+                <lightning-button class="slds-m-left_x-small" label="Cancel" disabled={disabled} onclick={handleCancel}></lightning-button>
+            </div>
+        </template>
+
+        <template lwc:if={showDefineButton}>
+            <lightning-button class="slds-m-top_small" label="Define Background Preset" variant="base" disabled={disabled} onclick={handleDefine}></lightning-button>
+        </template>
+
+        <template for:each={groups} for:item="group">
+            <div key={group.key} class="cc-preset__group">
+                <div class="slds-text-title_bold">{group.title}</div>
+                <lightning-input
+                    class="slds-m-top_x-small"
+                    type="toggle"
+                    label="Allow custom values in the message editor"
+                    checked={group.allowCustom}
+                    data-kind={group.key}
+                    disabled={disabled}
+                    message-toggle-active=""
+                    message-toggle-inactive=""
+                    onchange={handleAllow}>
+                </lightning-input>
+                <template for:each={group.items} for:item="item">
+                    <div key={item.key} class={item.itemClass}>
+                        <template lwc:if={item.hasSwatch}>
+                            <span class="cc-preset__swatch" style={item.swatchStyle}></span>
+                        </template>
+                        <template lwc:if={item.hasImage}>
+                            <img class="cc-preset__thumb" src={item.imageUrl} alt="" />
+                        </template>
+                        <div class="cc-preset__copy">
+                            <div class="slds-truncate" title={item.label}>{item.label}</div>
+                            <div class="slds-text-body_small slds-text-color_weak slds-truncate" title={item.detail}>{item.detail}</div>
+                            <lightning-input type="checkbox" label="Use as default" checked={item.isDefault} data-kind={item.kind} data-id={item.id} disabled={disabled} onchange={handleDefault}></lightning-input>
+                        </div>
+                        <div class="cc-preset__actions">
+                            <lightning-button-icon icon-name="utility:edit" variant="bare" alternative-text="Edit preset" data-kind={item.kind} data-id={item.id} disabled={disabled} onclick={handleEdit}></lightning-button-icon>
+                            <lightning-button-icon icon-name="utility:delete" variant="bare" alternative-text="Remove preset" data-kind={item.kind} data-id={item.id} disabled={disabled} onclick={handleRemove}></lightning-button-icon>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </template>
+
+        <div class="cc-preset__group">
+            <div class="slds-text-title_bold">Pseudo-elements</div>
+            <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">Enable ::before or ::after and paste its CSS. The rule is added to this zone, the same element the background is applied to.</p>
+            <lightning-input
+                class="slds-m-top_x-small"
+                type="toggle"
+                label="Enable ::before"
+                checked={beforeEnabled}
+                data-pseudo="before"
+                disabled={disabled}
+                message-toggle-active=""
+                message-toggle-inactive=""
+                onchange={handlePseudoToggle}>
+            </lightning-input>
+            <template lwc:if={beforeEnabled}>
+                <lightning-textarea class="slds-m-top_x-small" label="::before CSS" value={beforeCss} data-pseudo="before" placeholder={pseudoPlaceholder} disabled={disabled} onchange={handlePseudoCss}></lightning-textarea>
+            </template>
+            <lightning-input
+                class="slds-m-top_small"
+                type="toggle"
+                label="Enable ::after"
+                checked={afterEnabled}
+                data-pseudo="after"
+                disabled={disabled}
+                message-toggle-active=""
+                message-toggle-inactive=""
+                onchange={handlePseudoToggle}>
+            </lightning-input>
+            <template lwc:if={afterEnabled}>
+                <lightning-textarea class="slds-m-top_x-small" label="::after CSS" value={afterCss} data-pseudo="after" placeholder={pseudoPlaceholder} disabled={disabled} onchange={handlePseudoCss}></lightning-textarea>
+            </template>
+        </div>
+    </div>
+</template>

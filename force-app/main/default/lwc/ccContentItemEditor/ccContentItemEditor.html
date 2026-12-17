@@ -74,18 +74,44 @@
             </template>
         </template>
 
-        <template lwc:if={isButton}>
-            <lightning-input type="toggle" label="Show button" checked={item.visible} data-field="visible" data-kind="checkbox" message-toggle-active="" message-toggle-inactive="" disabled={disabled} onchange={handleField}></lightning-input>
+        <template lwc:if={isAction}>
+            <lightning-input type="toggle" label={visibilityLabel} checked={item.visible} data-field="visible" data-kind="checkbox" message-toggle-active="" message-toggle-inactive="" disabled={disabled} onchange={handleField}></lightning-input>
             <template lwc:if={item.visible}>
-                <div class="cc-item-editor__row">
-                    <lightning-input label="Button label" required value={item.label} data-field="label" disabled={disabled} onchange={handleField}></lightning-input>
-                    <lightning-combobox label="Target type" options={targetTypes} value={item.targetType} data-field="targetType" disabled={disabled} onchange={handleField}></lightning-combobox>
-                </div>
-                <lightning-input label="Target URL" required value={item.url} data-field="url" disabled={disabled} onchange={handleField}></lightning-input>
-                <div class="cc-item-editor__row">
-                    <lightning-combobox label="Behavior" options={behaviors} value={item.behavior} data-field="behavior" disabled={disabled} onchange={handleField}></lightning-combobox>
+                <lightning-input label={actionLabel} required value={item.label} data-field="label" disabled={disabled} onchange={handleField}></lightning-input>
+                <template lwc:if={showTargetChoice}>
+                    <lightning-radio-group label="How should this button open?" type="button" options={targetModes} value={targetModeValue} disabled={disabled} onchange={handleTargetMode}></lightning-radio-group>
+                </template>
+                <template lwc:if={showUrlFields}>
+                    <div class="cc-item-editor__row">
+                        <lightning-combobox label="Target type" options={targetTypes} value={item.targetType} data-field="targetType" disabled={disabled} onchange={handleField}></lightning-combobox>
+                        <lightning-combobox label="Opens in" options={behaviors} value={behaviorValue} data-field="behavior" disabled={disabled} onchange={handleField}></lightning-combobox>
+                    </div>
+                    <lightning-input label="Target URL" required value={item.url} data-field="url" disabled={disabled} onchange={handleField}></lightning-input>
                     <lightning-input label="URL alias (tracking)" value={item.alias} data-field="alias" disabled={disabled} onchange={handleField}></lightning-input>
-                </div>
+                </template>
+                <template lwc:if={showDictionaryFields}>
+                    <div class="cc-search">
+                        <label class="slds-form-element__label" for="cc-dictionary-value">Dictionary value</label>
+                        <div class="slds-form-element__control">
+                            <input id="cc-dictionary-value" class="slds-input" type="search" role="combobox" aria-autocomplete="list" aria-expanded={dictionaryOpen} placeholder="Search values" value={dictionaryQuery} disabled={disabled} onfocus={handleDictionaryFocus} oninput={handleDictionaryQuery} onblur={handleDictionaryBlur}>
+                        </div>
+                        <template lwc:if={dictionaryOpen}>
+                            <ul class="cc-search__list" role="listbox" onmousedown={keepDictionaryOpen}>
+                                <template for:each={dictionaryMatches} for:item="option">
+                                    <li key={option.value} role="presentation">
+                                        <button class={option.className} type="button" role="option" data-value={option.value} onclick={handleDictionaryPick}>{option.label}</button>
+                                    </li>
+                                </template>
+                                <template lwc:if={dictionaryEmpty}>
+                                    <li class="cc-search__empty" role="presentation">No matching values</li>
+                                </template>
+                            </ul>
+                        </template>
+                        <template lwc:if={dictionaryError}>
+                            <div class="slds-text-color_error slds-text-body_small">{dictionaryError}</div>
+                        </template>
+                    </div>
+                </template>
             </template>
         </template>
     </div>

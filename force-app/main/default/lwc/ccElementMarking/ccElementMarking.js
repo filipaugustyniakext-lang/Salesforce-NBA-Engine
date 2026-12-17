@@ -179,7 +179,10 @@ export function suggestMarking(element, options = {}) {
         return { role: 'content', contentType: 'image', key: camel(element.getAttribute('alt') || element.getAttribute('id'), 'image'), reason: 'An <img> element is an image.' };
     }
     if (tag === 'a') {
-        return { role: 'content', contentType: 'button', key: camel(ownText(element), 'button'), reason: 'A link is usually a button.' };
+        return { role: 'content', contentType: 'link', key: camel(ownText(element), 'link'), reason: 'An anchor is a link. Choose Button if it should also work as a <button>, or open a dictionary value.' };
+    }
+    if (tag === 'button') {
+        return { role: 'content', contentType: 'button', key: camel(ownText(element), 'button'), reason: 'A button can open a URL or a value from a data dictionary.' };
     }
     if (tag === 'hr') {
         return { role: 'content', contentType: 'divider', key: 'divider', reason: 'A horizontal rule is a divider.' };
@@ -273,6 +276,53 @@ function slugify(value) {
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+function sectionParent(element, level) {
+    let current = element.parentElement;
+    while (current) {
+        if (current.getAttribute('data-cc-section') === level) return current;
+        current = current.parentElement;
+    }
+    return null;
+}
+
+/** A row with no nested layout elements is itself the column. */
+function rowActsAsColumn(element) {
+    if (element.querySelector('[data-cc-section="column"]')) return false;
+    return Array.from(element.children).every(child => INLINE_TEXT_TAGS.has(child.tagName.toLowerCase()));
+}
+
+function clearParentRowAsColumn(element) {
+    const row = sectionParent(element, 'row');
+    if (row) row.removeAttribute('data-cc-as-column');
+}
+
+function sectionAncestor(element) {
+    let current = element.parentElement;
+    while (current) {
+        if (current.hasAttribute('data-cc-section')) return current;
+        current = current.parentElement;
+    }
+    return null;
+}
+
+/** Next free zone id. Existing row-1 does not force the next row to reuse row-1. */
+function uniqueSectionId(target, level, others) {
+    const used = new Set();
+    others.forEach(item => {
+        const id = slugify(item.getAttribute('data-cc-id'));
+        if (id) used.add(id);
+    });
+    const parent = sectionAncestor(target);
+    const parentId = parent ? slugify(parent.getAttribute('data-cc-id')) : '';
+    if (level === 'container' && !parentId && !used.has('block')) return 'block';
+    const stem = !parentId || parentId === 'block'
+        ? (level === 'container' ? 'container' : level)
+        : `${parentId}-${level === 'column' ? 'col' : level}`;
+    let count = 1;
+    while (used.has(`${stem}-${count}`)) count += 1;
+    return `${stem}-${count}`;
+}
+
 function wrapChildren(element, doc) {
     const span = doc.createElement('span');
     while (element.firstChild) span.appendChild(element.firstChild);
@@ -342,7 +392,8 @@ export function applyMarking(html, index, marking, { kind = 'block' } = {}) {
         else if (!isBindingKey(key)) errors.push('The key must start with a letter and use letters, digits, "_" or "-".');
         else if (others.some(item => item.getAttribute('data-cc-key') === key)) errors.push(`The key "${key}" is already used.`);
         if (marking.contentType === 'image' && tag !== 'img') errors.push(`An image must be an <img> element, but this is a <${tag}>. Select the image element.`);
-        if (marking.contentType === 'button' && tag !== 'a') errors.push(`A button must be an <a> element, but this is a <${tag}>. Select the link element.`);
+        if (marking.contentType === 'link' && tag !== 'a') errors.push(`A link must be an <a> element, but this is a <${tag}>. Select the link element.`);
+        if (marking.contentType === 'button' && tag !== 'a' && tag !== 'button') errors.push(`A button must be an <a> or <button> element, but this is a <${tag}>.`);
     } else if (role === 'region') {
         if (kind !== 'shell') errors.push('Regions can only be set in the template shell.');
         if (!REGION_KINDS.includes(marking.regionKind)) errors.push('Choose read-only, editable or blocks region.');
@@ -359,16 +410,18 @@ export function applyMarking(html, index, marking, { kind = 'block' } = {}) {
     if (errors.length) return { html: null, markedNode: null, errors };
 
     const keptBinds = String(target.getAttribute('data-cc-bind') || '').split(/\s+/).filter(Boolean);
-    const keptAsColumn = target.getAttribute('data-cc-as-column') === 'true';
+    const previousId = slugify(target.getAttribute('data-cc-id'));
+    const previousIdFree = previousId && !others.some(item => slugify(item.getAttribute('data-cc-id')) === previousId);
     clearMarks(target);
     if (role === 'section') {
         target.setAttribute('data-cc-section', marking.level);
-        const id = slugify(marking.id);
-        if (id) target.setAttribute('data-cc-id', id);
+        const id = slugify(marking.id) || (previousIdFree ? previousId : uniqueSectionId(target, marking.level, others));
+        target.setAttribute('data-cc-id', id);
         const wanted = marking.binds === undefined ? keptBinds : marking.binds;
         const binds = wanted.filter(bind => SECTION_BINDS.includes(bind) && (bind !== 'column-direction' || marking.level === 'row'));
         if (binds.length) target.setAttribute('data-cc-bind', binds.join(' '));
-        if (keptAsColumn && marking.level === 'row') target.setAttribute('data-cc-as-column', 'true');
+        if (marking.level === 'row' && rowActsAsColumn(target)) target.setAttribute('data-cc-as-column', 'true');
+        if (marking.level === 'column') clearParentRowAsColumn(target);
         if (marking.label) target.setAttribute('data-cc-label', String(marking.label).trim());
     } else if (role === 'content') {
         if (marking.contentType === 'divider' && tag === 'hr') {
@@ -807,6 +860,51 @@ export function setRowAsColumn(html, index, on) {
     return { html: serializeHtml(doc, isDocument), errors: [] };
 }
 
+function upsertDeclaration(element, property, value) {
+    const items = splitStyle(element.getAttribute('style'));
+    const existing = items.find(item => item.name === property);
+    if (existing) existing.value = value;
+    else items.push({ name: property, value, raw: `${property}: ${value}` });
+    setStyleAttribute(element, items);
+}
+
+/**
+ * Writes padding and margin for a zone.
+ * When `active` is false, placeholders are restored to the literal fallback and the binds are removed.
+ * When a side is allowed, its declaration is the placeholder token; otherwise it is the literal default.
+ * Other binds on the element are left as they are.
+ */
+export function applySpacingStyle(html, index, spec = {}) {
+    const { doc, isDocument } = parseHtml(html);
+    const element = bodyElements(doc)[index];
+    if (!element || !element.hasAttribute('data-cc-section')) {
+        return { html: null, errors: ['Select a container, row or column first.'] };
+    }
+    const binds = new Set(String(element.getAttribute('data-cc-bind') || '').split(/\s+/).filter(Boolean));
+    const write = (key, property, css, allow) => {
+        const token = TARGET_TOKENS[key];
+        const literal = css || '0px';
+        if (!spec.active) {
+            binds.delete(key);
+            const current = splitStyle(element.getAttribute('style')).find(item => item.name === property);
+            if (current && String(current.value).includes(token)) upsertDeclaration(element, property, literal);
+            return;
+        }
+        if (allow) {
+            binds.add(key);
+            upsertDeclaration(element, property, token);
+        } else {
+            binds.delete(key);
+            upsertDeclaration(element, property, literal);
+        }
+    };
+    write('padding', 'padding', spec.paddingCss, spec.allowPadding);
+    write('margin', 'margin', spec.marginCss, spec.allowMargin);
+    if (binds.size) element.setAttribute('data-cc-bind', Array.from(binds).join(' '));
+    else element.removeAttribute('data-cc-bind');
+    return { html: serializeHtml(doc, isDocument), errors: [] };
+}
+
 /** Sets which settings a section exposes (data-cc-bind). Placeholders of settings that are switched off are removed. */
 export function setSectionBinds(html, index, binds, fallbacks = {}) {
     const { doc, isDocument } = parseHtml(html);
@@ -955,7 +1053,9 @@ export function blockProgress(definition) {
     const step1Done = noSections || (sections.length > 0 && unresolvedRows.length === 0);
     const pending = noSections ? [] : pendingTargets(definition);
     const step2Done = step1Done && pending.length === 0;
+    const columns = sections.filter(section => section.level === 'column' || section.asColumn);
     const step3Done = slotCount > 0;
+    const contentUnlocked = step2Done && columns.length > 0;
     let stage = 'done';
     if (!noSections) {
         if (!hasContainer) stage = 'container';
@@ -966,7 +1066,7 @@ export function blockProgress(definition) {
         steps: [
             { step: 1, done: step1Done, unlocked: true },
             { step: 2, done: step2Done, unlocked: step1Done },
-            { step: 3, done: step3Done && step2Done, unlocked: step2Done }
+            { step: 3, done: step3Done && contentUnlocked, unlocked: contentUnlocked }
         ],
         sectionCount: sections.length,
         rowCount: rows.length,
@@ -976,6 +1076,6 @@ export function blockProgress(definition) {
         slotCount,
         noSections,
         stage,
-        firstOpenStep: !step1Done ? 1 : !step2Done ? 2 : !step3Done ? 3 : 1
+        firstOpenStep: !step1Done ? 1 : !step2Done ? 2 : contentUnlocked && !step3Done ? 3 : 1
     };
 }

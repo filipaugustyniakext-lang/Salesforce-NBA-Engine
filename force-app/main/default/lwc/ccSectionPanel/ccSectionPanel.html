@@ -1,5 +1,6 @@
 <template>
     <div class="cc-sections">
+        <template lwc:if={showIntro}>
         <h3 class="slds-text-heading_small">1. Containers</h3>
         <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
             A <strong>container</strong> holds <strong>rows</strong>, a row holds <strong>columns</strong>, and content sits inside columns. Identify them from the outside in; what marketers may change on each comes next.
@@ -12,6 +13,7 @@
                 </li>
             </template>
         </ol>
+        </template>
 
         <c-cc-element-path info={info} onpick={handlePathPick}></c-cc-element-path>
 
@@ -19,7 +21,7 @@
             <div class="cc-sections__hint slds-text-body_small">{stageHint}</div>
         </template>
 
-        <template lwc:if={isContentElement}>
+        <template lwc:if={showContentWarning}>
             <div class="slds-notify slds-notify_alert slds-alert_warning cc-sections__alert" role="status">
                 <span>This element is content ({info.marks.contentType}). Pick a layout element around it, or change the content marking in step 3.</span>
             </div>
@@ -28,13 +30,16 @@
         <template lwc:if={canMark}>
             <div class="cc-sections__form">
                 <p class="slds-text-title_bold">{heading}</p>
-                <lightning-combobox label="Section level" options={levelOptions} value={levelValue} onchange={handleLevel}></lightning-combobox>
+                <lightning-radio-group
+                    class="cc-sections__type"
+                    label="Zone type"
+                    type="button"
+                    options={levelOptions}
+                    value={levelValue}
+                    onchange={handleLevel}>
+                </lightning-radio-group>
                 <p class="slds-text-body_small slds-text-color_weak">{levelHelp}</p>
-                <template lwc:if={isMarkedRow}>
-                    <lightning-input type="checkbox" label="Treat this row as a column (it has no inner column containers)" checked={asColumnChecked} onchange={handleAsColumn}></lightning-input>
-                </template>
-                <lightning-input label="Id (optional)" value={idValue} data-field="id" placeholder="Generated when empty" field-level-help="A stable name for this section. Set it if you reorder sections later." onchange={handleField}></lightning-input>
-                <lightning-input label="Label (optional)" value={labelValue} data-field="label" onchange={handleField}></lightning-input>
+                <lightning-input label="Zone label" value={labelValue} data-field="label" onchange={handleField}></lightning-input>
                 <div class="cc-sections__actions">
                     <template lwc:if={isMarkedSection}>
                         <template lwc:if={confirmingRemove}>
@@ -60,7 +65,7 @@
             </div>
         </template>
 
-        <template lwc:if={hasSections}>
+        <template lwc:if={showZoneList}>
             <div class="cc-sections__list">
                 <p class="slds-text-title_bold">Containers in this block</p>
                 <template for:each={sectionRows} for:item="section">
@@ -75,11 +80,7 @@
             </div>
         </template>
 
-        <template lwc:if={showNoSections}>
-            <lightning-input class="slds-m-top_small" type="checkbox" label="This block needs no layout settings" checked={noSections} onchange={handleNoSections}></lightning-input>
-        </template>
-
-        <template lwc:if={canContinue}>
+        <template lwc:if={showContinue}>
             <div class="cc-sections__actions slds-m-top_small">
                 <lightning-button label="Continue to settings" icon-name="utility:chevronright" icon-position="right" variant="brand" onclick={handleNext}></lightning-button>
             </div>

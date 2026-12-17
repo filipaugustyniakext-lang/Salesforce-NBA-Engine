@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { normalizeBackground, defaultBackground, isHexColor } from 'c/ccTemplateSchema';
+import { normalizeBackground, defaultBackground, backgroundImageFromPreset, isHexColor } from 'c/ccTemplateSchema';
 import { isolateNativeEvents } from 'c/ccEventGuard';
 
 const SIZE_OPTIONS = ['cover', 'contain', 'auto', '100% auto'].map(value => ({ label: value, value }));
@@ -21,7 +21,7 @@ export default class CcBackgroundInput extends LightningElement {
     repeatOptions = REPEAT_OPTIONS;
     positionOptions = POSITION_OPTIONS;
     _value = defaultBackground();
-    _presets = { colors: [], gradients: [] };
+    _presets = { colors: [], gradients: [], images: [], allowCustom: { color: false, gradient: false, image: false } };
 
     @api
     get value() {
@@ -36,7 +36,16 @@ export default class CcBackgroundInput extends LightningElement {
         return this._presets;
     }
     set presets(next) {
-        this._presets = { colors: next?.colors || [], gradients: next?.gradients || [] };
+        this._presets = {
+            colors: next?.colors || [],
+            gradients: next?.gradients || [],
+            images: next?.images || [],
+            allowCustom: {
+                color: !!next?.allowCustom?.color,
+                gradient: !!next?.allowCustom?.gradient,
+                image: !!next?.allowCustom?.image
+            }
+        };
     }
 
     get modeOptions() {
@@ -80,12 +89,36 @@ export default class CcBackgroundInput extends LightningElement {
         return this._presets.gradients.length > 0;
     }
 
+    get hasImagePresets() {
+        return this._presets.images.length > 0;
+    }
+
+    get imagePresetOptions() {
+        return this._presets.images.map(preset => ({ label: preset.label, value: preset.id }));
+    }
+
+    get allowCustomColor() {
+        return this.allowCustom || !!this._presets.allowCustom?.color;
+    }
+
+    get allowCustomGradient() {
+        return this.allowCustom || !!this._presets.allowCustom?.gradient;
+    }
+
+    get allowCustomImage() {
+        return this.allowCustom || !!this._presets.allowCustom?.image;
+    }
+
     get showCustomColor() {
-        return this.allowCustom || !this.hasColorPresets;
+        return this.allowCustomColor || !this.hasColorPresets;
     }
 
     get showCustomGradient() {
-        return this.allowCustom || !this.hasGradientPresets;
+        return this.allowCustomGradient || !this.hasGradientPresets;
+    }
+
+    get showCustomImage() {
+        return this.allowCustomImage || !this.hasImagePresets;
     }
 
     get colorSwatches() {
@@ -194,6 +227,15 @@ export default class CcBackgroundInput extends LightningElement {
         this.update(next => {
             next.color = isHexColor(color) ? color : null;
             if (next.color) next.colorPresetId = null;
+        });
+    }
+
+    handleImagePreset(event) {
+        const preset = this._presets.images.find(item => item.id === event.detail.value);
+        if (!preset) return;
+        this.update(next => {
+            next.imagePresetId = preset.id;
+            next.image = backgroundImageFromPreset(preset);
         });
     }
 

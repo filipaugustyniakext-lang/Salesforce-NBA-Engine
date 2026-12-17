@@ -7,6 +7,8 @@ import {
     TARGET_TOKENS,
     TARGET_BINDS,
     defaultSectionSettings,
+    defaultLinkOptions,
+    normalizePseudoElements,
     validateDefinition
 } from 'c/ccTemplateSchema';
 
@@ -129,14 +131,17 @@ export function upgradeLegacyHtml(html) {
     return serializeHtml(doc, isDocument);
 }
 
-/** Keeps the saved defaults and adds the ones a newly bound setting needs (a setting that is no longer bound is dropped). */
+/** Keeps saved defaults. A bound setting with no default gets one. An unbound setting keeps a default the template author saved. */
 function reconcileDefaults(prior, level, binds) {
     const fresh = defaultSectionSettings(level, binds);
     if (!prior) return fresh;
     const defaults = { ...prior };
     ['padding', 'margin', 'background'].forEach(key => {
-        if (!binds.includes(key)) defaults[key] = null;
-        else if (!defaults[key]) defaults[key] = fresh[key];
+        if (binds.includes(key)) {
+            if (!defaults[key]) defaults[key] = fresh[key];
+        } else if (!defaults[key]) {
+            defaults[key] = null;
+        }
     });
     if (level === 'row') {
         if (!binds.includes('column-direction')) defaults.columnDirection = null;
@@ -159,6 +164,24 @@ function targetsOf(element, prior) {
 
 function slugify(value) {
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+/** A free id under the parent. An id already used by an earlier zone is replaced so each zone stays selectable on its own. */
+function allocateSectionId(element, level, parentId, counters, usedIds) {
+    const original = slugify(element.getAttribute('data-cc-id'));
+    if (original && !usedIds.has(original)) return original;
+    if (level === 'container' && !parentId && !usedIds.has('block')) return 'block';
+    const stem = !parentId || parentId === 'block'
+        ? (level === 'container' ? 'container' : level)
+        : `${parentId}-${level === 'column' ? 'col' : level}`;
+    let count = counters.get(stem) || 0;
+    let sectionId;
+    do {
+        count += 1;
+        sectionId = `${stem}-${count}`;
+    } while (usedIds.has(sectionId));
+    counters.set(stem, count);
+    return sectionId;
 }
 
 function sectionAncestor(element) {
@@ -211,22 +234,14 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
         }
         const parent = sectionAncestor(element);
         const parentId = parent ? parent.getAttribute('data-cc-id') : null;
-        let sectionId = slugify(element.getAttribute('data-cc-id'));
-        if (!sectionId) {
-            const scope = parentId || 'root';
-            const count = (counters.get(`${scope}:${level}`) || 0) + 1;
-            counters.set(`${scope}:${level}`, count);
-            sectionId = level === 'container' ? (count === 1 ? 'block' : `container-${count}`)
-                : parentId && parentId !== 'block' ? `${parentId}-${level === 'column' ? 'col' : level}-${count}`
-                    : `${level}-${count}`;
-        }
-        if (usedIds.has(sectionId)) {
-            errors.push(`Section id "${sectionId}" is used more than once.`);
-            return;
+        const originalId = slugify(element.getAttribute('data-cc-id'));
+        const sectionId = allocateSectionId(element, level, parentId, counters, usedIds);
+        if (originalId && originalId !== sectionId) {
+            warnings.push(`Section id "${originalId}" is already used. This ${level} is now "${sectionId}".`);
         }
         usedIds.add(sectionId);
         element.setAttribute('data-cc-id', sectionId);
-        const prior = previousSections.get(sectionId);
+        const prior = originalId && originalId === sectionId ? previousSections.get(originalId) : null;
         const targets = targetsOf(element, prior);
         const binds = String(element.getAttribute('data-cc-bind') || '').split(/\s+/).filter(Boolean);
         Object.keys(targets).forEach(key => {
@@ -238,12 +253,6 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
         binds.forEach(bind => {
             if (!SECTION_BINDS.includes(bind)) errors.push(`Section "${sectionId}" has unknown binding "${bind}".`);
         });
-        if (parent) {
-            const parentLevel = parent.getAttribute('data-cc-section');
-            if (level === 'container' && parentLevel !== 'container') errors.push(`Container "${sectionId}" cannot be nested in a ${parentLevel}.`);
-            if (level === 'row' && parentLevel === 'column') errors.push(`Row "${sectionId}" cannot be nested in a column.`);
-            if (level === 'column' && parentLevel === 'column') errors.push(`Column "${sectionId}" cannot be nested in a column.`);
-        }
         const section = {
             sectionId,
             level,
@@ -252,7 +261,8 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
             regionKind: regionAncestor(element),
             binds: binds.filter(bind => SECTION_BINDS.includes(bind)),
             defaults: reconcileDefaults(prior?.defaults, level, binds.filter(bind => SECTION_BINDS.includes(bind))),
-            presets: prior?.presets || { colors: [], gradients: [] }
+            presets: prior?.presets || { colors: [], gradients: [], images: [], allowCustom: { color: false, gradient: false, image: false } },
+            pseudoElements: normalizePseudoElements(prior?.pseudoElements)
         };
         if (Object.keys(targets).length) section.targets = targets;
         if (level === 'row' && element.getAttribute('data-cc-as-column') === 'true') section.asColumn = true;
@@ -279,7 +289,8 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
         keys.add(key);
         const tag = element.tagName.toLowerCase();
         if (type === 'image' && tag !== 'img') errors.push(`Image binding "${key}" must be an <img> element.`);
-        if (type === 'button' && tag !== 'a') errors.push(`Button binding "${key}" must be an <a> element.`);
+        if (type === 'link' && tag !== 'a') errors.push(`Link binding "${key}" must be an <a> element.`);
+        if (type === 'button' && tag !== 'a' && tag !== 'button') errors.push(`Button binding "${key}" must be an <a> or <button> element.`);
         if (type === 'bulletList') {
             const item = element.querySelector('[data-cc-loop="item"]');
             if (!item) errors.push(`Bullet list "${key}" needs one child with data-cc-loop="item".`);
@@ -289,7 +300,7 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
         const owner = section || element.closest('[data-cc-section]');
         if (!owner && kind === 'block') warnings.push(`Content "${key}" is not inside a section; it is treated as a single column.`);
         const prior = previousSlots.get(key);
-        contentSlots.push({
+        const slot = {
             bindingKey: key,
             type,
             sectionId: owner ? owner.getAttribute('data-cc-id') : 'implicit-column',
@@ -300,7 +311,9 @@ export function parseTemplate(html, { kind = 'block', templateMode = 'multi', pr
             iconPresets: prior?.iconPresets || [],
             allowNoIcon: prior?.allowNoIcon !== false,
             defaults: prior?.defaults || defaultsFromElement(element, type)
-        });
+        };
+        if (type === 'button') slot.linkOptions = defaultLinkOptions(prior?.linkOptions);
+        contentSlots.push(slot);
     });
 
     const regions = Array.from(doc.querySelectorAll('[data-cc-region]')).map((element, index) => {
@@ -357,7 +370,7 @@ function defaultsFromElement(element, type) {
             height: parseInt(element.getAttribute('height'), 10) || null
         };
     }
-    if (type === 'button') return { label: element.textContent.trim(), visible: true };
+    if (type === 'button' || type === 'link') return { label: element.textContent.trim(), visible: true };
     if (type === 'divider') {
         return { showLine: !!element.querySelector('[data-cc-slot="line"]'), paddingTop: 12, paddingBottom: 12 };
     }
@@ -374,7 +387,7 @@ export function definitionStats(definition) {
 }
 
 const SECTION_LABELS = { container: 'Container', row: 'Row', column: 'Column' };
-const CONTENT_LABELS = { richText: 'Rich text', image: 'Image', bulletList: 'Bullet list', divider: 'Divider', button: 'Button' };
+const CONTENT_LABELS = { richText: 'Rich text', image: 'Image', bulletList: 'Bullet list', divider: 'Divider', link: 'Link', button: 'Button' };
 const REGION_LABELS = { 'fixed-read': 'Read-only region', 'fixed-edit': 'Editable region', blocks: 'Blocks zone' };
 
 /**
