@@ -52,4 +52,28 @@ describe('blockoutSchedule', () => {
         expect(on(rec, '2027-05-01')).toBe(true);
         expect(countOccurrences(rec, toDayNumber('2026-01-01'), toDayNumber('2026-12-31'))).toBe(1);
     });
+
+    it('handles missing and invalid dates', () => {
+        expect(toDayNumber(null)).toBeNull();
+        expect(toDayNumber('2026-xx-01')).toBeNull();
+        const empty = { Blackout_Date__c: null };
+        expect(occurrenceMatcher(empty)(toDayNumber('2026-01-01'))).toBe(false);
+        expect(countOccurrences(empty, 0, 10)).toBe(0);
+        expect(occursInYear(empty, 2026)).toBe(false);
+    });
+
+    it('falls back to defaults for incomplete schedules', () => {
+        const single = { Blackout_Date__c: '2026-03-02', Blackout_End_Date__c: '2026-03-01' };
+        expect(on(single, '2026-03-02')).toBe(true);
+        expect(on(single, '2026-03-03')).toBe(false);
+        const weekly = { ...base, Blackout_Date__c: '2026-03-02', Schedule_Frequency__c: 'Weekly', Schedule_Interval__c: null };
+        expect(on(weekly, '2026-03-09')).toBe(true);
+        const daily = { ...base, Blackout_Date__c: '2026-03-02', Schedule_Frequency__c: 'Daily' };
+        expect(on(daily, '2026-03-03')).toBe(true);
+        const monthly = { ...base, Blackout_Date__c: '2026-03-05', Schedule_Frequency__c: 'Monthly' };
+        expect(on(monthly, '2026-04-05')).toBe(true);
+        const legacy = { Is_Recurring_Annually__c: true, Blackout_Date__c: '2025-05-01', Blackout_End_Date__c: '2026-12-31' };
+        expect(on(legacy, '2026-05-01')).toBe(true);
+        expect(on(legacy, '2027-05-01')).toBe(false);
+    });
 });
