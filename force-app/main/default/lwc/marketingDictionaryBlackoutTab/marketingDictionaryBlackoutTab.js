@@ -373,28 +373,33 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
 
     get summaryCards() {
         const today = todayNumber();
-        const year = this.filterYear !== ALL
-            ? Number(this.filterYear)
-            : (this.isCalendarView ? this.calendarYear : partsOf(today).year);
-        const yearStart = dayNumberOf(year, 0, 1);
-        const yearEnd = dayNumberOf(year, 11, 31);
+        const allYears = this.filterYear === ALL;
+        const years = allYears
+            ? this.yearFilterOptions.filter(o => o.value !== ALL).map(o => Number(o.value))
+            : [Number(this.filterYear)];
+        const countInYears = (b) => years.reduce(
+            (n, y) => n + countOccurrences(b, dayNumberOf(y, 0, 1), dayNumberOf(y, 11, 31)), 0
+        );
         let upcoming = 0;
         let inYear = 0;
         const channels = new Set();
         this._rawBlackouts.forEach(b => {
             upcoming += countOccurrences(b, today, today + 29);
-            inYear += countOccurrences(b, yearStart, yearEnd);
+            inYear += countInYears(b);
             parseChannelList(b.Assigned_Channels__c).forEach(n => channels.add(n));
         });
         const matching = this.matchingBlackouts;
-        const filteredInYear = matching.reduce((n, b) => n + countOccurrences(b, yearStart, yearEnd), 0);
+        const filteredInYear = matching.reduce((n, b) => n + countInYears(b), 0);
+        const yearLabel = allYears
+            ? `Calendar Years ${years[0]}–${years[years.length - 1]}`
+            : `Calendar Year ${years[0]}`;
         return [
             {
                 key: 'total', label: 'Total Blockouts', value: this.blackoutCount,
                 detail: `${this.recurringCount} recurring · ${this.oneTimeCount} one-time`
             },
             { key: 'upcoming', label: 'Upcoming (Next 30 Days)', value: upcoming, detail: 'Scheduled days from today forward' },
-            { key: 'year', label: `Calendar Year ${year}`, value: inYear, detail: `Filtered view: ${filteredInYear}` },
+            { key: 'year', label: yearLabel, value: inYear, detail: `Filtered view: ${filteredInYear}` },
             { key: 'channels', label: 'Channels', value: channels.size, detail: 'Distinct channels on blockout' }
         ].map(card => ({ ...card, className: `bo-kpi bo-kpi_${card.key}` }));
     }

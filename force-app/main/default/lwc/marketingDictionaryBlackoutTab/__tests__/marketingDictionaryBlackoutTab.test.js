@@ -205,8 +205,35 @@ describe('c-marketing-dictionary-blackout-tab filters and calendar', () => {
         const value = key => q(element, `[data-kpi="${key}"] .bo-kpi__value`).textContent;
         expect(value('total')).toBe('2');
         expect(value('upcoming')).toBe('2');
-        expect(value('year')).toBe('3');
+        expect(value('year')).toBe('4');
         expect(value('channels')).toBe('2');
+    });
+
+    it('combines every listed year when Cal Year is All', async () => {
+        const element = await mount();
+        const value = () => q(element, '[data-kpi="year"] .bo-kpi__value').textContent;
+        const label = () => q(element, '[data-kpi="year"] .bo-kpi__label').textContent;
+        expect(label()).toBe('Calendar Years 2026–2027');
+        expect(value()).toBe('4');
+
+        change(filter(element, 'year'), '2027');
+        await flush();
+        expect(label()).toBe('Calendar Year 2027');
+        expect(value()).toBe('1');
+        change(filter(element, 'year'), '2026');
+        await flush();
+        expect(value()).toBe('3');
+        change(filter(element, 'year'), 'all');
+        await flush();
+        expect(value()).toBe('4');
+
+        change(q(element, '.bo-view-toggle'), 'calendar');
+        change(filter(element, 'year'), '2027');
+        await flush();
+        expect(value()).toBe('1');
+        button(element, 'Clear').click();
+        await flush();
+        expect(value()).toBe('4');
     });
 
     it('renders a Monday-first calendar with one-time and recurring occurrences', async () => {
