@@ -3,6 +3,7 @@
     <fullName>Scoring_Key__c</fullName>
     <description>Product Family Id and Topic Id joined. Maintained by trigger.</description>
     <externalId>false</externalId>
+    <inlineHelpText>The Product Family ID and Topic ID joined together. The State record for that pair and every one of its History versions share this key. The scoring logic uses it to keep one State per pair and to find, close, and number History versions.</inlineHelpText>
     <label>Scoring Key</label>
     <length>80</length>
     <required>false</required>
