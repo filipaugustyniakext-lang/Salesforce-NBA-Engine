@@ -1,131 +1,234 @@
 <template>
-    <div class="slds-p-around_small">
+    <div class="bo-root">
 
-        <!-- Toolbar -->
-        <div class="bo-toolbar slds-m-bottom_small">
-            <h2 class="slds-text-heading_small">
-                Blockout Windows
-                <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{blackoutCount}</span>
-            </h2>
+        <!-- Header -->
+        <div class="bo-toolbar">
+            <div class="bo-toolbar__heading">
+                <lightning-icon icon-name="standard:waits" size="medium" alternative-text="Blockout Windows"></lightning-icon>
+                <div>
+                    <h2 class="slds-text-heading_medium">
+                        Blockout Windows
+                        <span class="slds-badge slds-badge_lightest slds-m-left_x-small">{blackoutCount}</span>
+                    </h2>
+                    <p class="bo-muted">
+                        Calendar days when marketing communications are put on hold. Assign only the channels that must pause —
+                        softer channels (for example banners) can stay live.
+                    </p>
+                </div>
+            </div>
             <div class="bo-toolbar__actions">
-                <lightning-input type="search" label="Search" variant="label-hidden"
-                    placeholder="Search dates..." value={blackoutSearch}
-                    onchange={handleBlackoutSearch} class="bo-search-input">
-                </lightning-input>
+                <lightning-button label="Refresh" icon-name="utility:refresh" onclick={handleRefresh}></lightning-button>
                 <lightning-button label="Add Blockout Date" icon-name="utility:add" variant="brand"
                     onclick={handleNewBlackout}>
                 </lightning-button>
             </div>
         </div>
 
-        <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
-            Calendar days when marketing communications are put on hold. Assign only the channels that must pause —
-            softer channels (for example banners) can stay live.
-        </p>
-
-        <div class="slds-tabs_default slds-m-bottom_small">
-            <ul class="slds-tabs_default__nav" role="tablist">
-                <li class={listTabClass.recurring} role="presentation">
-                    <a class="slds-tabs_default__link" href="javascript:void(0);" role="tab"
-                        data-tab="recurring" aria-selected={listTabSelected.recurring}
-                        onclick={handleListTabClick} title="Recurring">
-                        Recurring
-                        <span class="slds-badge slds-badge_lightest slds-m-left_xx-small">{recurringCount}</span>
-                    </a>
-                </li>
-                <li class={listTabClass.oneTime} role="presentation">
-                    <a class="slds-tabs_default__link" href="javascript:void(0);" role="tab"
-                        data-tab="oneTime" aria-selected={listTabSelected.oneTime}
-                        onclick={handleListTabClick} title="One-Time">
-                        One-Time
-                        <span class="slds-badge slds-badge_lightest slds-m-left_xx-small">{oneTimeCount}</span>
-                    </a>
-                </li>
-            </ul>
+        <!-- Summary -->
+        <div class="bo-kpis">
+            <template for:each={summaryCards} for:item="card">
+                <div key={card.key} class={card.className} data-kpi={card.key}>
+                    <span class="bo-kpi__label">{card.label}</span>
+                    <span class="bo-kpi__value">{card.value}</span>
+                    <span class="bo-kpi__detail">{card.detail}</span>
+                </div>
+            </template>
         </div>
 
-        <template lwc:if={isLoading}>
-            <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
-        </template>
-
-        <!-- Blockout dates table for the active list tab -->
-        <template lwc:elseif={hasBlackouts}>
-            <div class="bo-table-scroll">
-                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
-                    <thead>
-                        <tr class="slds-line-height_reset">
-                            <th class="bo-col-date" onclick={handleSortBlackout} data-col="Blackout_Date__c">
-                                <span>{dateColumnLabel}</span>
-                                <lightning-icon icon-name={blackoutSortIcons.date} size="xx-small"
-                                    class="slds-m-left_xx-small" alternative-text="sort"></lightning-icon>
-                            </th>
-                            <th onclick={handleSortBlackout} data-col="Name">
-                                <span>Name</span>
-                                <lightning-icon icon-name={blackoutSortIcons.name} size="xx-small"
-                                    class="slds-m-left_xx-small" alternative-text="sort"></lightning-icon>
-                            </th>
-                            <th onclick={handleSortBlackout} data-col="Blackout_Type__c">
-                                <span>Type</span>
-                                <lightning-icon icon-name={blackoutSortIcons.type} size="xx-small"
-                                    class="slds-m-left_xx-small" alternative-text="sort"></lightning-icon>
-                            </th>
-                            <th class="bo-col-channels">Channels</th>
-                            <th>Description</th>
-                            <th class="action-col"></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <template for:each={filteredBlackouts} for:item="bw">
-                            <tr key={bw.Id}>
-                                <td>
-                                    <span class="slds-badge slds-badge_lightest">
-                                        <template lwc:if={bw.isRange}>
-                                            <lightning-icon icon-name="utility:date_time" size="xx-small"
-                                                alternative-text="range" class="slds-m-right_xx-small">
-                                            </lightning-icon>
-                                        </template>
-                                        {bw.formattedDate}
-                                    </span>
-                                    <template lwc:if={bw.isRecurring}>
-                                        <lightning-icon icon-name="utility:refresh" size="xx-small"
-                                            title="Recurring schedule" class="slds-m-left_xx-small bo-icon-recurring"
-                                            alternative-text="Recurring schedule">
-                                        </lightning-icon>
-                                    </template>
-                                </td>
-                                <td><div class="vid-row"><span class="slds-truncate" title={bw.Name}>{bw.Name}</span><c-marketing-dictionary-value-id record-id={bw.Id}></c-marketing-dictionary-value-id></div></td>
-                                <td>
-                                    <span class="slds-badge bo-type-badge">{bw.Blackout_Type__c}</span>
-                                </td>
-                                <td class="slds-truncate" title={bw.channelsSummary}>{bw.channelsSummary}</td>
-                                <td class="slds-truncate bo-col-desc" title={bw.Description__c}>{bw.Description__c}</td>
-                                <td class="action-col">
-                                    <lightning-button-icon icon-name="utility:edit" variant="border-filled"
-                                        size="x-small" alternative-text="Edit" title="Edit"
-                                        data-id={bw.Id} onclick={handleEditBlackout}>
-                                    </lightning-button-icon>
-                                    <lightning-button-icon icon-name="utility:delete" variant="border-filled"
-                                        size="x-small" alternative-text="Delete" title="Delete"
-                                        class="slds-m-left_xx-small" data-id={bw.Id} data-name={bw.Name}
-                                        onclick={handleDeleteBlackout}>
-                                    </lightning-button-icon>
-                                </td>
-                            </tr>
-                        </template>
-                    </tbody>
-                </table>
-            </div>
-            <p class="slds-text-body_small slds-text-color_weak slds-m-top_x-small">{blackoutCountLabel}</p>
-        </template>
-
-        <template lwc:else>
-            <div class="slds-illustration slds-illustration_small slds-m-top_medium">
-                <div class="slds-illustration__svg"></div>
-                <div class="slds-illustration__content">
-                    <p class="slds-text-color_weak">{emptyListMessage}</p>
+        <section class="bo-panel" aria-label="Blockout windows">
+            <!-- Filters -->
+            <div class="bo-filters">
+                <lightning-input type="search" label="Search" class="bo-search-input"
+                    placeholder="Search name, channel, description..." value={blackoutSearch}
+                    onchange={handleBlackoutSearch}>
+                </lightning-input>
+                <lightning-combobox label="Channel" class="bo-filter" data-filter="channel"
+                    value={filterChannel} options={channelFilterOptions} onchange={handleFilterChange}>
+                </lightning-combobox>
+                <lightning-combobox label="Type" class="bo-filter" data-filter="type"
+                    value={filterType} options={typeFilterOptions} onchange={handleFilterChange}>
+                </lightning-combobox>
+                <lightning-combobox label="Cal Year" class="bo-filter bo-filter_narrow" data-filter="year"
+                    value={filterYear} options={yearFilterOptions} onchange={handleFilterChange}>
+                </lightning-combobox>
+                <lightning-combobox label="Schedule" class="bo-filter" data-filter="schedule"
+                    value={filterSchedule} options={scheduleFilterOptions} onchange={handleFilterChange}>
+                </lightning-combobox>
+                <div class="bo-filters__actions">
+                    <lightning-button label="Clear" disabled={isClearDisabled} onclick={handleClearFilters}></lightning-button>
+                    <lightning-radio-group name="blockoutView" label="View" variant="label-hidden" type="button"
+                        class="bo-view-toggle" options={viewOptions} value={viewMode} onchange={handleViewChange}>
+                    </lightning-radio-group>
                 </div>
             </div>
-        </template>
+
+            <template lwc:if={isTableView}>
+                <div class="slds-tabs_default slds-m-bottom_small">
+                    <ul class="slds-tabs_default__nav" role="tablist">
+                        <li class={listTabClass.recurring} role="presentation">
+                            <a class="slds-tabs_default__link" href="javascript:void(0);" role="tab"
+                                data-tab="recurring" aria-selected={listTabSelected.recurring}
+                                onclick={handleListTabClick} title="Recurring">
+                                Recurring
+                                <span class="slds-badge slds-badge_lightest slds-m-left_xx-small">{recurringCount}</span>
+                            </a>
+                        </li>
+                        <li class={listTabClass.oneTime} role="presentation">
+                            <a class="slds-tabs_default__link" href="javascript:void(0);" role="tab"
+                                data-tab="oneTime" aria-selected={listTabSelected.oneTime}
+                                onclick={handleListTabClick} title="One-Time">
+                                One-Time
+                                <span class="slds-badge slds-badge_lightest slds-m-left_xx-small">{oneTimeCount}</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </template>
+
+            <template lwc:if={isLoading}>
+                <div class="bo-loading">
+                    <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                </div>
+            </template>
+
+            <template lwc:elseif={isCalendarView}>
+                <div class="bo-calendar">
+                    <div class="bo-cal-header">
+                        <lightning-button-group class="bo-cal-nav">
+                            <lightning-button label="Prev" icon-name="utility:chevronleft" title="Previous month"
+                                onclick={handlePrevMonth}></lightning-button>
+                            <lightning-button label="Today" onclick={handleToday}></lightning-button>
+                            <lightning-button label="Next" icon-name="utility:chevronright" icon-position="right"
+                                title="Next month" onclick={handleNextMonth}></lightning-button>
+                        </lightning-button-group>
+                        <h3 class="slds-text-heading_medium bo-cal-title" aria-live="polite">{calendarTitle}</h3>
+                        <p class="bo-muted bo-cal-hint">Click any day to add • Click a badge to edit • Weekends shaded</p>
+                    </div>
+                    <div class="bo-cal-legend">
+                        <template for:each={calendarLegend} for:item="item">
+                            <lightning-badge key={item.label} class={item.className} label={item.label}></lightning-badge>
+                        </template>
+                    </div>
+                    <div class="bo-cal-scroll">
+                        <div class="bo-cal-grid">
+                            <template for:each={calendarWeekdays} for:item="weekday">
+                                <div key={weekday} class="bo-cal-weekday">{weekday}</div>
+                            </template>
+                            <template for:each={calendarWeeks} for:item="week">
+                                <template for:each={week.days} for:item="day">
+                                    <div key={day.iso} class={day.className} data-date={day.iso}
+                                        onclick={handleCalendarDayClick}>
+                                        <button type="button" class="bo-cal-daynum" data-date={day.iso}
+                                            aria-label={day.addLabel} title={day.addLabel}
+                                            onclick={handleCalendarDayClick}>{day.number}</button>
+                                        <template for:each={day.events} for:item="ev">
+                                            <button key={ev.key} type="button" class={ev.className} data-id={ev.id}
+                                                title={ev.title} onclick={handleCalendarEventClick}>
+                                                <template lwc:if={ev.isRecurring}>
+                                                    <lightning-icon icon-name="utility:refresh" size="xx-small"
+                                                        class="bo-cal-event__icon" alternative-text="Recurring"></lightning-icon>
+                                                </template>
+                                                <span class="bo-cal-event__label">{ev.label}</span>
+                                            </button>
+                                        </template>
+                                        <template lwc:if={day.hasMore}>
+                                            <button type="button" class="bo-cal-more" data-date={day.iso}
+                                                onclick={handleToggleDay}>{day.moreLabel}</button>
+                                        </template>
+                                        <template lwc:if={day.canCollapse}>
+                                            <button type="button" class="bo-cal-more" data-date={day.iso}
+                                                onclick={handleToggleDay}>Show less</button>
+                                        </template>
+                                    </div>
+                                </template>
+                            </template>
+                        </div>
+                    </div>
+                    <p class="bo-muted bo-cal-summary">{calendarSummary}</p>
+                </div>
+            </template>
+
+            <template lwc:else>
+                <!-- Blockout dates table for the active list tab -->
+                <template lwc:if={hasBlackouts}>
+                    <div class="bo-table-scroll">
+                        <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                            <thead>
+                                <tr class="slds-line-height_reset">
+                                    <th class="bo-col-date" onclick={handleSortBlackout} data-col="Blackout_Date__c">
+                                        <span>{dateColumnLabel}</span>
+                                        <lightning-icon icon-name={blackoutSortIcons.date} size="xx-small"
+                                            class="slds-m-left_xx-small" alternative-text="sort"></lightning-icon>
+                                    </th>
+                                    <th onclick={handleSortBlackout} data-col="Name">
+                                        <span>Name</span>
+                                        <lightning-icon icon-name={blackoutSortIcons.name} size="xx-small"
+                                            class="slds-m-left_xx-small" alternative-text="sort"></lightning-icon>
+                                    </th>
+                                    <th onclick={handleSortBlackout} data-col="Blackout_Type__c">
+                                        <span>Type</span>
+                                        <lightning-icon icon-name={blackoutSortIcons.type} size="xx-small"
+                                            class="slds-m-left_xx-small" alternative-text="sort"></lightning-icon>
+                                    </th>
+                                    <th class="bo-col-channels">Channels</th>
+                                    <th>Description</th>
+                                    <th class="action-col"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={filteredBlackouts} for:item="bw">
+                                    <tr key={bw.Id}>
+                                        <td>
+                                            <span class="slds-badge slds-badge_lightest">
+                                                <template lwc:if={bw.isRange}>
+                                                    <lightning-icon icon-name="utility:date_time" size="xx-small"
+                                                        alternative-text="range" class="slds-m-right_xx-small">
+                                                    </lightning-icon>
+                                                </template>
+                                                {bw.formattedDate}
+                                            </span>
+                                            <template lwc:if={bw.isRecurring}>
+                                                <lightning-icon icon-name="utility:refresh" size="xx-small"
+                                                    title="Recurring schedule" class="slds-m-left_xx-small bo-icon-recurring"
+                                                    alternative-text="Recurring schedule">
+                                                </lightning-icon>
+                                            </template>
+                                        </td>
+                                        <td><div class="vid-row"><span class="slds-truncate" title={bw.Name}>{bw.Name}</span><c-marketing-dictionary-value-id record-id={bw.Id}></c-marketing-dictionary-value-id></div></td>
+                                        <td>
+                                            <lightning-badge class={bw.typeClass} label={bw.Blackout_Type__c}></lightning-badge>
+                                        </td>
+                                        <td class="slds-truncate" title={bw.channelsSummary}>{bw.channelsSummary}</td>
+                                        <td class="slds-truncate bo-col-desc" title={bw.Description__c}>{bw.Description__c}</td>
+                                        <td class="action-col">
+                                            <lightning-button-icon icon-name="utility:edit" variant="border-filled"
+                                                size="x-small" alternative-text="Edit" title="Edit"
+                                                data-id={bw.Id} onclick={handleEditBlackout}>
+                                            </lightning-button-icon>
+                                            <lightning-button-icon icon-name="utility:delete" variant="border-filled"
+                                                size="x-small" alternative-text="Delete" title="Delete"
+                                                class="slds-m-left_xx-small" data-id={bw.Id} data-name={bw.Name}
+                                                onclick={handleDeleteBlackout}>
+                                            </lightning-button-icon>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="slds-text-body_small slds-text-color_weak slds-m-top_x-small">{blackoutCountLabel}</p>
+                </template>
+
+                <template lwc:else>
+                    <div class="slds-illustration slds-illustration_small slds-m-top_medium">
+                        <div class="slds-illustration__svg"></div>
+                        <div class="slds-illustration__content">
+                            <p class="slds-text-color_weak">{emptyListMessage}</p>
+                        </div>
+                    </div>
+                </template>
+            </template>
+        </section>
 
     </div>
 
@@ -143,6 +246,12 @@
                 </div>
                 <div class="slds-modal__content slds-p-around_medium">
                     <div class="slds-form slds-form_stacked">
+                        <template lwc:if={allowKindSwitch}>
+                            <lightning-radio-group name="blockoutKind" label="Blockout kind" type="button"
+                                class="bo-kind-toggle" options={kindOptions} value={editKind}
+                                onchange={handleKindChange}>
+                            </lightning-radio-group>
+                        </template>
                         <lightning-input type="text" label="Name" required value={editBlackout.Name}
                             data-field="Name" onchange={handleBlackoutFieldChange}>
                         </lightning-input>
@@ -326,6 +435,10 @@
                     </div>
                 </div>
                 <div class="slds-modal__footer">
+                    <template lwc:if={canDeleteFromModal}>
+                        <lightning-button label="Delete" variant="destructive-text" class="bo-modal-delete"
+                            onclick={handleDeleteFromModal}></lightning-button>
+                    </template>
                     <lightning-button label="Cancel" onclick={closeBlackoutModal}></lightning-button>
                     <lightning-button label="Save" variant="brand" class="slds-m-left_x-small"
                         onclick={handleSaveBlackout}>

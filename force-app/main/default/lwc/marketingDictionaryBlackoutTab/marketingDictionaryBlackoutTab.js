@@ -5,6 +5,23 @@ import getBlackoutWindows from '@salesforce/apex/MarketingDictionaryManagerContr
 import saveBlackoutWindow from '@salesforce/apex/MarketingDictionaryManagerController.saveBlackoutWindow';
 import deleteBlackoutWindow from '@salesforce/apex/MarketingDictionaryManagerController.deleteBlackoutWindow';
 import getChannelDictionaryRecords from '@salesforce/apex/MarketingDictionaryController.getChannelDictionaryRecords';
+import {
+    MONTH_NAMES, countOccurrences, dayNumberOf, monthGrid, occurrenceMatcher, occursInYear,
+    partsOf, scheduleFrequencyOf, toIso, todayNumber
+} from './blockoutSchedule';
+
+const ALL = 'all';
+const CALENDAR_BADGE_LIMIT = 3;
+const TYPE_TONES = {
+    'Public Holiday': 'holiday',
+    'Maintenance Window': 'maintenance',
+    'Business Decision': 'business',
+    Other: 'other'
+};
+
+function typeClass(type, base) {
+    return `${base} bo-tone_${TYPE_TONES[type] || 'other'}`;
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -126,6 +143,15 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
     @track channelGroups = [];
     @track selectAllChannels = false;
     @track activeListTab = 'recurring';
+    viewMode = 'table';
+    filterChannel = ALL;
+    filterType = ALL;
+    filterYear = ALL;
+    filterSchedule = ALL;
+    calendarYear = new Date().getFullYear();
+    calendarMonth = new Date().getMonth();
+    expandedDay = null;
+    allowKindSwitch = false;
 
     _wiredBlackoutsResult;
     _rawBlackouts = [];
@@ -202,27 +228,289 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
     }
 
     get emptyListMessage() {
+        const kind = this.activeListTab === 'recurring' ? 'recurring' : 'one-time';
+        if (this.hasDropdownFilters) {
+            return `No ${kind} blockout dates match the selected filters.`;
+        }
         if (this.blackoutSearch) {
-            return `No ${this.activeListTab === 'recurring' ? 'recurring' : 'one-time'} blockout dates match "${this.blackoutSearch}".`;
+            return `No ${kind} blockout dates match "${this.blackoutSearch}".`;
         }
         return this.activeListTab === 'recurring'
             ? 'No recurring blockout dates defined. Add the first one.'
             : 'No one-time blockout dates defined. Add the first one.';
     }
 
-    get filteredBlackouts() {
-        const q = this.blackoutSearch.toLowerCase();
-        const recurringOnly = this.activeListTab === 'recurring';
-        let list = this._rawBlackouts.filter(b => !!b.Is_Recurring_Annually__c === recurringOnly);
+    // ─── Filters and view ───────────────────────────────────────────────────
 
-        if (q) {
-            list = list.filter(b =>
-                (b.Name || '').toLowerCase().includes(q) ||
-                (b.Blackout_Date__c || '').toLowerCase().includes(q) ||
-                (b.Blackout_Type__c || '').toLowerCase().includes(q) ||
-                (b.Assigned_Channels__c || '').toLowerCase().includes(q) ||
-                formatDate(b.Blackout_Date__c).toLowerCase().includes(q));
+    get isCalendarView() { return this.viewMode === 'calendar'; }
+    get isTableView() { return this.viewMode === 'table'; }
+
+    get viewOptions() {
+        return [
+            { label: 'Table', value: 'table' },
+            { label: 'Calendar', value: 'calendar' }
+        ];
+    }
+
+    get hasDropdownFilters() {
+        return [this.filterChannel, this.filterType, this.filterYear, this.filterSchedule].some(v => v !== ALL);
+    }
+
+    get isClearDisabled() {
+        return !this.blackoutSearch && !this.hasDropdownFilters;
+    }
+
+    get channelFilterOptions() {
+        const names = new Set((this._channelCatalogue || []).map(ch => ch.Name).filter(Boolean));
+        this._rawBlackouts.forEach(b => parseChannelList(b.Assigned_Channels__c).forEach(n => names.add(n)));
+        if (this.filterChannel !== ALL) names.add(this.filterChannel);
+        return [
+            { label: 'All Channels', value: ALL },
+            ...[...names].sort((a, b) => a.localeCompare(b)).map(n => ({ label: n, value: n }))
+        ];
+    }
+
+    get typeFilterOptions() {
+        return [{ label: 'All Types', value: ALL }, ...this.blackoutTypeOptions];
+    }
+
+    get yearFilterOptions() {
+        const current = partsOf(todayNumber()).year;
+        const years = new Set([current, current + 1]);
+        this._rawBlackouts.forEach(b => {
+            [b.Blackout_Date__c, b.Blackout_End_Date__c].forEach(iso => {
+                if (iso) years.add(Number(iso.slice(0, 4)));
+            });
+        });
+        if (this.filterYear !== ALL) years.add(Number(this.filterYear));
+        return [
+            { label: 'All', value: ALL },
+            ...[...years].sort((a, b) => a - b).map(y => ({ label: String(y), value: String(y) }))
+        ];
+    }
+
+    get scheduleFilterOptions() {
+        return [
+            { label: 'All Schedules', value: ALL },
+            { label: 'Recurring', value: 'Recurring' },
+            { label: 'One-Time', value: 'One-Time' },
+            { label: 'Daily', value: 'Daily' },
+            { label: 'Weekly', value: 'Weekly' },
+            { label: 'Monthly', value: 'Monthly' }
+        ];
+    }
+
+    get matchingBlackouts() {
+        const q = (this.blackoutSearch || '').toLowerCase();
+        const year = this.filterYear === ALL ? null : Number(this.filterYear);
+        return this._rawBlackouts.filter(b => {
+            if (this.filterType !== ALL && b.Blackout_Type__c !== this.filterType) return false;
+            if (this.filterChannel !== ALL && !parseChannelList(b.Assigned_Channels__c).includes(this.filterChannel)) {
+                return false;
+            }
+            if (this.filterSchedule === 'Recurring') {
+                if (!b.Is_Recurring_Annually__c) return false;
+            } else if (this.filterSchedule !== ALL && scheduleFrequencyOf(b) !== this.filterSchedule) {
+                return false;
+            }
+            if (q) {
+                const haystack = [
+                    b.Name, b.Blackout_Date__c, b.Blackout_End_Date__c, b.Blackout_Type__c,
+                    b.Assigned_Channels__c, b.Description__c, formatDate(b.Blackout_Date__c)
+                ];
+                if (!haystack.some(v => (v || '').toLowerCase().includes(q))) return false;
+            }
+            return year === null || occursInYear(b, year);
+        });
+    }
+
+    handleViewChange(event) {
+        this.viewMode = event.detail.value;
+        this.expandedDay = null;
+        if (this.viewMode === 'table') this._syncTabWithSchedule();
+    }
+
+    handleFilterChange(event) {
+        const filter = event.target.dataset.filter;
+        const value = event.detail?.value || ALL;
+        if (filter === 'channel') this.filterChannel = value;
+        if (filter === 'type') this.filterType = value;
+        if (filter === 'schedule') {
+            this.filterSchedule = value;
+            if (this.isTableView) this._syncTabWithSchedule();
         }
+        if (filter === 'year') {
+            this.filterYear = value;
+            if (value !== ALL) this.calendarYear = Number(value);
+        }
+        this.expandedDay = null;
+    }
+
+    _syncTabWithSchedule() {
+        if (this.filterSchedule === ALL) return;
+        this.activeListTab = this.filterSchedule === 'One-Time' ? 'oneTime' : 'recurring';
+    }
+
+    handleClearFilters() {
+        this.blackoutSearch = '';
+        this.filterChannel = ALL;
+        this.filterType = ALL;
+        this.filterYear = ALL;
+        this.filterSchedule = ALL;
+        this.expandedDay = null;
+    }
+
+    async handleRefresh() {
+        this.isLoading = true;
+        try {
+            await refreshApex(this._wiredBlackoutsResult);
+        } catch (e) {
+            this._showToast('Error', e.body?.message || 'Refresh failed.', 'error');
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    get summaryCards() {
+        const today = todayNumber();
+        const allYears = this.filterYear === ALL;
+        const years = allYears
+            ? this.yearFilterOptions.filter(o => o.value !== ALL).map(o => Number(o.value))
+            : [Number(this.filterYear)];
+        const countInYears = (b) => years.reduce(
+            (n, y) => n + countOccurrences(b, dayNumberOf(y, 0, 1), dayNumberOf(y, 11, 31)), 0
+        );
+        let upcoming = 0;
+        let inYear = 0;
+        const channels = new Set();
+        this._rawBlackouts.forEach(b => {
+            upcoming += countOccurrences(b, today, today + 29);
+            inYear += countInYears(b);
+            parseChannelList(b.Assigned_Channels__c).forEach(n => channels.add(n));
+        });
+        const matching = this.matchingBlackouts;
+        const filteredInYear = matching.reduce((n, b) => n + countInYears(b), 0);
+        const yearLabel = allYears
+            ? `Calendar Years ${years[0]}–${years[years.length - 1]}`
+            : `Calendar Year ${years[0]}`;
+        return [
+            {
+                key: 'total', label: 'Total Blockouts', value: this.blackoutCount,
+                detail: `${this.recurringCount} recurring · ${this.oneTimeCount} one-time`
+            },
+            { key: 'upcoming', label: 'Upcoming (Next 30 Days)', value: upcoming, detail: 'Scheduled days from today forward' },
+            { key: 'year', label: yearLabel, value: inYear, detail: `Filtered view: ${filteredInYear}` },
+            { key: 'channels', label: 'Channels', value: channels.size, detail: 'Distinct channels on blockout' }
+        ].map(card => ({ ...card, className: `bo-kpi bo-kpi_${card.key}` }));
+    }
+
+    // ─── Calendar ───────────────────────────────────────────────────────────
+
+    get calendarTitle() {
+        return `${MONTH_NAMES[this.calendarMonth]} ${this.calendarYear}`;
+    }
+
+    get calendarWeekdays() {
+        return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    }
+
+    get calendarLegend() {
+        return this.blackoutTypeOptions.map(o => ({
+            label: o.label,
+            className: typeClass(o.value, 'bo-type-badge')
+        }));
+    }
+
+    get calendarWeeks() {
+        const today = todayNumber();
+        const matchers = this.matchingBlackouts.map(rec => ({ rec, matches: occurrenceMatcher(rec) }));
+        return monthGrid(this.calendarYear, this.calendarMonth).map(week => ({
+            key: String(week[0]),
+            days: week.map(day => {
+                const p = partsOf(day);
+                const iso = toIso(day);
+                const inMonth = p.month === this.calendarMonth;
+                const weekend = p.weekday === 0 || p.weekday === 6;
+                const events = matchers.filter(m => m.matches(day)).map(({ rec }) => {
+                    const channels = parseChannelList(rec.Assigned_Channels__c);
+                    const time = rec.Is_Recurring_Annually__c ? formatTimeLabel(rec.Schedule_Start_Time__c) : '';
+                    return {
+                        key: `${iso}-${rec.Id}`,
+                        id: rec.Id,
+                        name: rec.Name,
+                        isRecurring: !!rec.Is_Recurring_Annually__c,
+                        className: typeClass(rec.Blackout_Type__c, 'bo-cal-event'),
+                        title: [
+                            rec.Name,
+                            rec.Blackout_Type__c,
+                            scheduleSummary(rec),
+                            channels.length ? `Channels: ${channels.join(', ')}` : '',
+                            rec.Description__c
+                        ].filter(Boolean).join('\n'),
+                        label: time && time !== '12:00 AM' ? `${time} ${rec.Name}` : rec.Name
+                    };
+                });
+                const expanded = this.expandedDay === iso;
+                const hidden = expanded ? 0 : Math.max(0, events.length - CALENDAR_BADGE_LIMIT);
+                const classes = ['bo-cal-day'];
+                if (weekend) classes.push('bo-cal-day_weekend');
+                if (!inMonth) classes.push('bo-cal-day_outside');
+                if (day === today) classes.push('bo-cal-day_today');
+                return {
+                    iso,
+                    number: p.day,
+                    className: classes.join(' '),
+                    addLabel: `Add blockout on ${formatDate(iso)}`,
+                    events: hidden ? events.slice(0, CALENDAR_BADGE_LIMIT) : events,
+                    hasMore: hidden > 0,
+                    moreLabel: `+${hidden} more`,
+                    canCollapse: expanded && events.length > CALENDAR_BADGE_LIMIT
+                };
+            })
+        }));
+    }
+
+    get calendarSummary() {
+        const from = dayNumberOf(this.calendarYear, this.calendarMonth, 1);
+        const to = dayNumberOf(this.calendarYear, this.calendarMonth + 1, 0);
+        const total = this.matchingBlackouts.reduce((n, b) => n + countOccurrences(b, from, to), 0);
+        return `${total} blockout day${total !== 1 ? 's' : ''} in ${this.calendarTitle}`;
+    }
+
+    _setCalendarMonth(year, month) {
+        const p = partsOf(dayNumberOf(year, month, 1));
+        this.calendarYear = p.year;
+        this.calendarMonth = p.month;
+        this.expandedDay = null;
+        if (this.filterYear !== ALL) this.filterYear = String(p.year);
+    }
+
+    handlePrevMonth() { this._setCalendarMonth(this.calendarYear, this.calendarMonth - 1); }
+    handleNextMonth() { this._setCalendarMonth(this.calendarYear, this.calendarMonth + 1); }
+    handleToday() {
+        const p = partsOf(todayNumber());
+        this._setCalendarMonth(p.year, p.month);
+    }
+
+    handleCalendarDayClick(event) {
+        event.stopPropagation();
+        this._openNewBlackout(false, event.currentTarget.dataset.date);
+    }
+
+    handleCalendarEventClick(event) {
+        event.stopPropagation();
+        this.handleEditBlackout(event);
+    }
+
+    handleToggleDay(event) {
+        event.stopPropagation();
+        const iso = event.currentTarget.dataset.date;
+        this.expandedDay = this.expandedDay === iso ? null : iso;
+    }
+
+    get filteredBlackouts() {
+        const recurringOnly = this.activeListTab === 'recurring';
+        let list = this.matchingBlackouts.filter(b => !!b.Is_Recurring_Annually__c === recurringOnly);
 
         const col = this.blackoutSortCol;
         const asc = this.blackoutSortAsc ? 1 : -1;
@@ -239,6 +527,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
                 formattedDate: scheduleSummary(b),
                 isRange: !b.Is_Recurring_Annually__c && !!b.Blackout_End_Date__c,
                 isRecurring: !!b.Is_Recurring_Annually__c,
+                typeClass: typeClass(b.Blackout_Type__c, 'bo-type-badge'),
                 channelLabels: channels,
                 channelsSummary: channels.length
                     ? (channels.length <= 3 ? channels.join(', ') : `${channels.slice(0, 3).join(', ')} +${channels.length - 3}`)
@@ -262,6 +551,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
         const t = this.activeListTab === 'recurring' ? this.recurringCount : this.oneTimeCount;
         const kind = this.activeListTab === 'recurring' ? 'recurring' : 'one-time';
         if (f === t) return `${t} ${kind} date${t !== 1 ? 's' : ''}`;
+        if (this.hasDropdownFilters) return `Showing ${f} of ${t} ${kind} matching the selected filters`;
         return `Showing ${f} of ${t} ${kind} matching "${this.blackoutSearch}"`;
     }
 
@@ -445,7 +735,7 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
     }
 
     handleBlackoutSearch(event) {
-        this.blackoutSearch = event.target.value;
+        this.blackoutSearch = event.target.value || '';
     }
 
     handleListTabClick(event) {
@@ -453,6 +743,9 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
         const next = event.currentTarget.dataset.tab;
         if (next === 'recurring' || next === 'oneTime') {
             this.activeListTab = next;
+            if (this.filterSchedule !== ALL && (this.filterSchedule === 'One-Time') !== (next === 'oneTime')) {
+                this.filterSchedule = ALL;
+            }
         }
     }
 
@@ -467,16 +760,64 @@ export default class MarketingDictionaryBlackoutTab extends LightningElement {
     }
 
     handleNewBlackout() {
-        const recurring = this.activeListTab === 'recurring';
-        this.editBlackout = EMPTY_BLACKOUT(recurring);
+        const recurring = this.isCalendarView
+            ? this.filterSchedule !== ALL && this.filterSchedule !== 'One-Time'
+            : this.activeListTab === 'recurring';
+        this._openNewBlackout(recurring, null);
+    }
+
+    _openNewBlackout(recurring, isoDate) {
+        this.editBlackout = { ...EMPTY_BLACKOUT(recurring), Blackout_Date__c: isoDate };
+        this.allowKindSwitch = this.isCalendarView;
         this._rebuildChannelGroups(this._allEnabledChannelNames());
         this.isBlackoutModalOpen = true;
+    }
+
+    get kindOptions() {
+        return [
+            { label: 'One-Time', value: 'oneTime' },
+            { label: 'Recurring', value: 'recurring' }
+        ];
+    }
+
+    get editKind() {
+        return this.isEditingRecurring ? 'recurring' : 'oneTime';
+    }
+
+    handleKindChange(event) {
+        const current = this.editBlackout;
+        const recurring = event.detail.value === 'recurring';
+        const next = {
+            ...EMPTY_BLACKOUT(recurring),
+            Name: current.Name,
+            Blackout_Date__c: current.Blackout_Date__c,
+            Blackout_Type__c: current.Blackout_Type__c,
+            Description__c: current.Description__c
+        };
+        if (recurring && next.Blackout_Date__c) {
+            const [, , day] = next.Blackout_Date__c.split('-').map(Number);
+            next.Schedule_Days_Of_Week__c = WEEKDAYS[new Date(`${next.Blackout_Date__c}T00:00:00Z`).getUTCDay()];
+            next.Schedule_Month_Day__c = day;
+        }
+        this.editBlackout = next;
+    }
+
+    get canDeleteFromModal() {
+        return this.isCalendarView && !!this.editBlackout?.Id;
+    }
+
+    handleDeleteFromModal() {
+        this._deleteId = this.editBlackout.Id;
+        this.deleteTargetName = this.editBlackout.Name;
+        this.isBlackoutModalOpen = false;
+        this.isDeleteModalOpen = true;
     }
 
     handleEditBlackout(event) {
         const id = event.currentTarget.dataset.id;
         const rec = this._rawBlackouts.find(b => b.Id === id);
         if (rec) {
+            this.allowKindSwitch = false;
             this.editBlackout = this._normalizeEditRecord(rec);
             this._rebuildChannelGroups(parseChannelList(rec.Assigned_Channels__c));
             this.isBlackoutModalOpen = true;
