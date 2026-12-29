@@ -15,14 +15,6 @@
             <section>Apriori</section>
         </sections>
         <sections>
-            <label><!-- ML Setting Detail --></label>
-            <section>ML Setting Detail</section>
-        </sections>
-        <sections>
-            <label><!-- Machine Learning --></label>
-            <section>Machine Learning</section>
-        </sections>
-        <sections>
             <label><!-- System Information --></label>
             <section>System Information</section>
         </sections>

@@ -59,27 +59,16 @@ private class CampaignScoringServiceTest {
         return model;
     }
 
-    private static Scoring_Model_Setting__c modelSetting(Id modelId, Decimal factor) {
-        return modelSettingWithStatus(modelId, factor, 'Active');
-    }
-
     private static Scoring_Model_Setting__c modelSettingWithStatus(Id modelId, Decimal factor, String status) {
-        return modelSettingFull(modelId, factor, status, 'GCP', null, 'DMO');
-    }
-
-    private static Scoring_Model_Setting__c modelSettingFull(
-        Id modelId, Decimal factor, String status, String source, String sourceOther, String objectType
-    ) {
         Scoring_Model_Setting__c setting = new Scoring_Model_Setting__c(
             Status__c = status,
             Name = 'Model A',
             Scoring_Model__c = modelId,
             Model_Definition_Key__c = String.valueOf(modelId),
-            Data360_DMO__c = 'Sample_ScoringModels__' + (objectType == 'DLO' ? 'dll' : 'dlm'),
-            Data360_Object_Type__c = objectType,
+            Data360_DMO__c = 'Sample_ScoringModels__dlm',
+            Data360_Object_Type__c = 'DMO',
             Source_Model_Id_Column__c = 'source_model_id__c',
-            Model_Source__c = source,
-            Model_Source_Other__c = sourceOther,
+            Model_Source__c = 'GCP',
             Base_Score_Column__c = 'base__c',
             Base_Score_Formula_Mode__c = 'Multiply',
             Base_Score_Factor__c = factor,
@@ -114,7 +103,7 @@ private class CampaignScoringServiceTest {
         List<Campaign_Scoring_State__c> states = [
             SELECT Name, Score_Id__c, Apriori_Score__c, Apriori_Status__c, Apriori_Live_Since__c,
                    Apriori_Last_Modified_By__c, Last_Modified_By_Campaign__c, Last_Modified_By_Campaign_Name__c,
-                   Scoring_Key__c, ML_Status__c, Scoring_Sources__c, Combined_Status__c
+                   Scoring_Key__c
             FROM Campaign_Scoring_State__c
             ORDER BY Name
         ];
@@ -126,13 +115,10 @@ private class CampaignScoringServiceTest {
         System.assertEquals(UserInfo.getUserId(), states[0].Apriori_Last_Modified_By__c);
         System.assertEquals(camp.Id, states[0].Last_Modified_By_Campaign__c);
         System.assertEquals('Apriori Source', states[0].Last_Modified_By_Campaign_Name__c);
-        System.assertEquals(null, states[0].ML_Status__c);
-        System.assertEquals('APR', states[0].Scoring_Sources__c);
-        System.assertEquals('Active', states[0].Combined_Status__c);
         System.assertNotEquals(states[0].Score_Id__c, states[1].Score_Id__c, 'Different pairs get different Score IDs');
 
         List<Campaign_Scoring_History__c> history = [
-            SELECT Name, Version_Number__c, End_Date_Time__c, Scoring_State__c, Changed_Source__c, Apriori_Status__c
+            SELECT Name, Version_Number__c, End_Date_Time__c, Scoring_State__c, Apriori_Status__c
             FROM Campaign_Scoring_History__c
         ];
         System.assertEquals(2, history.size());
@@ -140,7 +126,6 @@ private class CampaignScoringServiceTest {
             System.assertEquals(1, hist.Version_Number__c);
             System.assertEquals(null, hist.End_Date_Time__c);
             System.assertNotEquals(null, hist.Scoring_State__c);
-            System.assertEquals('Apriori', hist.Changed_Source__c);
             System.assertEquals('Active', hist.Apriori_Status__c);
             System.assert(hist.Name.endsWith('_1'), hist.Name);
         }
@@ -182,134 +167,11 @@ private class CampaignScoringServiceTest {
     }
 
     @IsTest
-    static void mlSourceCarriesOtherModelSourceAndObjectTypeToStateAndHistory() {
-        aprioriCampaign(250, true);
-        Marketing_Dictionary__c model = modelDefinition(true);
-        modelSettingFull(model.Id, 2, 'Active', 'Other', 'Vendor engine', 'DLO');
-
-        Campaign_Scoring_State__c state = [
-            SELECT Model_Source__c, Model_Source_Other__c, Data360_Object_Type__c, Data_Source_Object_API_Name__c
-            FROM Campaign_Scoring_State__c
-            WHERE Product_Family_Dict__c = :pf('PF Test').Id
-        ];
-        System.assertEquals('Other', state.Model_Source__c);
-        System.assertEquals('Vendor engine', state.Model_Source_Other__c);
-        System.assertEquals('DLO', state.Data360_Object_Type__c);
-        System.assertEquals('Sample_ScoringModels__dll', state.Data_Source_Object_API_Name__c);
-
-        Campaign_Scoring_History__c open = [
-            SELECT Model_Source_Other__c, Data360_Object_Type__c
-            FROM Campaign_Scoring_History__c
-            WHERE Product_Family_Dict__c = :pf('PF Test').Id AND End_Date_Time__c = NULL
-        ];
-        System.assertEquals('Vendor engine', open.Model_Source_Other__c);
-        System.assertEquals('DLO', open.Data360_Object_Type__c);
-    }
-
-    @IsTest
-    static void mlSourceJoinsTheSameRecordAsApriori() {
-        aprioriCampaign(250, true);
-        Marketing_Dictionary__c model = modelDefinition(true);
-        Scoring_Model_Setting__c setting = modelSetting(model.Id, 2);
-
-        List<Campaign_Scoring_State__c> states = [
-            SELECT Name, Score_Id__c, Apriori_Score__c, Apriori_Status__c, ML_Status__c, ML_Status_Description__c,
-                   ML_Live_Since__c, ML_Last_Modified_By__c, Model_Definition__c, Model_Definition_Id__c,
-                   Data_Source_Object_API_Name__c, Source_Model_Id__c, Model_Source__c,
-                   ML_Score_Definition_Setting__c, Scoring_Sources__c
-            FROM Campaign_Scoring_State__c
-            WHERE Product_Family_Dict__c = :pf('PF Test').Id
-        ];
-        System.assertEquals(1, states.size(), 'APR and ML share one record per pair');
-        Campaign_Scoring_State__c state = states[0];
-        System.assertEquals('PF Test_Topic Test', state.Name);
-        System.assertEquals('APR, ML', state.Scoring_Sources__c);
-        System.assertEquals(250, state.Apriori_Score__c, 'Apriori side is untouched by the ML publish');
-        System.assertEquals('Active', state.Apriori_Status__c);
-        System.assertEquals('Active', state.ML_Status__c);
-        System.assertEquals(null, state.ML_Status_Description__c);
-        System.assertNotEquals(null, state.ML_Live_Since__c);
-        System.assertEquals(UserInfo.getUserId(), state.ML_Last_Modified_By__c);
-        System.assertEquals(model.Id, state.Model_Definition__c);
-        System.assertEquals('7', state.Model_Definition_Id__c);
-        System.assertEquals('Sample_ScoringModels__dlm', state.Data_Source_Object_API_Name__c);
-        System.assertEquals('source_model_id__c', state.Source_Model_Id__c);
-        System.assertEquals('GCP', state.Model_Source__c);
-        System.assertEquals(setting.Id, state.ML_Score_Definition_Setting__c);
-
-        List<Campaign_Scoring_History__c> history = [
-            SELECT Name, Version_Number__c, End_Date_Time__c, Changed_Source__c, Apriori_Score__c, ML_Status__c,
-                   Base_Score_Column__c
-            FROM Campaign_Scoring_History__c
-            WHERE Product_Family_Dict__c = :pf('PF Test').Id
-            ORDER BY Version_Number__c
-        ];
-        System.assertEquals(2, history.size());
-        System.assertEquals('Apriori', history[0].Changed_Source__c);
-        System.assertNotEquals(null, history[0].End_Date_Time__c);
-        System.assertEquals('ML', history[1].Changed_Source__c);
-        System.assertEquals('PF Test_Topic Test_2', history[1].Name);
-        System.assertEquals(null, history[1].End_Date_Time__c);
-        System.assertEquals(250, history[1].Apriori_Score__c, 'Snapshot holds both sources');
-        System.assertEquals('Active', history[1].ML_Status__c);
-        System.assertEquals('base__c', history[1].Base_Score_Column__c);
-    }
-
-    @IsTest
-    static void aprioriChangeKeepsTheMlPictureInTheSnapshot() {
-        aprioriCampaign(250, true);
-        Marketing_Dictionary__c model = modelDefinition(true);
-        modelSetting(model.Id, 2);
-        aprioriCampaign(400, true);
-
-        List<Campaign_Scoring_History__c> history = [
-            SELECT Version_Number__c, End_Date_Time__c, Changed_Source__c, Apriori_Score__c, ML_Status__c,
-                   Base_Score_Column__c, Base_Score_Factor__c
-            FROM Campaign_Scoring_History__c
-            WHERE Product_Family_Dict__c = :pf('PF Test').Id
-            ORDER BY Version_Number__c
-        ];
-        System.assertEquals(3, history.size());
-        Campaign_Scoring_History__c latest = history[2];
-        System.assertEquals('Apriori', latest.Changed_Source__c);
-        System.assertEquals(400, latest.Apriori_Score__c);
-        System.assertEquals('Active', latest.ML_Status__c, 'ML side is carried into the new snapshot');
-        System.assertEquals('base__c', latest.Base_Score_Column__c);
-        System.assertEquals(2, latest.Base_Score_Factor__c);
-        System.assertEquals(null, latest.End_Date_Time__c);
-        System.assertEquals(1, [SELECT COUNT() FROM Campaign_Scoring_History__c
-                                WHERE Product_Family_Dict__c = :pf('PF Test').Id AND End_Date_Time__c = NULL]);
-    }
-
-    @IsTest
-    static void unchangedModelSettingKeepsVersionAndChangedSettingAddsOne() {
-        Marketing_Dictionary__c model = modelDefinition(true);
-        Scoring_Model_Setting__c setting = modelSetting(model.Id, 2);
-        update setting;
-        System.assertEquals(1, [SELECT COUNT() FROM Campaign_Scoring_History__c WHERE ML_Status__c = 'Active']);
-
-        setting.Base_Score_Factor__c = 3;
-        update setting;
-        List<Campaign_Scoring_History__c> history = [
-            SELECT Version_Number__c, End_Date_Time__c, Base_Score_Factor__c, Changed_Source__c
-            FROM Campaign_Scoring_History__c
-            ORDER BY Version_Number__c
-        ];
-        System.assertEquals(2, history.size());
-        System.assertEquals(2, history[0].Base_Score_Factor__c);
-        System.assertNotEquals(null, history[0].End_Date_Time__c);
-        System.assertEquals(3, history[1].Base_Score_Factor__c);
-        System.assertEquals(null, history[1].End_Date_Time__c);
-        System.assertEquals('ML', history[1].Changed_Source__c);
-        System.assertEquals(1, [SELECT COUNT() FROM Campaign_Scoring_State__c WHERE ML_Status__c = 'Active']);
-    }
-
-    @IsTest
     static void onlyAnActiveDefinitionCanHaveALiveSetting() {
         Marketing_Dictionary__c model = modelDefinition(false);
 
         Scoring_Model_Setting__c draft = modelSettingWithStatus(model.Id, 2, 'Draft');
-        System.assertEquals(0, [SELECT COUNT() FROM Campaign_Scoring_State__c], 'A draft setting publishes nothing');
+        System.assertEquals(0, [SELECT COUNT() FROM Campaign_Scoring_State__c], 'A draft setting creates no scoring state');
 
         String message;
         try {
@@ -322,12 +184,13 @@ private class CampaignScoringServiceTest {
 
         model.Is_Active__c = true;
         update model;
-        System.assertEquals(0, [SELECT COUNT() FROM Campaign_Scoring_State__c], 'Activating the definition alone publishes nothing');
+        System.assertEquals(0, [SELECT COUNT() FROM Campaign_Scoring_State__c], 'Activating the definition creates no scoring state');
 
         draft.Status__c = 'Active';
         update draft;
-        System.assertEquals(1, [SELECT COUNT() FROM Campaign_Scoring_State__c WHERE ML_Status__c = 'Active']);
-        System.assertEquals(1, [SELECT COUNT() FROM Campaign_Scoring_History__c WHERE ML_Status__c = 'Active']);
+        System.assertEquals('Active', [SELECT Status__c FROM Scoring_Model_Setting__c WHERE Id = :draft.Id].Status__c);
+        System.assertEquals(0, [SELECT COUNT() FROM Campaign_Scoring_State__c], 'A live ML setting creates no scoring state');
+        System.assertEquals(0, [SELECT COUNT() FROM Campaign_Scoring_History__c], 'A live ML setting creates no scoring history');
     }
 
     @IsTest
@@ -446,68 +309,6 @@ private class CampaignScoringServiceTest {
         }
         System.assertNotEquals(null, message);
         System.assert(message.contains('exactly one Product Family'), message);
-    }
-
-    @IsTest
-    static void deactivatingAModelMakesItsMlSourceInactive() {
-        aprioriCampaign(250, true);
-        Marketing_Dictionary__c model = modelDefinition(true);
-        modelSetting(model.Id, 2);
-
-        model.Is_Active__c = false;
-        update model;
-
-        Campaign_Scoring_State__c state = [
-            SELECT Apriori_Status__c, ML_Status__c, ML_Status_Description__c, ML_Score_Definition_Setting__c,
-                   Model_Definition_Id__c, Combined_Status__c, Scoring_Sources__c
-            FROM Campaign_Scoring_State__c
-            WHERE Product_Family_Dict__c = :pf('PF Test').Id
-        ];
-        System.assertEquals('Inactive', state.ML_Status__c);
-        System.assertEquals('Model definition is not active.', state.ML_Status_Description__c);
-        System.assertEquals(null, state.ML_Score_Definition_Setting__c);
-        System.assertEquals('7', state.Model_Definition_Id__c, 'Last values stay for reference');
-        System.assertEquals('Active', state.Apriori_Status__c, 'Apriori is not affected');
-        System.assertEquals('Active', state.Combined_Status__c);
-        System.assertEquals('APR, ML', state.Scoring_Sources__c);
-
-        List<Campaign_Scoring_History__c> history = [
-            SELECT Version_Number__c, End_Date_Time__c, Changed_Source__c, ML_Status__c, Apriori_Score__c, Base_Score_Column__c
-            FROM Campaign_Scoring_History__c
-            WHERE Product_Family_Dict__c = :pf('PF Test').Id
-            ORDER BY Version_Number__c
-        ];
-        System.assertEquals(3, history.size());
-        System.assertEquals('ML', history[2].Changed_Source__c);
-        System.assertEquals('Inactive', history[2].ML_Status__c);
-        System.assertEquals(250, history[2].Apriori_Score__c);
-        System.assertEquals('base__c', history[2].Base_Score_Column__c, 'ML setting detail is carried over');
-        System.assertEquals(null, history[2].End_Date_Time__c);
-        System.assertNotEquals(null, history[1].End_Date_Time__c);
-    }
-
-    @IsTest
-    static void changingTheProductFamilyMovesTheMlSourceToTheNewPair() {
-        Marketing_Dictionary__c model = modelDefinition(true);
-        modelSetting(model.Id, 2);
-
-        model.Product_Family__c = String.valueOf(pf('PF Other').Id);
-        update model;
-
-        Campaign_Scoring_State__c oldPair = [
-            SELECT ML_Status__c, ML_Status_Description__c FROM Campaign_Scoring_State__c
-            WHERE Product_Family_Dict__c = :pf('PF Test').Id
-        ];
-        System.assertEquals('Inactive', oldPair.ML_Status__c);
-        System.assertEquals('Pair no longer covered by this model definition.', oldPair.ML_Status_Description__c);
-
-        Campaign_Scoring_State__c newPair = [
-            SELECT ML_Status__c, Model_Definition__c, ML_Score_Definition_Setting__c FROM Campaign_Scoring_State__c
-            WHERE Product_Family_Dict__c = :pf('PF Other').Id
-        ];
-        System.assertEquals('Active', newPair.ML_Status__c);
-        System.assertEquals(model.Id, newPair.Model_Definition__c);
-        System.assertNotEquals(null, newPair.ML_Score_Definition_Setting__c);
     }
 
     @IsTest

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>CampaignScoringService</members>
+        <members>CampaignScoringServiceTest</members>
+        <members>DeleteAllScoringStatesControllerTest</members>
+        <members>ScoringLifecycleTest</members>
+        <members>ScoringModelSettingService</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>ScoringModelDefinitionScoringTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>Campaign_Scoring_History__c</members>
+        <members>Campaign_Scoring_State__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Campaign_Scoring_History__c.Apriori_Score__c</members>
+        <members>Campaign_Scoring_History__c.Score_Id__c</members>
+        <members>Campaign_Scoring_History__c.Scoring_Key__c</members>
+        <members>Campaign_Scoring_State__c.Apriori_Score__c</members>
+        <members>Campaign_Scoring_State__c.Score_Id__c</members>
+        <members>Campaign_Scoring_State__c.Scoring_Key__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Campaign_Scoring_History__c-Campaign Scoring History Layout</members>
+        <members>Campaign_Scoring_State__c-Campaign Scoring State Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>marketingDictionaryScoringTab</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>Campaign_Scoring_History__c.All</members>
+        <members>Campaign_Scoring_State__c.All</members>
+        <name>ListView</name>
+    </types>
+    <types>
+        <members>Campaign_Scoring_State__c.Source_Required</members>
+        <name>ValidationRule</name>
+    </types>
+    <version>66.0</version>
+</Package>

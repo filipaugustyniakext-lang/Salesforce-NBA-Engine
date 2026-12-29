@@ -2,8 +2,9 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Scoring_Key__c</fullName>
     <caseSensitive>false</caseSensitive>
-    <description>Scoring Type, Product Family Id and Topic Id joined. One row per key; maintained by trigger.</description>
+    <description>Product Family Id and Topic Id joined. One row per key; maintained by trigger.</description>
     <externalId>true</externalId>
+    <inlineHelpText>The Product Family ID and Topic ID joined together. The State record for that pair and every one of its History versions share this key. The scoring logic uses it to keep one State per pair and to find, close, and number History versions.</inlineHelpText>
     <label>Scoring Key</label>
     <length>80</length>
     <required>false</required>
