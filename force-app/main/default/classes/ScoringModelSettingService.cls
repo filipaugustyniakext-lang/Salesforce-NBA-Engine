@@ -2,7 +2,7 @@
  * Lifecycle of Model Settings. A Model Definition can have several settings, but only one is live (Active) at a time:
  *   Draft      saved, not live
  *   Scheduled  becomes Active on its Model From Date (daily job)
- *   Active     the live setting; publishing ML scores to Campaign Scoring State happens from here
+ *   Active     the live setting
  *   Historized replaced by another live setting, deactivated, or past its Model To Date
  * Only Active Model Definitions can have an Active or Scheduled setting.
  */
@@ -12,7 +12,7 @@ public with sharing class ScoringModelSettingService {
     public static final String ACTIVE = 'Active';
     public static final String HISTORIZED = 'Historized';
 
-    /** Set while this service historizes other settings, so the nested trigger run does not publish twice. */
+    /** Set while this service historizes other settings, so the nested trigger run is skipped. */
     private static Boolean historizing = false;
 
     /** The daily job sets this so the triggers judge Model From/To Dates against the job's date, not the clock. */
@@ -69,19 +69,14 @@ public with sharing class ScoringModelSettingService {
         }
     }
 
-    /**
-     * After insert/update: a setting that is now Active historizes the other Active settings of its definition, then
-     * the scoring state of every touched definition is re-published (live setting, or Inactive when none is live).
-     */
+    /** After insert/update: a setting that is now Active historizes the other Active settings of its definition. */
     public static void afterSave(List<Scoring_Model_Setting__c> rows) {
         if (historizing) {
             return;
         }
-        Set<Id> modelIds = new Set<Id>();
         Set<Id> liveModelIds = new Set<Id>();
         Set<Id> liveIds = new Set<Id>();
         for (Scoring_Model_Setting__c row : rows) {
-            modelIds.add(row.Scoring_Model__c);
             if (row.Status__c == ACTIVE) {
                 liveModelIds.add(row.Scoring_Model__c);
                 liveIds.add(row.Id);
@@ -107,7 +102,6 @@ public with sharing class ScoringModelSettingService {
                 }
             }
         }
-        CampaignScoringService.handleModelSettings(rows);
     }
 
     /** Manual action: a live setting is historized, a scheduled one goes back to Draft. */

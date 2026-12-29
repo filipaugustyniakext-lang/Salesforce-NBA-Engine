@@ -32,7 +32,6 @@ private class DeleteAllScoringStatesControllerTest {
             Topic_Dict__c = topic.Id,
             Apriori_Score__c = 300,
             Apriori_Status__c = 'Active',
-            Changed_Source__c = 'Apriori',
             Version_Number__c = 1,
             Start_Date_Time__c = System.now()
         );

@@ -15,10 +15,6 @@
             <section>Apriori</section>
         </sections>
         <sections>
-            <label><!-- Machine Learning --></label>
-            <section>Machine Learning</section>
-        </sections>
-        <sections>
             <label><!-- Product Family and Topic --></label>
             <section>Product Family and Topic</section>
         </sections>
@@ -33,11 +29,7 @@
         <name>Apriori_Active_Requires_Score</name>
     </validationRules>
     <validationRules>
-        <errorMessage><!-- An active ML source needs a Model Definition and a Model Source Data Lake Object API Name. --></errorMessage>
-        <name>ML_Active_Requires_Model</name>
-    </validationRules>
-    <validationRules>
-        <errorMessage><!-- A scoring record needs an apriori source or an ML source. --></errorMessage>
+        <errorMessage><!-- A scoring record needs an Apriori Status. --></errorMessage>
         <name>Source_Required</name>
     </validationRules>
     <webLinks>

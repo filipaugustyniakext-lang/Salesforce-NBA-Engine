@@ -60,12 +60,9 @@ private class ScoringLifecycleTest {
         return [SELECT Status__c, Activated_On__c, Historized_On__c FROM Scoring_Model_Setting__c WHERE Id = :id];
     }
 
-    private static Campaign_Scoring_State__c state() {
-        return [
-            SELECT ML_Status__c, ML_Status_Description__c, ML_Score_Definition_Setting__c, Data_Source_Object_API_Name__c
-            FROM Campaign_Scoring_State__c
-            LIMIT 1
-        ];
+    private static void assertNoScoringRecords() {
+        System.assertEquals(0, [SELECT COUNT() FROM Campaign_Scoring_State__c], 'ML settings do not write Campaign Scoring State');
+        System.assertEquals(0, [SELECT COUNT() FROM Campaign_Scoring_History__c], 'ML settings do not write Campaign Scoring History');
     }
 
     @IsTest
@@ -77,28 +74,14 @@ private class ScoringLifecycleTest {
 
         Scoring_Model_Setting__c second = setting(definition.Id, 'Draft', 'Second__dlm', Date.today(), Date.today().addDays(30));
         System.assertEquals('Draft', reload(second.Id).Status__c);
-        System.assertEquals(first.Id, state().ML_Score_Definition_Setting__c, 'A draft does not replace the live setting');
+        System.assertEquals('Active', reload(first.Id).Status__c, 'A draft does not replace the live setting');
 
         ScoringModelSettingService.activateSetting(second.Id);
 
         System.assertEquals('Historized', reload(first.Id).Status__c);
         System.assertNotEquals(null, reload(first.Id).Historized_On__c);
         System.assertEquals('Active', reload(second.Id).Status__c);
-        Campaign_Scoring_State__c current = state();
-        System.assertEquals(second.Id, current.ML_Score_Definition_Setting__c);
-        System.assertEquals('Second__dlm', current.Data_Source_Object_API_Name__c);
-
-        List<Campaign_Scoring_History__c> history = [
-            SELECT Version_Number__c, End_Date_Time__c, Data_Source_Object_API_Name__c, ML_Score_Definition_Setting__c
-            FROM Campaign_Scoring_History__c
-            ORDER BY Version_Number__c
-        ];
-        System.assertEquals(2, history.size(), 'The replaced setting stays in History');
-        System.assertEquals('First__dlm', history[0].Data_Source_Object_API_Name__c);
-        System.assertEquals(first.Id, history[0].ML_Score_Definition_Setting__c);
-        System.assertNotEquals(null, history[0].End_Date_Time__c);
-        System.assertEquals('Second__dlm', history[1].Data_Source_Object_API_Name__c);
-        System.assertEquals(null, history[1].End_Date_Time__c);
+        assertNoScoringRecords();
     }
 
     @IsTest
@@ -109,7 +92,6 @@ private class ScoringLifecycleTest {
 
         System.assertEquals('Scheduled', reload(later.Id).Status__c, 'Active with a future From Date is scheduled');
         System.assertEquals('Active', reload(live.Id).Status__c, 'The live setting stays live until the schedule is due');
-        System.assertEquals(live.Id, state().ML_Score_Definition_Setting__c);
 
         ScoringLifecycleJob.Summary early = ScoringLifecycleJob.runLifecycle(Date.today().addDays(9));
         System.assertEquals(0, early.settingsActivated);
@@ -118,12 +100,11 @@ private class ScoringLifecycleTest {
         System.assertEquals(1, due.settingsActivated);
         System.assertEquals('Active', reload(later.Id).Status__c);
         System.assertEquals('Historized', reload(live.Id).Status__c);
-        System.assertEquals(later.Id, state().ML_Score_Definition_Setting__c);
-        System.assertEquals(2, [SELECT COUNT() FROM Campaign_Scoring_History__c]);
+        assertNoScoringRecords();
     }
 
     @IsTest
-    static void aSettingPastItsToDateIsHistorizedAndThePairGoesInactive() {
+    static void aSettingPastItsToDateIsHistorized() {
         Marketing_Dictionary__c definition = model(null);
         Scoring_Model_Setting__c live = setting(definition.Id, 'Active', 'Live__dlm', Date.today(), Date.today().addDays(5));
 
@@ -133,18 +114,7 @@ private class ScoringLifecycleTest {
         ScoringLifecycleJob.Summary summary = ScoringLifecycleJob.runLifecycle(Date.today().addDays(6));
         System.assertEquals(1, summary.settingsHistorized);
         System.assertEquals('Historized', reload(live.Id).Status__c);
-
-        Campaign_Scoring_State__c current = state();
-        System.assertEquals('Inactive', current.ML_Status__c);
-        System.assertEquals(CampaignScoringService.NO_LIVE_SETTING_DESCRIPTION, current.ML_Status_Description__c);
-        System.assertEquals(null, current.ML_Score_Definition_Setting__c);
-        System.assertEquals('Live__dlm', current.Data_Source_Object_API_Name__c, 'Last values stay for reference');
-
-        Campaign_Scoring_History__c latest = [
-            SELECT ML_Status__c, End_Date_Time__c FROM Campaign_Scoring_History__c ORDER BY Version_Number__c DESC LIMIT 1
-        ];
-        System.assertEquals('Inactive', latest.ML_Status__c);
-        System.assertEquals(null, latest.End_Date_Time__c);
+        assertNoScoringRecords();
     }
 
     @IsTest
@@ -158,13 +128,11 @@ private class ScoringLifecycleTest {
         System.assertEquals(1, summary.definitionsExpired);
         System.assertEquals(false, [SELECT Is_Active__c FROM Marketing_Dictionary__c WHERE Id = :definition.Id].Is_Active__c);
         System.assertEquals('Historized', reload(live.Id).Status__c);
-        Campaign_Scoring_State__c current = state();
-        System.assertEquals('Inactive', current.ML_Status__c);
-        System.assertEquals('Model definition is not active.', current.ML_Status_Description__c);
+        assertNoScoringRecords();
     }
 
     @IsTest
-    static void deactivatingTheLiveSettingMakesThePairInactiveAndASchedulePreviousDraft() {
+    static void deactivatingHistorizesALiveSettingAndReturnsAScheduleToDraft() {
         Marketing_Dictionary__c definition = model(null);
         Scoring_Model_Setting__c live = setting(definition.Id, 'Active', 'Live__dlm', Date.today(), Date.today().addDays(30));
         Scoring_Model_Setting__c scheduled = setting(definition.Id, 'Active', 'Later__dlm', Date.today().addDays(5), Date.today().addDays(30));
@@ -175,7 +143,7 @@ private class ScoringLifecycleTest {
 
         ScoringModelSettingService.deactivateSetting(live.Id);
         System.assertEquals('Historized', reload(live.Id).Status__c);
-        System.assertEquals('Inactive', state().ML_Status__c);
+        assertNoScoringRecords();
 
         String message;
         try {
@@ -184,22 +152,6 @@ private class ScoringLifecycleTest {
             message = e.getMessage();
         }
         System.assertNotEquals(null, message, 'A historized setting cannot be activated again');
-    }
-
-    @IsTest
-    static void reactivatingTheDefinitionRepublishesItsStillLiveSetting() {
-        Marketing_Dictionary__c definition = model(null);
-        Scoring_Model_Setting__c live = setting(definition.Id, 'Active', 'Live__dlm', Date.today(), Date.today().addDays(30));
-
-        definition.Is_Active__c = false;
-        update definition;
-        System.assertEquals('Inactive', state().ML_Status__c);
-
-        definition.Is_Active__c = true;
-        update definition;
-        Campaign_Scoring_State__c current = state();
-        System.assertEquals('Active', current.ML_Status__c);
-        System.assertEquals(live.Id, current.ML_Score_Definition_Setting__c);
     }
 
     @IsTest
