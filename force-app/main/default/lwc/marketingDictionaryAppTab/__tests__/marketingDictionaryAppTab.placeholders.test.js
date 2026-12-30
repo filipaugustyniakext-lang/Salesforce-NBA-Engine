@@ -4,6 +4,8 @@ import getChannelRecords from '@salesforce/apex/MarketingDictionaryManagerContro
 import getBannerIntentTargets from '@salesforce/apex/MarketingDictionaryManagerController.getBannerIntentTargets';
 import getBannerIntentRecords from '@salesforce/apex/MarketingDictionaryManagerController.getBannerIntentRecords';
 import getBannerPlacementRecords from '@salesforce/apex/MarketingDictionaryManagerController.getBannerPlacementRecords';
+import getBannerRedirectTargets from '@salesforce/apex/MarketingDictionaryManagerController.getBannerRedirectTargets';
+import getBannerRedirectRecords from '@salesforce/apex/MarketingDictionaryManagerController.getBannerRedirectRecords';
 import saveBannerPlacementsBulk from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacementsBulk';
 import getProductOfferingCatalogue from '@salesforce/apex/MarketingDictionaryManagerController.getProductOfferingCatalogue';
 
@@ -21,6 +23,12 @@ jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteBannerInt
 jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacement', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveBannerPlacementsBulk', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteBannerPlacement', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.getBannerRedirectTargets', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.getBannerRedirectRecords', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveRedirectTarget', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteRedirectTarget', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.saveBannerRedirectsBulk', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/MarketingDictionaryManagerController.deleteBannerRedirect', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/MarketingDictionaryManagerController.getProductOfferingCatalogue', () => ({ default: jest.fn() }), { virtual: true });
 
 const flush = async () => {
@@ -67,6 +75,8 @@ describe('c-marketing-dictionary-app-tab placeholders', () => {
         getBannerIntentTargets.mockResolvedValue([]);
         getBannerIntentRecords.mockResolvedValue([]);
         getBannerPlacementRecords.mockResolvedValue(PLACEMENTS);
+        getBannerRedirectTargets.mockResolvedValue([]);
+        getBannerRedirectRecords.mockResolvedValue([]);
         const element = createElement('c-marketing-dictionary-app-tab', { is: MarketingDictionaryAppTab });
         document.body.appendChild(element);
         getChannelRecords.emit(CHANNELS);

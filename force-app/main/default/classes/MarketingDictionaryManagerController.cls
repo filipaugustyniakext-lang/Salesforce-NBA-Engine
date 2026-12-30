@@ -365,6 +365,32 @@ public with sharing class MarketingDictionaryManagerController {
     }
 
     /**
+     * Loads website screens for the App Redirects tab without relying on Channel subqueries.
+     */
+    @AuraEnabled
+    public static List<Channel_Banner_Redirect_Target__c> getBannerRedirectTargets() {
+        return [
+            SELECT Id, Name, Channel__c
+            FROM Channel_Banner_Redirect_Target__c
+            ORDER BY Name ASC
+            LIMIT 5000
+        ];
+    }
+
+    /**
+     * Loads website redirects for the App Redirects tab without relying on Channel subqueries.
+     */
+    @AuraEnabled
+    public static List<Channel_Banner_Redirect__c> getBannerRedirectRecords() {
+        return [
+            SELECT Id, Name, Channel__c, Redirect_Target__c, Redirect_Target__r.Name
+            FROM Channel_Banner_Redirect__c
+            ORDER BY Redirect_Target__r.Name ASC NULLS LAST, Name ASC
+            LIMIT 5000
+        ];
+    }
+
+    /**
      * Upserts a single Channel_Banner_Placement__c record.
      * @param placementJson JSON-serialized Channel_Banner_Placement__c
      * @return Saved record Id
@@ -463,6 +489,51 @@ public with sharing class MarketingDictionaryManagerController {
     public static void deleteBannerIntent(Id recordId) {
         try {
             Channel_Banner_Intent__c rec = [SELECT Id FROM Channel_Banner_Intent__c WHERE Id = :recordId LIMIT 1];
+            delete rec;
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static Id saveRedirectTarget(String redirectTargetJson) {
+        try {
+            Channel_Banner_Redirect_Target__c rec = (Channel_Banner_Redirect_Target__c)
+                JSON.deserialize(redirectTargetJson, Channel_Banner_Redirect_Target__c.class);
+            upsert rec;
+            return rec.Id;
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static void deleteRedirectTarget(Id recordId) {
+        try {
+            Channel_Banner_Redirect_Target__c rec = [
+                SELECT Id FROM Channel_Banner_Redirect_Target__c WHERE Id = :recordId LIMIT 1
+            ];
+            delete rec;
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static void saveBannerRedirectsBulk(String redirectsJson) {
+        try {
+            List<Channel_Banner_Redirect__c> recs = (List<Channel_Banner_Redirect__c>)
+                JSON.deserialize(redirectsJson, List<Channel_Banner_Redirect__c>.class);
+            upsert recs;
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static void deleteBannerRedirect(Id recordId) {
+        try {
+            Channel_Banner_Redirect__c rec = [SELECT Id FROM Channel_Banner_Redirect__c WHERE Id = :recordId LIMIT 1];
             delete rec;
         } catch (Exception e) {
             throw new AuraHandledException(e.getMessage());

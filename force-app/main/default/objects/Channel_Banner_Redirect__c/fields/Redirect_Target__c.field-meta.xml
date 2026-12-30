@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Redirect_Target__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The website screen this redirect value opens.</description>
+    <inlineHelpText>Select or create the website screen this redirect should open.</inlineHelpText>
+    <label>Website Screen</label>
+    <referenceTo>Channel_Banner_Redirect_Target__c</referenceTo>
+    <relationshipLabel>Banner Redirects</relationshipLabel>
+    <relationshipName>Banner_Redirects</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>
