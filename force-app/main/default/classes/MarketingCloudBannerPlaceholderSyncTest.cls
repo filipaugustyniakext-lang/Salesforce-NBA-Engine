@@ -81,7 +81,7 @@ private class MarketingCloudBannerPlaceholderSyncTest {
             MarketingCloudBannerPlaceholderSync.resolveBannerType('—', 'PH_HOME_PHOTO')
         );
         System.assertEquals(
-            'smallBanner',
+            'mainBanner',
             MarketingCloudBannerPlaceholderSync.resolveBannerType('Main Banner', 'PH_HOME_SMALL'),
             'A known Dictionary type wins over the ID suffix'
         );
