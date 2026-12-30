@@ -48,7 +48,7 @@ public without sharing class MarketingCloudBannerPlaceholderSync {
             return;
         }
         reconcileEnqueued = true;
-        System.enqueueJob(new MarketingCloudBannerPlaceholderSyncQueueable());
+        System.enqueueJob(new MarketingCloudPlaceholderSyncQueueable());
     }
 
     /**

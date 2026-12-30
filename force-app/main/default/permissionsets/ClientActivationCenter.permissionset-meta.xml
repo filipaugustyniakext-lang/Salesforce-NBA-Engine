@@ -81,7 +81,7 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>MarketingCloudBannerPlaceholderSyncQueueable</apexClass>
+        <apexClass>MarketingCloudPlaceholderSyncQueueable</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
