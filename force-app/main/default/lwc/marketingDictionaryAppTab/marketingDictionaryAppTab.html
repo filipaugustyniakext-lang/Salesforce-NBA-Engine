@@ -6,6 +6,11 @@
                 <lightning-icon icon-name="utility:target" size="x-small" class="vtab-icon" alternative-text=""></lightning-icon>
                 Intents
             </button>
+            <button role="tab" class={vtabClass.redirects} data-tab="redirects" onclick={handleSubTabClick}
+                aria-selected={vtabSelected.redirects}>
+                <lightning-icon icon-name="utility:link" size="x-small" class="vtab-icon" alternative-text=""></lightning-icon>
+                Redirects
+            </button>
             <button role="tab" class={vtabClass.placeholders} data-tab="placeholders" onclick={handleSubTabClick}
                 aria-selected={vtabSelected.placeholders}>
                 <lightning-icon icon-name="utility:drag" size="x-small" class="vtab-icon" alternative-text=""></lightning-icon>
@@ -168,6 +173,165 @@
                         </template>
                         <template lwc:else>
                             <p class="slds-text-body_small slds-text-color_weak">{emptyIntentsMessage}</p>
+                        </template>
+                    </template>
+                </div>
+            </template>
+
+            <template lwc:if={isTab.redirects}>
+                <div class="slds-p-around_small">
+                    <template lwc:if={isLoading}>
+                        <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                    </template>
+                    <template lwc:else>
+                        <div class={redirectTabNavClass} role="tablist" aria-label="Website screens">
+                            <span class="target-tab-nav__heading">Website Screens</span>
+                            <template lwc:if={showTabScrollPrev}>
+                                <lightning-button-icon
+                                    icon-name="utility:chevronleft"
+                                    variant="bare"
+                                    size="small"
+                                    alternative-text="Scroll website screens left"
+                                    title="Scroll website screens left"
+                                    onclick={handleTabNavScrollPrev}
+                                    class="target-tab-nav__scroll-btn">
+                                </lightning-button-icon>
+                            </template>
+                            <div class="target-tab-nav__scroll" onscroll={handleTabNavScroll}>
+                                <template for:each={redirectTargetTabs} for:item="tab">
+                                    <div key={tab.id} class={tab.itemClass}>
+                                        <button
+                                            type="button"
+                                            class={tab.navClass}
+                                            data-id={tab.id}
+                                            title={tab.name}
+                                            onclick={handleRedirectTargetTabClick}
+                                            aria-selected={tab.selected}>
+                                            <span class="target-tab-nav__label">{tab.name}</span>
+                                            <span class="slds-badge slds-badge_lightest target-tab-nav__count">{tab.count}</span>
+                                        </button>
+                                        <template lwc:if={tab.selected}>
+                                            <lightning-button-icon
+                                                icon-name="utility:edit"
+                                                variant="bare"
+                                                size="x-small"
+                                                alternative-text="Edit Website Screen"
+                                                title="Edit Website Screen"
+                                                onclick={handleEditRedirectTarget}
+                                                class="target-tab-nav__action">
+                                            </lightning-button-icon>
+                                            <lightning-button-icon
+                                                icon-name="utility:delete"
+                                                variant="bare"
+                                                size="x-small"
+                                                alternative-text="Delete Website Screen"
+                                                title="Delete Website Screen"
+                                                onclick={handleDeleteRedirectTarget}
+                                                class="target-tab-nav__action">
+                                            </lightning-button-icon>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                            <template lwc:if={showTabScrollNext}>
+                                <lightning-button-icon
+                                    icon-name="utility:chevronright"
+                                    variant="bare"
+                                    size="small"
+                                    alternative-text="Scroll website screens right"
+                                    title="Scroll website screens right"
+                                    onclick={handleTabNavScrollNext}
+                                    class="target-tab-nav__scroll-btn">
+                                </lightning-button-icon>
+                            </template>
+                            <lightning-button-menu
+                                alternative-text="All website screens"
+                                icon-name="utility:down"
+                                menu-alignment="right"
+                                variant="border-filled"
+                                onselect={handleRedirectTargetMenuSelect}
+                                class="target-tab-nav__menu">
+                                <template for:each={redirectTargetMenuItems} for:item="tabItem">
+                                    <lightning-menu-item
+                                        key={tabItem.value}
+                                        value={tabItem.value}
+                                        label={tabItem.label}
+                                        checked={tabItem.checked}>
+                                    </lightning-menu-item>
+                                </template>
+                            </lightning-button-menu>
+                            <button type="button"
+                                class="target-tab-nav__add"
+                                title="Add Website Screen"
+                                aria-label="Add Website Screen"
+                                onclick={handleNewRedirectTarget}>
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text="Add Website Screen"></lightning-icon>
+                            </button>
+                        </div>
+
+                        <div class="cd-toolbar slds-m-bottom_small">
+                            <div class="slds-grid slds-gutters_x-small slds-grid_vertical-align-center slds-grid_align-end slds-grow">
+                                <div class="slds-col slds-no-flex">
+                                    <lightning-input type="search" label="Filter" variant="label-hidden"
+                                        placeholder="Search redirects..." value={redirectSearch}
+                                        onchange={handleRedirectSearch} class="cd-search-input">
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-no-flex">
+                                    <lightning-button label="Edit All" icon-name="utility:edit" variant="neutral"
+                                        onclick={handleEditAllRedirects} class="slds-m-right_xx-small">
+                                    </lightning-button>
+                                    <lightning-button label="Add Redirects" icon-name="utility:add" variant="brand"
+                                        onclick={handleNewRedirect}>
+                                    </lightning-button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <template lwc:if={hasRedirects}>
+                            <div class="intent-scroll">
+                                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_fixed-layout">
+                                    <thead>
+                                        <tr class="slds-line-height_reset">
+                                            <th class="sortable-col" data-col="Name" onclick={handleRedirectSort}>
+                                                <div class="slds-grid slds-grid_vertical-align-center">
+                                                    <span class="slds-truncate">Redirect Value</span>
+                                                    <lightning-icon icon-name={redirectSortIconValue} size="xx-small" class="slds-m-left_xx-small"></lightning-icon>
+                                                </div>
+                                            </th>
+                                            <th class="action-col"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template for:each={filteredRedirects} for:item="redirect">
+                                            <tr key={redirect.Id}>
+                                                <td>
+                                                    <div class="vid-row">
+                                                        <div class="slds-truncate slds-text-body_small" title={redirect.Name}>{redirect.Name}</div>
+                                                        <c-marketing-dictionary-value-id record-id={redirect.Id}></c-marketing-dictionary-value-id>
+                                                    </div>
+                                                </td>
+                                                <td class="action-col">
+                                                    <lightning-button-icon icon-name="utility:edit" variant="border-filled" size="x-small"
+                                                        alternative-text="Edit" title="Edit"
+                                                        data-redirectid={redirect.Id}
+                                                        onclick={handleEditRedirect} class="slds-m-right_xx-small">
+                                                    </lightning-button-icon>
+                                                    <lightning-button-icon icon-name="utility:delete" variant="border-filled" size="x-small"
+                                                        alternative-text="Delete" title="Delete"
+                                                        data-redirectid={redirect.Id} data-name={redirect.Name}
+                                                        onclick={handleDeleteRedirect}>
+                                                    </lightning-button-icon>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-top_x-small">{redirectCountLabel}</p>
+                        </template>
+                        <template lwc:else>
+                            <p class="slds-text-body_small slds-text-color_weak">{emptyRedirectsMessage}</p>
                         </template>
                     </template>
                 </div>
@@ -685,6 +849,159 @@
                     <lightning-button label="Cancel" onclick={handleClosePlacementModal}></lightning-button>
                     <lightning-button variant="brand" label={placementSaveLabel} disabled={isSaving}
                         onclick={handleSavePlacement} class="slds-m-left_x-small">
+                    </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+
+    <!-- Add Website Screens modal -->
+    <template lwc:if={isRedirectTargetModalOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true"
+                 aria-labelledby="rt-modal-heading" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                            title="Close" onclick={handleCloseRedirectTargetModal}>
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
+                    </button>
+                    <h2 id="rt-modal-heading" class="slds-modal__title">Add Website Screens</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <p class="slds-text-body_small slds-text-color_weak slds-m-bottom_small">
+                        Enter one website screen name per row (e.g. History, Settings, Payment).
+                    </p>
+                    <template for:each={redirectTargetRows} for:item="row">
+                        <div key={row.key} class="slds-grid slds-gutters_x-small slds-m-bottom_x-small slds-grid_vertical-align-end">
+                            <div class="slds-col">
+                                <lightning-input label={row.label} value={row.name}
+                                    placeholder="e.g. History"
+                                    data-key={row.key} onchange={handleRedirectTargetRowChange}>
+                                </lightning-input>
+                            </div>
+                            <div class="slds-col slds-no-flex slds-p-bottom_xx-small">
+                                <lightning-button-icon icon-name="utility:close" variant="bare"
+                                    alternative-text="Remove" title="Remove"
+                                    data-key={row.key} onclick={handleRemoveRedirectTargetRow}
+                                    disabled={isSingleRedirectTargetRow}>
+                                </lightning-button-icon>
+                            </div>
+                        </div>
+                    </template>
+                    <lightning-button label="Add another" icon-name="utility:add" variant="neutral"
+                        onclick={handleAddRedirectTargetRow} class="slds-m-top_x-small">
+                    </lightning-button>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCloseRedirectTargetModal}></lightning-button>
+                    <lightning-button variant="brand" label={redirectTargetSaveLabel} disabled={isSaving}
+                        onclick={handleSaveRedirectTargets} class="slds-m-left_x-small">
+                    </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+
+    <!-- Edit Website Screen modal -->
+    <template lwc:if={isEditRedirectTargetModalOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true"
+                 aria-labelledby="edit-redirect-target-heading" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                            title="Close" onclick={closeEditRedirectTargetModal}>
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
+                    </button>
+                    <h2 id="edit-redirect-target-heading" class="slds-modal__title">Edit Website Screen</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <lightning-input label="Website Screen" value={editRedirectTarget.Name}
+                        onchange={handleEditRedirectTargetNameChange}>
+                    </lightning-input>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={closeEditRedirectTargetModal}></lightning-button>
+                    <lightning-button variant="brand" label="Save" disabled={isSaving}
+                        onclick={handleSaveEditRedirectTarget} class="slds-m-left_x-small">
+                    </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </template>
+
+    <!-- Redirect modal -->
+    <template lwc:if={isRedirectModalOpen}>
+        <section role="dialog" tabindex="-1" aria-modal="true"
+                 aria-labelledby="redirect-modal-heading" class="slds-modal slds-fade-in-open slds-modal_large">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                            title="Close" onclick={handleCloseRedirectModal}>
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="Close"></lightning-icon>
+                    </button>
+                    <h2 id="redirect-modal-heading" class="slds-modal__title">{redirectModalTitle}</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <template lwc:if={isAddRedirectMode}>
+                        <div class="slds-grid slds-gutters_small slds-wrap slds-m-bottom_small">
+                            <div class="slds-col slds-size_1-of-2">
+                                <lightning-combobox label="Website Screen (applies to all redirects below)"
+                                    value={redirectPasteTargetId}
+                                    options={redirectTargetOptions}
+                                    placeholder="Select website screen..."
+                                    onchange={handleRedirectPasteTargetChange}>
+                                </lightning-combobox>
+                            </div>
+                        </div>
+                        <lightning-textarea label="Redirect Values"
+                            value={redirectPasteText}
+                            placeholder="Paste one redirect per line, e.g.:&#10;web_SHOW_HISTORY&#10;web_SHOW_SETTINGS&#10;web_incoming-transfer"
+                            max-length="10000"
+                            class="intent-paste-textarea"
+                            onchange={handleRedirectPasteTextChange}>
+                        </lightning-textarea>
+                        <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
+                            Each line becomes one redirect record mapped to the website screen above.
+                        </p>
+                    </template>
+                    <template lwc:else>
+                        <template for:each={redirectRows} for:item="row">
+                            <div key={row.key} class="slds-grid slds-gutters_x-small slds-m-bottom_x-small slds-grid_vertical-align-end">
+                                <div class="slds-col slds-size_5-of-12">
+                                    <lightning-input label="Redirect Value" value={row.redirectValue}
+                                        placeholder="e.g. web_SHOW_HISTORY"
+                                        data-key={row.key} data-rowfield="redirectValue"
+                                        onchange={handleRedirectRowChange}>
+                                    </lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_5-of-12">
+                                    <lightning-combobox label="Website Screen" value={row.redirectTargetId}
+                                        options={redirectTargetOptions} placeholder="Select website screen..."
+                                        data-key={row.key} data-rowfield="redirectTargetId"
+                                        onchange={handleRedirectRowChange}>
+                                    </lightning-combobox>
+                                </div>
+                                <div class="slds-col slds-no-flex slds-p-bottom_xx-small">
+                                    <lightning-button-icon icon-name="utility:close" variant="bare"
+                                        alternative-text="Remove" title="Remove"
+                                        data-key={row.key} onclick={handleRemoveRedirectRow}
+                                        disabled={isSingleRedirectRow}>
+                                    </lightning-button-icon>
+                                </div>
+                            </div>
+                        </template>
+                        <lightning-button label="Add row" icon-name="utility:add" variant="neutral"
+                            onclick={handleAddRedirectRow} class="slds-m-top_x-small">
+                        </lightning-button>
+                    </template>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleCloseRedirectModal}></lightning-button>
+                    <lightning-button variant="brand" label={redirectSaveLabel} disabled={isSaving}
+                        onclick={handleSaveRedirects} class="slds-m-left_x-small">
                     </lightning-button>
                 </footer>
             </div>

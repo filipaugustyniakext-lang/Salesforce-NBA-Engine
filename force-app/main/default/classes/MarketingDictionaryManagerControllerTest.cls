@@ -1,5 +1,47 @@
 @IsTest
 private class MarketingDictionaryManagerControllerTest {
+    private class BannerLibraryMock implements HttpCalloutMock {
+        public HttpResponse respond(HttpRequest req) {
+            HttpResponse res = new HttpResponse();
+            res.setHeader('Content-Type', 'application/json');
+            String endpoint = req.getEndpoint() == null ? '' : req.getEndpoint();
+            String key = 'CC_Banner_Intents';
+            if (endpoint.contains('CC_App_Placeholders')) {
+                key = 'CC_App_Placeholders';
+            } else if (endpoint.contains('CC_App_Redirects')) {
+                key = 'CC_App_Redirects';
+            }
+            if (endpoint.contains('/platform/v1/endpoints/soap')) {
+                res.setStatusCode(200);
+                res.setBody('{"url":"https://mc-example.soap.marketingcloudapis.com/Service.asmx"}');
+            } else if (endpoint.contains('Service.asmx') || endpoint == MarketingCloudApi.SOAP) {
+                res.setHeader('Content-Type', 'text/xml');
+                res.setStatusCode(200);
+                res.setBody(
+                    '<?xml version="1.0" encoding="utf-8"?>'
+                    + '<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope">'
+                    + '<soap:Body><DeleteResponse xmlns="http://exacttarget.com/wsdl/partnerAPI">'
+                    + '<OverallStatus>OK</OverallStatus>'
+                    + '</DeleteResponse></soap:Body></soap:Envelope>'
+                );
+            } else if (req.getMethod() == 'PUT' && endpoint.contains('/async/dataextensions/')) {
+                res.setStatusCode(202);
+                res.setBody('{"requestId":"req-banner-library"}');
+            } else if (endpoint.contains('/customobjects')) {
+                res.setStatusCode(200);
+                res.setBody(
+                    '{"count":1,"items":[{"id":"banner-library-de","key":"' + key + '","name":"' + key + '"}]}'
+                );
+            } else if (endpoint.contains('/rowset')) {
+                res.setStatusCode(200);
+                res.setBody('{"count":0,"page":1,"pageSize":2500,"items":[]}');
+            } else {
+                res.setStatusCode(200);
+                res.setBody('{}');
+            }
+            return res;
+        }
+    }
 
     private static Id productDictRt() {
         return Schema.SObjectType.Marketing_Dictionary__c
@@ -620,6 +662,7 @@ private class MarketingDictionaryManagerControllerTest {
 
     @IsTest
     static void bannerPlaceholdersCarryTheirImpactCampaignScoreLogicFlag() {
+        Test.setMock(HttpCalloutMock.class, new BannerLibraryMock());
         Marketing_Dictionary__c channel = new Marketing_Dictionary__c(
             Name = 'Banner',
             RecordTypeId = Schema.SObjectType.Marketing_Dictionary__c.getRecordTypeInfosByDeveloperName().get('Channel').getRecordTypeId()
@@ -647,6 +690,7 @@ private class MarketingDictionaryManagerControllerTest {
 
     @IsTest
     static void bannerPlaceholdersCanBeMappedToAProductFamilyAndStayEmptyOtherwise() {
+        Test.setMock(HttpCalloutMock.class, new BannerLibraryMock());
         Marketing_Dictionary__c channel = new Marketing_Dictionary__c(
             Name = 'Banner',
             RecordTypeId = Schema.SObjectType.Marketing_Dictionary__c.getRecordTypeInfosByDeveloperName().get('Channel').getRecordTypeId()
@@ -948,6 +992,7 @@ private class MarketingDictionaryManagerControllerTest {
 
     @IsTest
     static void appTabLoadersReturnBannerIntentsAndPlaceholdersOutsideChannelSubqueries() {
+        Test.setMock(HttpCalloutMock.class, new BannerLibraryMock());
         Marketing_Dictionary__c channel = new Marketing_Dictionary__c(
             Name = 'Banner',
             RecordTypeId = Schema.SObjectType.Marketing_Dictionary__c.getRecordTypeInfosByDeveloperName().get('Channel').getRecordTypeId()
