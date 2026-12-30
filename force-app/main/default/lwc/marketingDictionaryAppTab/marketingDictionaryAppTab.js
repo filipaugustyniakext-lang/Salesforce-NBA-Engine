@@ -2,6 +2,9 @@ import { LightningElement, track, wire } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { refreshApex } from '@salesforce/apex';
 import getChannelRecords from '@salesforce/apex/MarketingDictionaryManagerController.getChannelRecords';
+import getBannerIntentTargets from '@salesforce/apex/MarketingDictionaryManagerController.getBannerIntentTargets';
+import getBannerIntentRecords from '@salesforce/apex/MarketingDictionaryManagerController.getBannerIntentRecords';
+import getBannerPlacementRecords from '@salesforce/apex/MarketingDictionaryManagerController.getBannerPlacementRecords';
 import saveIntentTarget from '@salesforce/apex/MarketingDictionaryManagerController.saveIntentTarget';
 import deleteIntentTarget from '@salesforce/apex/MarketingDictionaryManagerController.deleteIntentTarget';
 import saveBannerIntentsBulk from '@salesforce/apex/MarketingDictionaryManagerController.saveBannerIntentsBulk';
@@ -18,6 +21,16 @@ const IMPACT_SCORE_LOGIC_HELP =
     'All Campaigns Associated with Placeholders marked with this flag will be considered for Customer Propensity Recount Logic in Data360 Transformation';
 const NO_PRODUCT_FAMILY = '__none';
 const NO_SCREEN = '__no_screen__';
+const idsMatch = (left, right) => {
+    if (!left || !right) return false;
+    return String(left).substring(0, 15) === String(right).substring(0, 15);
+};
+const childRows = (relationship) => {
+    if (!relationship) return [];
+    if (Array.isArray(relationship)) return relationship;
+    if (Array.isArray(relationship.records)) return relationship.records;
+    return [];
+};
 const newITRow = (i) => ({ key: newKey(), name: '', label: `Target ${i}` });
 const newIntentRow = () => ({ key: newKey(), intentValue: '', intentTargetId: '' });
 const newPlRow = () => ({ key: newKey(), placeholderId: '', appScreen: '', bannerTypeId: '', productFamilyId: '', description: '', impact: false });
@@ -40,6 +53,9 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     @track intentSortAsc = true;
     @track isLoading = true;
     @track isSaving = false;
+    @track _targetRecords = [];
+    @track _intentRecords = [];
+    @track _placementRecords = [];
 
     @track isIntentTargetModalOpen = false;
     @track isEditTargetModalOpen = false;
@@ -68,6 +84,9 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     _wiredResult;
     _rawChannels = [];
     _hostChannelId = null;
+    _channelsReady = false;
+    _bannerDataReady = false;
+    _bannerLoadFailed = false;
     _intentMode = 'add';
     _placementMode = 'addRows';
     _placementChannelId = null;
@@ -79,13 +98,16 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     @wire(getChannelRecords)
     wiredChannels(result) {
         this._wiredResult = result;
-        this.isLoading = false;
         if (result.data) {
             this._rawChannels = result.data;
             this._hostChannelId = this._resolveHostChannelId();
+            this._channelsReady = true;
+            this._syncLoading();
             this._ensureSelectedTarget();
             this._ensureSelectedScreen();
         } else if (result.error) {
+            this._channelsReady = true;
+            this._syncLoading();
             this._showToast('Error', 'Failed to load app intents.', 'error');
         }
     }
@@ -96,15 +118,56 @@ export default class MarketingDictionaryAppTab extends LightningElement {
                 this._productFamilies = (rows || []).filter(r => r.Dictionary_Sub_Type__c === 'Product Family');
             })
             .catch(() => { this._productFamilies = []; });
+        this._loadBannerData();
+    }
+
+    _syncLoading() {
+        this.isLoading = !(this._channelsReady && this._bannerDataReady);
+    }
+
+    async _loadBannerData() {
+        try {
+            const [targets, intents, placements] = await Promise.all([
+                getBannerIntentTargets(),
+                getBannerIntentRecords(),
+                getBannerPlacementRecords()
+            ]);
+            this._targetRecords = targets || [];
+            this._intentRecords = intents || [];
+            this._placementRecords = placements || [];
+            this._bannerLoadFailed = false;
+            this._ensureSelectedTarget();
+            this._ensureSelectedScreen();
+        } catch (e) {
+            this._bannerLoadFailed = true;
+            this._showToast('Error', e.body?.message || e.message || 'Failed to load app intents.', 'error');
+        } finally {
+            this._bannerDataReady = true;
+            this._syncLoading();
+        }
+    }
+
+    async _refreshBannerView() {
+        await Promise.all([
+            refreshApex(this._wiredResult),
+            this._loadBannerData()
+        ]);
+        this._ensureSelectedTarget();
+        this._ensureSelectedScreen();
+    }
+
+    _canonicalTargetId(candidate) {
+        const match = this.allTargets.find(t => idsMatch(t.Id, candidate));
+        return match ? match.Id : candidate;
     }
 
     _resolveHostChannelId() {
         const banner = (this._rawChannels || []).find(ch => isBannerChannel(ch));
         if (banner) return banner.Id;
         const withChildren = (this._rawChannels || []).find(ch =>
-            (ch.Channel_Banner_Intent_Targets__r || []).length
-            || (ch.Channel_Banner_Intents__r || []).length
-            || (ch.Channel_Banner_Placements__r || []).length
+            childRows(ch.Channel_Banner_Intent_Targets__r).length
+            || childRows(ch.Channel_Banner_Intents__r).length
+            || childRows(ch.Channel_Banner_Placements__r).length
         );
         return withChildren?.Id || this._rawChannels?.[0]?.Id || null;
     }
@@ -151,32 +214,34 @@ export default class MarketingDictionaryAppTab extends LightningElement {
 
     get allTargets() {
         const map = new Map();
-        (this._rawChannels || []).forEach(ch => {
-            (ch.Channel_Banner_Intent_Targets__r || []).forEach(t => {
-                if (!map.has(t.Id)) {
-                    map.set(t.Id, { ...t, Channel__c: ch.Id });
-                }
-            });
+        const source = this._bannerDataReady && !this._bannerLoadFailed
+            ? (this._targetRecords || [])
+            : (this._rawChannels || []).flatMap(ch =>
+                childRows(ch.Channel_Banner_Intent_Targets__r).map(t => ({ ...t, Channel__c: t.Channel__c || ch.Id }))
+            );
+        source.forEach(t => {
+            if (t?.Id && !map.has(t.Id)) {
+                map.set(t.Id, { ...t, Channel__c: t.Channel__c || this._hostChannelId });
+            }
         });
         return [...map.values()].sort((a, b) => String(a.Name || '').localeCompare(String(b.Name || '')));
     }
 
     get allIntents() {
-        const list = [];
-        (this._rawChannels || []).forEach(ch => {
-            (ch.Channel_Banner_Intents__r || []).forEach(intent => {
-                list.push({
-                    ...intent,
-                    Channel__c: ch.Id,
-                    intentTargetName: intent.Intent_Target__r?.Name || '—'
-                });
-            });
-        });
-        return list;
+        const source = this._bannerDataReady && !this._bannerLoadFailed
+            ? (this._intentRecords || [])
+            : (this._rawChannels || []).flatMap(ch =>
+                childRows(ch.Channel_Banner_Intents__r).map(intent => ({ ...intent, Channel__c: intent.Channel__c || ch.Id }))
+            );
+        return source.map(intent => ({
+            ...intent,
+            Channel__c: intent.Channel__c || this._hostChannelId,
+            intentTargetName: intent.Intent_Target__r?.Name || '—'
+        }));
     }
 
     get selectedTarget() {
-        return this.allTargets.find(t => t.Id === this.selectedTargetId) || null;
+        return this.allTargets.find(t => idsMatch(t.Id, this.selectedTargetId)) || null;
     }
 
     get hasSelectedTarget() {
@@ -187,14 +252,16 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         const counts = {};
         this.allIntents.forEach(i => {
             const tid = i.Intent_Target__c;
-            if (tid) counts[tid] = (counts[tid] || 0) + 1;
+            if (!tid) return;
+            const key = String(tid).substring(0, 15);
+            counts[key] = (counts[key] || 0) + 1;
         });
         return this.allTargets.map(t => {
-            const selected = t.Id === this.selectedTargetId;
+            const selected = idsMatch(t.Id, this.selectedTargetId);
             return {
                 id: t.Id,
                 name: t.Name,
-                count: counts[t.Id] || 0,
+                count: counts[String(t.Id).substring(0, 15)] || 0,
                 selected,
                 itemClass: `target-tab-nav__item${selected ? ' target-tab-nav__item_active' : ''}`,
                 navClass: `target-tab-nav__btn${selected ? ' target-tab-nav__btn_active' : ''}`
@@ -328,7 +395,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
             if (this.selectedTargetId) this.selectedTargetId = null;
             return;
         }
-        if (!targets.some(t => t.Id === this.selectedTargetId)) {
+        if (!targets.some(t => idsMatch(t.Id, this.selectedTargetId))) {
             this.selectedTargetId = targets[0].Id;
         }
     }
@@ -347,7 +414,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     get filteredIntents() {
         const q = (this.intentSearch || '').toLowerCase();
         let list = this.allIntents.filter(i =>
-            !this.selectedTargetId || i.Intent_Target__c === this.selectedTargetId
+            !this.selectedTargetId || idsMatch(i.Intent_Target__c, this.selectedTargetId)
         );
         if (q) {
             list = list.filter(i =>
@@ -382,7 +449,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     get intentCountLabel() {
         const shown = this.filteredIntents.length;
         const total = this.selectedTargetId
-            ? this.allIntents.filter(i => i.Intent_Target__c === this.selectedTargetId).length
+            ? this.allIntents.filter(i => idsMatch(i.Intent_Target__c, this.selectedTargetId)).length
             : this.allIntents.length;
         const search = (this.intentSearch || '').trim();
         if (search && shown < total) return `Showing ${shown} of ${total} intents matching "${search}"`;
@@ -461,18 +528,20 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     }
 
     get allPlacements() {
-        const list = [];
-        (this._rawChannels || []).forEach(ch => {
-            (ch.Channel_Banner_Placements__r || []).forEach(placement => {
-                list.push({
+        const source = this._bannerDataReady && !this._bannerLoadFailed
+            ? (this._placementRecords || [])
+            : (this._rawChannels || []).flatMap(ch =>
+                childRows(ch.Channel_Banner_Placements__r).map(placement => ({
                     ...placement,
-                    Channel__c: ch.Id,
-                    bannerTypeName: placement.Banner_Type__r?.Name || '—',
-                    productFamilyName: placement.Product_Family_Dict__r?.Name || '—'
-                });
-            });
-        });
-        return list;
+                    Channel__c: placement.Channel__c || ch.Id
+                }))
+            );
+        return source.map(placement => ({
+            ...placement,
+            Channel__c: placement.Channel__c || this._hostChannelId,
+            bannerTypeName: placement.Banner_Type__r?.Name || '—',
+            productFamilyName: placement.Product_Family_Dict__r?.Name || '—'
+        }));
     }
 
     get placementsInSelectedScreen() {
@@ -630,7 +699,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
         event.preventDefault();
         const id = event.currentTarget.dataset.id;
         if (id) {
-            this.selectedTargetId = id;
+            this.selectedTargetId = this._canonicalTargetId(id);
             this._scrollSelectedTargetIntoView();
         }
     }
@@ -638,7 +707,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
     handleTargetMenuSelect(event) {
         const id = event.detail.value;
         if (id) {
-            this.selectedTargetId = id;
+            this.selectedTargetId = this._canonicalTargetId(id);
             this._scrollSelectedTargetIntoView();
         }
     }
@@ -710,7 +779,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
             });
             this._showToast('Success', 'Intent target saved', 'success');
             this.isEditTargetModalOpen = false;
-            await refreshApex(this._wiredResult);
+            await this._refreshBannerView();
         } catch (e) {
             this._showToast('Error', e.body?.message || e.message, 'error');
         } finally {
@@ -765,7 +834,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
                 'success'
             );
             this.isIntentTargetModalOpen = false;
-            await refreshApex(this._wiredResult);
+            await this._refreshBannerView();
             const created = this.allTargets.find(t => t.Name === lastName);
             if (created) this.selectedTargetId = created.Id;
         } catch (e) {
@@ -861,7 +930,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
                     this.isSaving = false;
                     return;
                 }
-                const targetId = this._intentPasteTargetId || this.selectedTargetId || null;
+                const targetId = this._canonicalTargetId(this._intentPasteTargetId || this.selectedTargetId) || null;
                 const channelId = this.selectedTarget?.Channel__c || this._hostChannelId;
                 const records = lines.map(val => ({
                     Name: val,
@@ -898,7 +967,10 @@ export default class MarketingDictionaryAppTab extends LightningElement {
                 );
             }
             this.isIntentModalOpen = false;
-            await refreshApex(this._wiredResult);
+            if (this._intentMode === 'add' && (this._intentPasteTargetId || this.selectedTargetId)) {
+                this.selectedTargetId = this._canonicalTargetId(this._intentPasteTargetId || this.selectedTargetId);
+            }
+            await this._refreshBannerView();
         } catch (e) {
             this._showToast('Error', e.body?.message || e.message, 'error');
         } finally {
@@ -952,7 +1024,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
                 await deleteBannerIntent({ recordId: id });
                 this._showToast('Success', 'Intent deleted', 'success');
             }
-            await refreshApex(this._wiredResult);
+            await this._refreshBannerView();
             this._ensureSelectedTarget();
             this._ensureSelectedScreen();
         } catch (e) {
@@ -1023,7 +1095,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
             await saveBannerPlacementsBulk({ placementsJson: JSON.stringify(records) });
             this._showToast('Success', 'Screen name updated', 'success');
             this.isEditScreenModalOpen = false;
-            await refreshApex(this._wiredResult);
+            await this._refreshBannerView();
             this.selectedScreenKey = this._screenKey(newName);
             this._ensureSelectedScreen();
         } catch (e) {
@@ -1162,6 +1234,7 @@ export default class MarketingDictionaryAppTab extends LightningElement {
                 }
                 await saveBannerPlacement({ placementJson: JSON.stringify(this.editPlacement) });
                 this._showToast('Success', 'Placeholder saved', 'success');
+                this.selectedScreenKey = this._screenKey(this.editPlacement.App_Screen__c);
             } else {
                 const filled = this.placementRows.filter(r => r.placeholderId.trim());
                 if (!filled.length) {
@@ -1185,9 +1258,10 @@ export default class MarketingDictionaryAppTab extends LightningElement {
                     `${filled.length === 1 ? 'Placeholder' : `${filled.length} placeholders`} saved`,
                     'success'
                 );
+                this.selectedScreenKey = this._screenKey(filled[0].appScreen);
             }
             this.isPlacementModalOpen = false;
-            await refreshApex(this._wiredResult);
+            await this._refreshBannerView();
             this._ensureSelectedScreen();
         } catch (e) {
             this._showToast('Error', e.body?.message || e.message, 'error');
