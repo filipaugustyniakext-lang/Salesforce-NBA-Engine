@@ -324,6 +324,47 @@ public with sharing class MarketingDictionaryManagerController {
     }
 
     /**
+     * Loads Intent Targets for the App tab without relying on Channel subqueries.
+     */
+    @AuraEnabled
+    public static List<Channel_Banner_Intent_Target__c> getBannerIntentTargets() {
+        return [
+            SELECT Id, Name, Channel__c
+            FROM Channel_Banner_Intent_Target__c
+            ORDER BY Name ASC
+            LIMIT 5000
+        ];
+    }
+
+    /**
+     * Loads Banner Intents for the App tab without relying on Channel subqueries.
+     */
+    @AuraEnabled
+    public static List<Channel_Banner_Intent__c> getBannerIntentRecords() {
+        return [
+            SELECT Id, Name, Channel__c, Intent_Target__c, Intent_Target__r.Name
+            FROM Channel_Banner_Intent__c
+            ORDER BY Intent_Target__r.Name ASC NULLS LAST, Name ASC
+            LIMIT 5000
+        ];
+    }
+
+    /**
+     * Loads Banner Placeholders for the App tab without relying on Channel subqueries.
+     */
+    @AuraEnabled
+    public static List<Channel_Banner_Placement__c> getBannerPlacementRecords() {
+        return [
+            SELECT Id, Name, Channel__c, App_Screen__c, Banner_Type__c, Banner_Type__r.Name,
+                   Position_Description__c, Impact_Campaign_Score_Logic__c,
+                   Product_Family_Dict__c, Product_Family_Dict__r.Name
+            FROM Channel_Banner_Placement__c
+            ORDER BY App_Screen__c ASC, Name ASC
+            LIMIT 5000
+        ];
+    }
+
+    /**
      * Upserts a single Channel_Banner_Placement__c record.
      * @param placementJson JSON-serialized Channel_Banner_Placement__c
      * @return Saved record Id

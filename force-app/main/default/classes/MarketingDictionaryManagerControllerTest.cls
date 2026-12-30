@@ -945,4 +945,39 @@ private class MarketingDictionaryManagerControllerTest {
         System.assertEquals('ssot__Id__c', related[0].get('toAttribute'));
         System.assertEquals('NTOONE', related[0].get('cardinality'));
     }
+
+    @IsTest
+    static void appTabLoadersReturnBannerIntentsAndPlaceholdersOutsideChannelSubqueries() {
+        Marketing_Dictionary__c channel = new Marketing_Dictionary__c(
+            Name = 'Banner',
+            RecordTypeId = Schema.SObjectType.Marketing_Dictionary__c.getRecordTypeInfosByDeveloperName().get('Channel').getRecordTypeId()
+        );
+        insert channel;
+        Channel_Banner_Intent_Target__c target = new Channel_Banner_Intent_Target__c(
+            Name = 'Deposit',
+            Channel__c = channel.Id
+        );
+        insert target;
+        MarketingDictionaryManagerController.saveBannerIntentsBulk(
+            '[{"Name":"SHOW_DEPOSIT","Intent_Target__c":"' + target.Id + '","Channel__c":"' + channel.Id + '"}]'
+        );
+        MarketingDictionaryManagerController.saveBannerPlacementsBulk(
+            '[{"Name":"PH_HOME_MAIN","App_Screen__c":"HOME_PAGE","Channel__c":"' + channel.Id + '"}]'
+        );
+
+        Test.startTest();
+        List<Channel_Banner_Intent_Target__c> targets = MarketingDictionaryManagerController.getBannerIntentTargets();
+        List<Channel_Banner_Intent__c> intents = MarketingDictionaryManagerController.getBannerIntentRecords();
+        List<Channel_Banner_Placement__c> placements = MarketingDictionaryManagerController.getBannerPlacementRecords();
+        Test.stopTest();
+
+        System.assertEquals(1, targets.size(), 'Target loader should return the Deposit target');
+        System.assertEquals('Deposit', targets[0].Name);
+        System.assertEquals(1, intents.size(), 'Intent loader should return the saved intent');
+        System.assertEquals('SHOW_DEPOSIT', intents[0].Name);
+        System.assertEquals(target.Id, intents[0].Intent_Target__c);
+        System.assertEquals(1, placements.size(), 'Placeholder loader should return the saved placement');
+        System.assertEquals('PH_HOME_MAIN', placements[0].Name);
+        System.assertEquals('HOME_PAGE', placements[0].App_Screen__c);
+    }
 }
